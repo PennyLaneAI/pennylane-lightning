@@ -36,15 +36,15 @@
 #include "GateExpansions.hpp"
 #include "NativeTableau.hpp"
 #include "Observables.hpp"
+#include "OpBuffer.hpp"
 #include "PauliWord.hpp"
-#include "Program.hpp"
 #include "TableauEngine.hpp"
 
 namespace Pennylane::LightningCliffish::Planner {
 
+using Ops::QubitId;
+using Ops::ResultId;
 using Pauli::PauliWord;
-using Program::QubitId;
-using Program::ResultId;
 
 /// Grow the engine by `count` qubits in |0>.
 struct AddQubitsStep {
@@ -124,8 +124,8 @@ class HybridMethod {
      * Lowering assigns engine qubits, so plans must run in the order they are
      * lowered.
      */
-    auto lower(const std::vector<Program::Op> &window) -> Plan {
-        using Program::OpKind;
+    auto lower(const std::vector<Ops::Op> &window) -> Plan {
+        using Ops::OpKind;
         Plan plan;
         auto current_block = [&plan]() -> Tableau::EngineBlock & {
             if (plan.empty() ||
@@ -136,7 +136,7 @@ class HybridMethod {
         };
 
         for (const auto &op : window) {
-            PL_ABORT_IF_NOT(op.predicate == Program::result_true,
+            PL_ABORT_IF_NOT(op.predicate == Ops::result_true,
                             "lightning.cliffish does not support conditional "
                             "ops yet");
             switch (op.kind) {

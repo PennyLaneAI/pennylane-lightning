@@ -34,7 +34,7 @@
 #include <vector>
 
 #include "Error.hpp"
-#include "Program.hpp"
+#include "OpBuffer.hpp"
 
 namespace Pennylane::LightningCliffish::Planner {
 
@@ -141,8 +141,8 @@ inline auto isNonCliffordGate(std::string_view name) -> bool {
 /**
  * @brief Expand a gate or PauliRot op into rotations, in application order.
  */
-inline auto expandGate(const Program::Op &op) -> std::vector<LocalRotation> {
-    using Program::OpKind;
+inline auto expandGate(const Ops::Op &op) -> std::vector<LocalRotation> {
+    using Ops::OpKind;
     PL_ABORT_IF_NOT(op.kind == OpKind::Gate || op.kind == OpKind::PauliRot,
                     "Only gates and PauliRot expand to rotations");
     const std::string name =

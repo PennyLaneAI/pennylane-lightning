@@ -353,8 +353,8 @@ TEST_CASE("Core outputs fail loudly on invalid requests", "[Outputs]") {
     REQUIRE_THROWS_WITH(
         core.var(Observable{{1.0, "Z", {0}}, {1.0, "X", {1}}}, 10),
         ContainsSubstring("one Pauli term"));
-    REQUIRE_THROWS_WITH(core.probabilities(allWires(25)),
-                        ContainsSubstring("more than 24 wires"));
+    REQUIRE_THROWS_WITH(core.probabilities(allWires(64)),
+                        ContainsSubstring("at most 63 wires"));
     REQUIRE_THROWS_WITH(core.counts(allWires(65), 10),
                         ContainsSubstring("at most 64 wires"));
     REQUIRE_THROWS_WITH(core.sample({69}, 10),

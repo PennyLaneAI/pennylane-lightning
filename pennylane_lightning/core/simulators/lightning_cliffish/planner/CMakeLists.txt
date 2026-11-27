@@ -9,7 +9,7 @@ target_include_directories(lightning_cliffish_planner INTERFACE ${CMAKE_CURRENT_
 target_link_libraries(lightning_cliffish_planner INTERFACE lightning_compile_options
                                                          lightning_external_libs
                                                          lightning_utils
-                                                         lightning_cliffish_program
+                                                         lightning_cliffish_ops
                                                          lightning_cliffish_tableau
                                                          )
 

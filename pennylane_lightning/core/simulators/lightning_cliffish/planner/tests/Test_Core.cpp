@@ -92,15 +92,15 @@ TEST_CASE("Core releases and resets qubits", "[Core]") {
 
     SECTION("A released qubit's slot is reused in |0>") {
         Planner::HybridMethod method;
-        Program::Program program;
+        Ops::OpBuffer buffer;
         Planner::Results results;
-        program.allocate(2);
-        program.append(gate("PauliX", {1}));
-        program.append(gate("Hadamard", {0}));
-        program.release(1);
-        const auto reused = program.allocate(1);
+        buffer.allocate(2);
+        buffer.append(gate("PauliX", {1}));
+        buffer.append(gate("Hadamard", {0}));
+        buffer.release(1);
+        const auto reused = buffer.allocate(1);
         CHECK(reused == std::vector<QubitId>{2});
-        method.run(method.lower(program.takeWindow()), gen, results);
+        method.run(method.lower(buffer.takeWindow()), gen, results);
 
         CHECK(method.engine().numQubits() == 2);
         CHECK(method.expectation("Z", {2}) == 1);
