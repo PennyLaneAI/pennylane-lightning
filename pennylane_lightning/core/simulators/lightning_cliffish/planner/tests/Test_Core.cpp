@@ -118,6 +118,44 @@ TEST_CASE("Core releases and resets qubits", "[Core]") {
         // Qubit 0 is left in a basis state, by the measurement in the reset.
         CHECK(std::abs(core.expectation("Z", {0})) == 1);
     }
+
+    SECTION("Releasing an entangled qubit fails") {
+        Core core;
+        core.setPRNG(&gen);
+        core.allocate(2);
+        core.append(gate("Hadamard", {0}));
+        core.append(gate("CNOT", {0, 1}));
+        core.release(1);
+        REQUIRE_THROWS_WITH(core.probabilities({0}),
+                            ContainsSubstring("cannot release qubit 1") &&
+                                ContainsSubstring("entangled"));
+    }
+
+    SECTION("A qubit measured before its release can be released") {
+        Core core;
+        core.setPRNG(&gen);
+        core.allocate(2);
+        core.append(gate("Hadamard", {0}));
+        core.append(gate("CNOT", {0, 1}));
+        core.measure(measure(1));
+        core.release(1);
+        CHECK(std::abs(core.expectation("Z", {0})) == 1);
+    }
+
+    SECTION("Qubits in an X, Y or Z eigenstate can be released") {
+        Core core;
+        core.setPRNG(&gen);
+        core.allocate(4);
+        core.append(gate("PauliX", {0}));
+        core.append(gate("Hadamard", {1}));
+        core.append(gate("Hadamard", {2}));
+        core.append(gate("S", {2}));
+        core.append(gate("Hadamard", {3}));
+        for (QubitId qubit : {0, 1, 2}) {
+            core.release(qubit);
+        }
+        CHECK(core.expectation("X", {3}) == 1);
+    }
 }
 
 TEST_CASE("Core matches a dense state on random Clifford circuits", "[Core]") {
