@@ -261,9 +261,14 @@ TEST_CASE("Gate expansion fails loudly on unsupported ops",
                         ContainsSubstring("cannot apply 'T'") &&
                             ContainsSubstring("lightning.qubit"));
     REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {M_PI / 4})),
-                        ContainsSubstring("not a Clifford operation"));
-    REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {1e-15})),
-                        ContainsSubstring("not a Clifford operation"));
+                        ContainsSubstring("not a Clifford operation") &&
+                            !ContainsSubstring("round-off"));
+    // Near-identity angles are rejected, and the error points at round-off.
+    REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {0.1 + 0.2 - 0.3})),
+                        ContainsSubstring("not a Clifford operation") &&
+                            ContainsSubstring("round-off"));
+    REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {2 * M_PI + 1e-13})),
+                        ContainsSubstring("round-off"));
     REQUIRE_THROWS_WITH(expandGate(gate("QubitUnitary", 1)),
                         ContainsSubstring("does not support the operation"));
     REQUIRE_THROWS_WITH(expandGate(gate("CNOT", 1)),

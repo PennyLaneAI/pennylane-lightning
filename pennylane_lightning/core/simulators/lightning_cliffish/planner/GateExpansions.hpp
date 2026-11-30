@@ -131,11 +131,13 @@ inline auto isNonCliffordGate(std::string_view name) -> bool {
     return names.contains(name);
 }
 
-[[noreturn]] inline void abortNonClifford(const std::string &name) {
+[[noreturn]] inline void abortNonClifford(const std::string &name,
+                                          const std::string &note = {}) {
     PL_ABORT("lightning.cliffish cannot apply '" + name +
              "': it is not a Clifford operation, and non-Clifford operations "
              "need the dense register, which is not implemented yet. Run this "
-             "circuit on lightning.qubit instead.");
+             "circuit on lightning.qubit instead." +
+             note);
 }
 
 /**
@@ -161,7 +163,16 @@ inline auto expandGate(const Ops::Op &op) -> std::vector<LocalRotation> {
                         "'" + name + "' takes exactly one parameter");
         const auto quarter_turns = cliffordQuarterTurns(op.params[0]);
         if (!quarter_turns.has_value()) {
-            abortNonClifford(name);
+            const bool near_identity =
+                std::abs(std::remainder(op.params[0], 2 * M_PI)) <=
+                clifford_snap;
+            abortNonClifford(
+                name, near_identity
+                          ? " Its angle is within 1e-12 of a multiple of 2 pi "
+                            "but not exactly one: rotations near the identity "
+                            "are never rounded to it. If this is round-off, "
+                            "set the angle to exactly 0."
+                          : "");
         }
         if (*quarter_turns != 0) {
             rotations.push_back({*word, *quarter_turns});
