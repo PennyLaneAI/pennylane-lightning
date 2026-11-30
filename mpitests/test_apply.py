@@ -700,7 +700,7 @@ class TestGenerateSample:
         phi = 0.123
         varphi = -0.543
 
-        @partial(qp.set_shots, shots=2000)
+        @partial(qp.set_shots, shots=10000)
         @qp.qnode(dev_mpi)
         def circuit():
             qp.RX(theta, wires=[0])
@@ -742,7 +742,7 @@ class TestGenerateSample:
         phi = 0.123
         varphi = -0.543
 
-        @partial(qp.set_shots, shots=2000)
+        @partial(qp.set_shots, shots=10000)
         @qp.qnode(dev_mpi)
         def circuit():
             qp.RX(theta, wires=[0])
@@ -769,6 +769,31 @@ class TestGenerateSample:
             - 2 * np.cos(theta) * np.sin(phi) * np.sin(2 * varphi)
         ) / 4
         assert np.allclose(var, expected, atol=tol)
+
+    @pytest.mark.skipif(device_name != "lightning.gpu", reason="Only for LGPU")
+    @pytest.mark.parametrize("c_dtype", [np.complex128, np.complex64])
+    def test_seeded_samples(self, c_dtype, seed):
+        """Test that the samples are reproducible for a given seed, change with the seed,
+        and match the samples of the same device without MPI."""
+        num_wires = 4
+
+        def sample(dev_seed, mpi):
+            dev = qp.device(device_name, wires=num_wires, mpi=mpi, c_dtype=c_dtype, seed=dev_seed)
+
+            @partial(qp.set_shots, shots=1000)
+            @qp.qnode(dev)
+            def circuit():
+                for w in range(num_wires):
+                    qp.Hadamard(w)
+                return qp.sample(wires=range(num_wires))
+
+            return circuit()
+
+        res = sample(seed, mpi=True)
+
+        assert np.array_equal(res, sample(seed, mpi=True))
+        assert not np.array_equal(res, sample(seed + 1, mpi=True))
+        assert np.array_equal(res, sample(seed, mpi=False))
 
 
 class TestTensorVar:
@@ -931,48 +956,3 @@ def test_integration(returns, seed):
     j_default = qp.jacobian(convert_to_array_default)(params)
 
     assert np.allclose(j_mpi, j_default, atol=1e-7)
-
-
-custom_wires = ["alice", 3.14, -1, 0, "bob", "l", "m", "n"]
-
-
-@pytest.mark.local_salt(42)
-@pytest.mark.parametrize(
-    "returns",
-    [
-        qp.PauliZ(custom_wires[0]),
-        qp.PauliX(custom_wires[2]),
-        qp.PauliZ(custom_wires[0]) @ qp.PauliY(custom_wires[3]),
-        qp.Hadamard(custom_wires[2]),
-        qp.Hadamard(custom_wires[3]) @ qp.PauliZ(custom_wires[2]),
-        qp.PauliX(custom_wires[0]) @ qp.PauliY(custom_wires[3]),
-        qp.PauliY(custom_wires[0]) @ qp.PauliY(custom_wires[2]) @ qp.PauliY(custom_wires[3]),
-    ],
-)
-def test_integration_custom_wires(returns, seed):
-    """Integration tests that compare to default.qubit for a large circuit containing parametrized
-    operations and when using custom wire labels"""
-    dev_lightning = qp.device("lightning.qubit", wires=custom_wires)
-    dev_mpi = qp.device(device_name, wires=custom_wires, mpi=True, c_dtype=np.complex128)
-
-    def circuit(params):
-        circuit_ansatz(params, wires=custom_wires)
-        return qp.expval(returns), qp.expval(qp.PauliY(custom_wires[1]))
-
-    n_params = 30
-    rng = pnp.random.default_rng(seed)
-    params = rng.random(n_params)
-
-    qnode_mpi = qp.QNode(circuit, dev_mpi, diff_method="parameter-shift")
-    qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="parameter-shift")
-
-    def convert_to_array_mpi(params):
-        return pnp.array(qnode_mpi(params))
-
-    def convert_to_array_lightning(params):
-        return pnp.array(qnode_lightning(params))
-
-    j_mpi = qp.jacobian(convert_to_array_mpi)(params)
-    j_lightning = qp.jacobian(convert_to_array_lightning)(params)
-
-    assert np.allclose(j_mpi, j_lightning, atol=1e-7)

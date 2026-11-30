@@ -48,6 +48,15 @@
   state-vector transfers in permutation cycles involving more than two ranks.
   [(#1453)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1453)
 
+- Lightning now finds the scipy-openblas32 library on Windows when it is named `scipy_openblas.dll`
+  (scipy-openblas32 >= 0.3.34.481.4) as well as `libscipy_openblas.dll` (older versions).
+  [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
+
+- Fixed sampling in Lightning-GPU with MPI, which ignored the seed and returned the same shots, sorted
+  by basis state, on every execution. Samples are now drawn from the seeded random number generator and,
+  for a given seed, match those of Lightning-GPU without MPI.
+  [(#1454)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1454)
+
 - Lightning-GPU with `mpi=True` no longer fails with "MPI communicator creation failed" when
   the extension module was loaded with `RTLD_LOCAL` (the default for Python): `MPIRuntime` now
   promotes the loaded MPI library's symbols to the global scope, which cuStateVec's communicator
@@ -112,6 +121,13 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
+
+- Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
+  and comparing their complete key sets.
+  [(#1459)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1459)
+
+- Updates tests to get rid of use of non-positive-integer wires.
+  [(#1460)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1460)
 
 - Updated the shared test helper to read operator wire counts from `wire_argnames` and
   `arg_specs` after PennyLane removed `Operator2.wire_sizes`.
@@ -188,6 +204,7 @@ Mehmet Niyazi Kayi,
 Joseph Lee,
 Andrija Paurevic,
 Chen Shoval,
+Jaume Villasante,
 David Wierichs,
 Jake Zaia
 
