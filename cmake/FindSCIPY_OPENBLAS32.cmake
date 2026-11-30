@@ -8,8 +8,10 @@ include_guard()
 macro(find_path_to_openblas SCIPY_OPENBLASE_LIB_PATH)
     set(SCIPY_OPENBLAS_LIB_NAME "libscipy_openblas${CMAKE_SHARED_LIBRARY_SUFFIX}")
 
+    # scipy-openblas32 >= 0.3.34.481.4 dropped the "lib" prefix on Windows
     find_file(SCIPY_OPENBLAS_LIB_FILE
         NAMES   ${SCIPY_OPENBLAS_LIB_NAME}
+                scipy_openblas${CMAKE_SHARED_LIBRARY_SUFFIX}
         HINTS   ${SCIPY_OPENBLAS}/lib
                 $ENV{SCIPY_OPENBLAS32}/lib
                 ${Python_SITELIB}/scipy_openblas32/lib
