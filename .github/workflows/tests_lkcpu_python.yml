@@ -29,12 +29,9 @@ on:
       - main
 
 env:
-  # Temporary for PR #10567: use its branch instead of the separate main checkout.
-  # Stable/release Lightning uses Classic; latest or unset uses the PennyLane2 branch.
-  USE_PENNYLANE2_BRANCH: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && 'true' || 'false' }}
   DEVICE_TEST_COMMAND: ${{ (inputs.pennylane-version == 'stable' || inputs.pennylane-version == 'release') && 'pl-device-test' || 'pl2-device-test' }}
-  # pip uses this file to select the PennyLane2 revision.
-  PIP_CONSTRAINT: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && format('{0}/.github/pennylane2-constraints.txt', github.workspace) || '' }}
+  # Resolve pennylane2 dev builds from TestPyPI for non-Classic Lightning runs.
+  PENNYLANE2_PIP_ARGS: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && '--extra-index-url=https://test.pypi.org/simple/' || '' }}
   TORCH_VERSION: 2.5.1
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
@@ -240,23 +237,23 @@ jobs:
           python -m pip install openfermionpyscf "numpy<2.4"
           if [ '${{ inputs.lightning-version }}' != 'stable' ]; then
             python scripts/configure_pyproject_toml.py
-            SKIP_COMPILATION=True python -m pip install . -vv
+            SKIP_COMPILATION=True python -m pip install $PENNYLANE2_PIP_ARGS . -vv
           fi
           python -m pip install ${{ github.workspace }}/$WHEEL_NAME --no-deps
 
       - name: Checkout PennyLane for release or latest build
-        if: inputs.pennylane-version == 'release' || (inputs.pennylane-version == 'latest' && env.USE_PENNYLANE2_BRANCH == 'false')
+        if: inputs.pennylane-version == 'release' || inputs.pennylane-version == 'latest'
         uses: actions/checkout@v4
         with:
           path: pennylane
           repository: PennyLaneAI/pennylane
 
       - name: Switch to latest build of PennyLane
-        if: inputs.pennylane-version == 'latest' && env.USE_PENNYLANE2_BRANCH == 'false'
+        if: inputs.pennylane-version == 'latest'
         run: |
           cd pennylane
           git checkout main
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Switch to release build of PennyLane
         if: inputs.pennylane-version == 'release'

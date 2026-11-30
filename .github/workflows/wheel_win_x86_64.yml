@@ -29,8 +29,6 @@ on:
         default: false
 
 env:
-  # Temporary PR #10567 source; update the shared constraint after it merges.
-  PIP_CONSTRAINT: ${{ github.workspace }}/.github/pennylane2-constraints.txt
   DISTUTILS_USE_SDK: 1
   MSSdk: 1
 
@@ -201,7 +199,7 @@ jobs:
           pushd wheelhouse
           $wheels = Get-ChildItem "./" -Filter *.whl
           foreach ($i in $wheels){
-            python -m pip install $i.Name
+            python -m pip install --extra-index-url https://test.pypi.org/simple/ $i.Name
           }
           popd
           $DEVICENAME=(echo ${{ matrix.pl_backend }} | %{$_ -replace "_","."})
