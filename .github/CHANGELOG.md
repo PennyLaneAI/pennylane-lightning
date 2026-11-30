@@ -44,6 +44,10 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- Lightning now finds the scipy-openblas32 library on Windows when it is named `scipy_openblas.dll`
+  (scipy-openblas32 >= 0.3.34.481.4) as well as `libscipy_openblas.dll` (older versions).
+  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+
 - Fixed sampling in Lightning-GPU with MPI, which ignored the seed and returned the same shots, sorted
   by basis state, on every execution. Samples are now drawn from the seeded random number generator and,
   for a given seed, match those of Lightning-GPU without MPI.
