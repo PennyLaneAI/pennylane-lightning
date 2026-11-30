@@ -139,17 +139,16 @@ auto equalUpToPhase(const Matrix &a, const Matrix &b) -> bool {
 }
 
 auto gate(const std::string &name, std::size_t num_wires,
-          std::vector<double> params = {}, bool inverse = false)
-    -> Program::Op {
-    std::vector<Program::QubitId> wires(num_wires);
+          std::vector<double> params = {}, bool inverse = false) -> Ops::Op {
+    std::vector<Ops::QubitId> wires(num_wires);
     for (std::size_t i = 0; i < num_wires; i++) {
         wires[i] = i;
     }
-    return Program::Op{.kind = Program::OpKind::Gate,
-                       .name = name,
-                       .params = std::move(params),
-                       .wires = wires,
-                       .inverse = inverse};
+    return Ops::Op{.kind = Ops::OpKind::Gate,
+                   .name = name,
+                   .params = std::move(params),
+                   .wires = wires,
+                   .inverse = inverse};
 }
 } // namespace
 
@@ -246,11 +245,10 @@ TEST_CASE("Parametric gates expand at Clifford angles", "[GateExpansions]") {
     const auto multi_rz = expandGate(gate("MultiRZ", 3, {M_PI}));
     CHECK(multi_rz == std::vector<LocalRotation>{{"ZZZ", 2}});
 
-    const auto pauli_rot =
-        expandGate(Program::Op{.kind = Program::OpKind::PauliRot,
-                               .params = {-M_PI / 2},
-                               .wires = {0, 1},
-                               .pauli_word = "XY"});
+    const auto pauli_rot = expandGate(Ops::Op{.kind = Ops::OpKind::PauliRot,
+                                              .params = {-M_PI / 2},
+                                              .wires = {0, 1},
+                                              .pauli_word = "XY"});
     CHECK(pauli_rot == std::vector<LocalRotation>{{"XY", 3}});
 
     // An exactly-zero angle is the identity.
@@ -263,9 +261,14 @@ TEST_CASE("Gate expansion fails loudly on unsupported ops",
                         ContainsSubstring("cannot apply 'T'") &&
                             ContainsSubstring("lightning.qubit"));
     REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {M_PI / 4})),
-                        ContainsSubstring("not a Clifford operation"));
-    REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {1e-15})),
-                        ContainsSubstring("not a Clifford operation"));
+                        ContainsSubstring("not a Clifford operation") &&
+                            !ContainsSubstring("round-off"));
+    // Near-identity angles are rejected, and the error points at round-off.
+    REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {0.1 + 0.2 - 0.3})),
+                        ContainsSubstring("not a Clifford operation") &&
+                            ContainsSubstring("round-off"));
+    REQUIRE_THROWS_WITH(expandGate(gate("RZ", 1, {2 * M_PI + 1e-13})),
+                        ContainsSubstring("round-off"));
     REQUIRE_THROWS_WITH(expandGate(gate("QubitUnitary", 1)),
                         ContainsSubstring("does not support the operation"));
     REQUIRE_THROWS_WITH(expandGate(gate("CNOT", 1)),

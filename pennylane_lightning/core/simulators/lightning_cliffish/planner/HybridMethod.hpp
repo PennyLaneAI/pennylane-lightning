@@ -36,15 +36,15 @@
 #include "GateExpansions.hpp"
 #include "NativeTableau.hpp"
 #include "Observables.hpp"
+#include "OpBuffer.hpp"
 #include "PauliWord.hpp"
-#include "Program.hpp"
 #include "TableauEngine.hpp"
 
 namespace Pennylane::LightningCliffish::Planner {
 
+using Ops::QubitId;
+using Ops::ResultId;
 using Pauli::PauliWord;
-using Program::QubitId;
-using Program::ResultId;
 
 /// Grow the engine by `count` qubits in |0>.
 struct AddQubitsStep {
@@ -61,6 +61,8 @@ struct MeasureStep {
 /// Return engine qubit `slot` to |0>.
 struct ResetStep {
     std::size_t slot;
+    /// The program qubit being released, which must not be entangled.
+    std::optional<QubitId> released{};
 };
 
 /**
@@ -124,8 +126,8 @@ class HybridMethod {
      * Lowering assigns engine qubits, so plans must run in the order they are
      * lowered.
      */
-    auto lower(const std::vector<Program::Op> &window) -> Plan {
-        using Program::OpKind;
+    auto lower(const std::vector<Ops::Op> &window) -> Plan {
+        using Ops::OpKind;
         Plan plan;
         auto current_block = [&plan]() -> Tableau::EngineBlock & {
             if (plan.empty() ||
@@ -136,7 +138,7 @@ class HybridMethod {
         };
 
         for (const auto &op : window) {
-            PL_ABORT_IF_NOT(op.predicate == Program::result_true,
+            PL_ABORT_IF_NOT(op.predicate == Ops::result_true,
                             "lightning.cliffish does not support conditional "
                             "ops yet");
             switch (op.kind) {
@@ -158,7 +160,7 @@ class HybridMethod {
             }
             case OpKind::Release: {
                 const std::size_t slot = slotOf(op.wires[0]);
-                plan.emplace_back(ResetStep{slot});
+                plan.emplace_back(ResetStep{slot, op.wires[0]});
                 slots_.erase(op.wires[0]);
                 free_slots_.push_back(slot);
                 break;
@@ -205,6 +207,23 @@ class HybridMethod {
                 results[measure->result] = outcomes[0];
             } else {
                 const auto &reset = std::get<ResetStep>(step);
+                if (reset.released.has_value()) {
+                    bool disentangled = false;
+                    for (const char pauli : {'X', 'Y', 'Z'}) {
+                        PauliWord word(engine_->numQubits());
+                        word.set(reset.slot, pauli);
+                        if (engine_->expectation(word) != 0) {
+                            disentangled = true;
+                            break;
+                        }
+                    }
+                    PL_ABORT_IF_NOT(
+                        disentangled,
+                        "lightning.cliffish cannot release qubit " +
+                            std::to_string(*reset.released) +
+                            ": it is entangled with other qubits. Measure "
+                            "or uncompute it before releasing it.");
+                }
                 PauliWord z(engine_->numQubits());
                 z.set(reset.slot, 'Z');
                 const auto outcomes = engine_->applyBlock(

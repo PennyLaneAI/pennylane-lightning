@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-#include "Program.hpp"
+#include "OpBuffer.hpp"
 
 namespace Pennylane::LightningCliffish::Planner {
 
@@ -34,7 +34,7 @@ namespace Pennylane::LightningCliffish::Planner {
 struct PauliTerm {
     double coefficient;
     std::string pauli;
-    std::vector<Program::QubitId> wires;
+    std::vector<Ops::QubitId> wires;
 };
 
 /**
@@ -46,8 +46,7 @@ struct PauliTerm {
 using Observable = std::vector<PauliTerm>;
 
 /// The observable coefficient * (pauli[k] on wires[k]).
-inline auto pauliObservable(std::string pauli,
-                            std::vector<Program::QubitId> wires,
+inline auto pauliObservable(std::string pauli, std::vector<Ops::QubitId> wires,
                             double coefficient = 1.0) -> Observable {
     return {PauliTerm{coefficient, std::move(pauli), std::move(wires)}};
 }

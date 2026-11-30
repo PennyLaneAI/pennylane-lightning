@@ -33,7 +33,7 @@
 #include "Error.hpp"
 #include "HybridMethod.hpp"
 #include "Observables.hpp"
-#include "Program.hpp"
+#include "OpBuffer.hpp"
 
 namespace Pennylane::LightningCliffish {
 
@@ -46,7 +46,7 @@ namespace Pennylane::LightningCliffish {
  */
 class Core {
   private:
-    Program::Program program_{};
+    Ops::OpBuffer ops_{};
     Planner::HybridMethod method_{};
     Planner::Results results_{};
     std::mt19937 default_gen_{std::random_device{}()};
@@ -96,27 +96,27 @@ class Core {
      */
     void setPRNG(std::mt19937 *gen) { gen_ = gen; }
 
-    auto allocate(std::size_t count) -> std::vector<Program::QubitId> {
-        return program_.allocate(count);
+    auto allocate(std::size_t count) -> std::vector<Ops::QubitId> {
+        return ops_.allocate(count);
     }
 
-    void release(Program::QubitId qubit) { program_.release(qubit); }
+    void release(Ops::QubitId qubit) { ops_.release(qubit); }
 
-    void append(Program::Op op) { program_.append(std::move(op)); }
+    void append(Ops::Op op) { ops_.append(std::move(op)); }
 
-    auto measure(Program::Op op) -> Program::ResultId {
-        return program_.appendMeasurement(std::move(op));
+    auto measure(Ops::Op op) -> Ops::ResultId {
+        return ops_.appendMeasurement(std::move(op));
     }
 
     [[nodiscard]] auto numQubits() const -> std::size_t {
-        return program_.numQubits();
+        return ops_.numQubits();
     }
 
     /**
      * @brief Simulate every op received so far.
      */
     void flush() {
-        const auto plan = method_.lower(program_.takeWindow());
+        const auto plan = method_.lower(ops_.takeWindow());
         method_.run(plan, generator(), results_);
     }
 
@@ -124,9 +124,8 @@ class Core {
      * @brief The value of a measurement result, flushing if it is not
      * simulated yet.
      */
-    auto value(Program::ResultId result) -> bool {
-        PL_ABORT_IF_NOT(program_.isResult(result),
-                        "Unknown measurement result");
+    auto value(Ops::ResultId result) -> bool {
+        PL_ABORT_IF_NOT(ops_.isResult(result), "Unknown measurement result");
         if (!results_.contains(result)) {
             flush();
         }
@@ -138,7 +137,7 @@ class Core {
      * `wires[k]`. An output is a forced flush.
      */
     auto expectation(const std::string &pauli,
-                     const std::vector<Program::QubitId> &wires) -> int {
+                     const std::vector<Ops::QubitId> &wires) -> int {
         flush();
         return method_.expectation(pauli, wires);
     }
@@ -198,7 +197,7 @@ class Core {
      * @brief `shots` computational-basis samples of `wires`; bit k of a shot is
      * the outcome of wires[k]. The state is unchanged.
      */
-    auto sample(const std::vector<Program::QubitId> &wires, std::size_t shots)
+    auto sample(const std::vector<Ops::QubitId> &wires, std::size_t shots)
         -> GF2::Samples {
         flush();
         return GF2::sampleUniform(method_.computationalSupport(wires), shots,
@@ -209,7 +208,7 @@ class Core {
      * @brief Shots of each outcome index of `wires`, with wires[0] the most
      * significant bit.
      */
-    auto counts(const std::vector<Program::QubitId> &wires, std::size_t shots)
+    auto counts(const std::vector<Ops::QubitId> &wires, std::size_t shots)
         -> std::map<std::uint64_t, std::size_t> {
         PL_ABORT_IF(wires.size() > 64, "Counts hold at most 64 wires");
         return GF2::counts(sample(wires, shots));
@@ -219,7 +218,7 @@ class Core {
      * @brief Exact probability of each outcome index of `wires`, with
      * wires[0] the most significant bit.
      */
-    auto probabilities(const std::vector<Program::QubitId> &wires)
+    auto probabilities(const std::vector<Ops::QubitId> &wires)
         -> std::vector<double> {
         flush();
         return GF2::probabilities(method_.computationalSupport(wires));

@@ -30,13 +30,13 @@
 
 #include "DenseReference.hpp"
 #include "GateExpansions.hpp"
-#include "Program.hpp"
+#include "OpBuffer.hpp"
 
 namespace Pennylane::LightningCliffish::Testing {
 
-using Program::Op;
-using Program::OpKind;
-using Program::QubitId;
+using Ops::Op;
+using Ops::OpKind;
+using Ops::QubitId;
 
 inline auto gate(const std::string &name, std::vector<QubitId> wires,
                  std::vector<double> params = {}, bool inverse = false) -> Op {
