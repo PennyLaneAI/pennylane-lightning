@@ -44,6 +44,10 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for 
+  state-vector transfers in permutation cycles involving more than two ranks.
+  [(#1453)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1453)
+
 - Lightning now finds the scipy-openblas32 library on Windows when it is named `scipy_openblas.dll`
   (scipy-openblas32 >= 0.3.34.481.4) as well as `libscipy_openblas.dll` (older versions).
   [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
@@ -193,6 +197,7 @@ Ali Asadi,
 Astral Cai,
 Yushao Chen,
 Marcus Edwards,
+Ali Farazdaghi
 David Ittah,
 Jeffrey Kam,
 Mehmet Niyazi Kayi,
