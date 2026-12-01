@@ -32,7 +32,7 @@ env:
   # Temporary for PR #10567: use its branch instead of the separate main checkout.
   # Stable/release Lightning uses Classic; latest or unset uses the PennyLane2 branch.
   USE_PENNYLANE2_BRANCH: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && 'true' || 'false' }}
-  DEVICE_TEST_COMMAND: ${{ (inputs.pennylane-version == 'stable' || inputs.pennylane-version == 'release') && 'pl-device-test' || 'pl2-device-test' }}
+  DEVICE_TEST_COMMAND: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && 'pl2-device-test' || 'pl-device-test' }}
   # pip uses this file to select the PennyLane2 revision.
   PIP_CONSTRAINT: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && format('{0}/main/.github/pennylane2-constraints.txt', github.workspace) || '' }}
   GCC_VERSION: 13
