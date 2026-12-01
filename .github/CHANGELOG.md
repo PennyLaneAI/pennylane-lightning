@@ -123,7 +123,7 @@
   2.9.0 to match PennyLane. Removed the unneeded `tomli` build requirement and `click` development pin.
   GPU wheels are now repaired with `auditwheel repair --exclude` instead of the `bin/auditwheel` script,
   which patched private auditwheel internals and pinned auditwheel to 5.x.
-  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+  [(#1463)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1463)
 
 - Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
   and comparing their complete key sets.
