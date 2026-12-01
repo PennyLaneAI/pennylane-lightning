@@ -158,6 +158,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m ensurepip --upgrade
           python -m pip install --group tests
+          # pyscf is not compatible with numpy 2.4 yet
+          python -m pip install openfermionpyscf "numpy<2.4"
           PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
           SKIP_COMPILATION=True python -m pip install . -vv
           python -m pip install ./wheelhouse/*.whl
