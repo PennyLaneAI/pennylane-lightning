@@ -122,6 +122,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Updated qchem tests and CI dependencies for the removal of PennyLane's differentiable
+  Hartree-Fock solver.
+  [(#1464)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1464)
+
 - Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
   and comparing their complete key sets.
   [(#1459)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1459)
