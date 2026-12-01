@@ -22,11 +22,11 @@
 #include "Exception.hpp"
 
 namespace {
-using Pennylane::LightningCliffish::Planner::Observable;
-using Pennylane::LightningCliffish::Planner::PauliTerm;
 using Pennylane::LightningCliffish::Ops::Op;
 using Pennylane::LightningCliffish::Ops::OpKind;
 using Pennylane::LightningCliffish::Ops::QubitId;
+using Pennylane::LightningCliffish::Planner::Observable;
+using Pennylane::LightningCliffish::Planner::PauliTerm;
 
 auto toCore(const std::vector<QubitIdType> &wires) -> std::vector<QubitId> {
     std::vector<QubitId> result(wires.size());
