@@ -23,12 +23,12 @@
 #include "Utils.hpp"
 
 namespace {
+using Pennylane::LightningCliffish::Ops::Op;
+using Pennylane::LightningCliffish::Ops::OpKind;
+using Pennylane::LightningCliffish::Ops::QubitId;
 using Pennylane::LightningCliffish::Planner::HybridOptions;
 using Pennylane::LightningCliffish::Planner::Observable;
 using Pennylane::LightningCliffish::Planner::PauliTerm;
-using Pennylane::LightningCliffish::Program::Op;
-using Pennylane::LightningCliffish::Program::OpKind;
-using Pennylane::LightningCliffish::Program::QubitId;
 
 auto toCore(const std::vector<QubitIdType> &wires) -> std::vector<QubitId> {
     std::vector<QubitId> result(wires.size());

@@ -274,7 +274,12 @@ struct Samples {
 };
 
 /**
- * @brief SplitMix64: one step of a counter-based generator.
+ * @brief SplitMix64 (Vigna 2015): one step of a 64-bit counter-based PRNG.
+ *
+ * Advances `state` by the golden-ratio Weyl constant (2^64 / phi) and mixes
+ * the result with Stafford's Mix13 finalizer. Having a single 64-bit word of
+ * state allows each shot in a Kokkos kernel to draw from its own independent
+ * stream, unlike `std::mt19937`.
  */
 KOKKOS_INLINE_FUNCTION auto splitMix64(std::uint64_t &state) -> std::uint64_t {
     state += 0x9E3779B97F4A7C15ULL;
@@ -346,10 +351,8 @@ inline auto sampleUniform(const AffineSubspace &space, std::size_t num_shots,
  * on `space`.
  */
 inline auto probabilities(const AffineSubspace &space) -> std::vector<double> {
-    // Each output entry is a double, so 2^24 entries already take 128 MiB.
-    static constexpr std::size_t max_bits = 24;
-    PL_ABORT_IF(space.numBits() > max_bits,
-                "Probabilities of more than 24 wires are not supported");
+    // The output has 2^numBits() entries, indexed by a 64-bit integer.
+    PL_ABORT_IF(space.numBits() >= 64, "Probabilities hold at most 63 wires");
     std::vector<double> result(std::size_t{1} << space.numBits(), 0.0);
     const std::size_t dimension = space.dimension();
     const double probability =
