@@ -94,7 +94,6 @@ if __name__ == "__main__":
         "cmake",
         "ninja; platform_system!='Windows'",
         "setuptools>=75.8.1",
-        "tomli",
     ]
 
     # Add nanobind if enabled

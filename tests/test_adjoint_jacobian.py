@@ -1147,7 +1147,6 @@ def test_integration_H2_Hamiltonian(create_xyz_file, batches, seed):
         active_electrons=n_electrons,
         name="h2",
         outpath=str(str_path.parent),
-        load_data=True,
     )
     hf_state = qp.qchem.hf_state(n_electrons, qubits)
     _, doubles = qp.qchem.excitations(n_electrons, qubits)

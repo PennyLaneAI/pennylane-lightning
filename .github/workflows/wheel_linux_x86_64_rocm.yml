@@ -148,7 +148,7 @@ jobs:
           dnf update -y && dnf install -y podman
 
       - name: Install dependencies (Python)
-        run: python3.12 -m pip install cibuildwheel~=3.1.4 tomlkit
+        run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
       - name: Configure pyproject.toml file
         run: PL_BACKEND="${{ matrix.pl_backend }}" python3.12 scripts/configure_pyproject_toml.py
@@ -164,7 +164,7 @@ jobs:
           CIBW_BEFORE_BUILD: |
             printf "[ROCm]\nname=ROCm\nbaseurl=https://repo.radeon.com/rocm/rhel8/${{ matrix.rocm_version }}/main\nenabled=1\ngpgcheck=0" > /etc/yum.repos.d/rocm.repo
             
-            python -m pip install ninja cmake setuptools auditwheel~=5.0
+            python -m pip install ninja cmake setuptools
             
             dnf clean all
             dnf install -y git wget gcc-toolset-11 rocm-dev hipcc hip-devel rocthrust-devel rocprim-devel
@@ -174,7 +174,17 @@ jobs:
             LD_LIBRARY_PATH=/opt/rh/gcc-toolset-11/root/usr/lib64:/opt/rh/gcc-toolset-11/root/usr/lib:$LD_LIBRARY_PATH:/opt/rocm/lib \
             CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=hipcc -DCMAKE_CXX_FLAGS='--gcc-install-dir=/opt/rh/gcc-toolset-11/root/usr/lib/gcc/x86_64-redhat-linux/11' -DCMAKE_PREFIX_PATH=/opt/rocm"
 
-          CIBW_REPAIR_WHEEL_COMMAND_LINUX: "./bin/auditwheel repair -w {dest_dir} {wheel}"
+          # Do not bundle the ROCm runtime libraries (users get them from their ROCm install or pip packages),
+          # and keep only the manylinux_2_28 tag as the previous bin/auditwheel did
+          CIBW_REPAIR_WHEEL_COMMAND_LINUX: >-
+            auditwheel repair -w {dest_dir} {wheel}
+            --only-plat
+            --exclude 'libamdhip64.so*'
+            --exclude 'libhsa-runtime64.so*'
+            --exclude 'libamd_comgr.so*'
+            --exclude 'librocprofiler-register.so*'
+            --exclude 'libdrm.so*'
+            --exclude 'libdrm_amdgpu.so*'
 
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_BUILD_VERBOSITY: 3
