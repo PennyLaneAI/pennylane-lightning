@@ -33,8 +33,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Temporary PR #10567 source; update the shared constraint after it merges.
-  PIP_CONSTRAINT: ${{ github.workspace }}/.github/pennylane2-constraints.txt
   GCC_VERSION: 13
 
 permissions:
@@ -172,9 +170,9 @@ jobs:
             source /opt/rh/gcc-toolset-13/enable -y
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
-          # Temporary PR #10567 constraint, using the container's checkout path.
+          # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
           CIBW_ENVIRONMENT: |
-            PIP_CONSTRAINT="/project/.github/pennylane2-constraints.txt"
+            PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/"
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH" CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_BUILD_TYPE=Release' }}"
 
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
