@@ -427,7 +427,8 @@ class NativeTableau final : public TableauEngine {
             }
             y_count += (x_bit && z_bit) ? 1 : 0;
         }
-        image.setLogI(Pauli::logIMod4(image.logI() + pauli.logI() + y_count));
+        image.setPhaseExponent(Pauli::phaseExponentMod4(
+            image.phaseExponent() + pauli.phaseExponent() + y_count));
         return image;
     }
 

@@ -185,11 +185,11 @@ inline void conjugate(PauliWord &word, const PauliWord &rotation,
         return;
     }
     if (quarter_turns == 2) {
-        word.setLogI(word.logI() + 2);
+        word.setPhaseExponent(word.phaseExponent() + 2);
         return;
     }
     word = rotation * word;
-    word.setLogI(word.logI() + (quarter_turns == 1 ? 3 : 1));
+    word.setPhaseExponent(word.phaseExponent() + (quarter_turns == 1 ? 3 : 1));
 }
 
 class HybridMethod {
@@ -269,10 +269,10 @@ class HybridMethod {
     [[nodiscard]] auto virtualGate(const std::string &name,
                                    const std::vector<std::size_t> &slots,
                                    bool inverse = false) const -> VirtualGate {
-        const Program::Op op{.kind = Program::OpKind::Gate,
-                             .name = name,
-                             .wires = {slots.begin(), slots.end()},
-                             .inverse = inverse};
+        const Ops::Op op{.kind = Ops::OpKind::Gate,
+                         .name = name,
+                         .wires = {slots.begin(), slots.end()},
+                         .inverse = inverse};
         VirtualGate gate;
         for (const auto &rotation : expandGate(op)) {
             PauliWord word(engine_->numQubits());
@@ -329,7 +329,7 @@ class HybridMethod {
     /// `word`, which acts on register qubits only, as a register word.
     [[nodiscard]] auto densePauli(const PauliWord &word) const
         -> Dense::DensePauli {
-        Dense::DensePauli pauli{.log_i = word.logI()};
+        Dense::DensePauli pauli{.log_i = word.phaseExponent()};
         std::size_t covered = 0;
         for (std::size_t p = 0; p < active_.size(); p++) {
             const char single = word.get(active_[p]);
@@ -499,7 +499,7 @@ class HybridMethod {
             mapToZ(word, {}, [this, &tracked](const VirtualGate &gate) {
                 applyVirtual(gate, true, tracked);
             });
-        if (word.logI() == 2) {
+        if (word.phaseExponent() == 2) {
             applyVirtual(virtualGate("PauliX", {q}), true, tracked);
         }
         drop(q);
@@ -530,7 +530,7 @@ class HybridMethod {
             return; // A global phase.
         }
         const double half_angle = step.angle / 2;
-        const double sign = word.logI() == 0 ? 1.0 : -1.0;
+        const double sign = word.phaseExponent() == 0 ? 1.0 : -1.0;
         trackFusion(word, support, promoted, half_angle, sign);
         if (!frame_only_) {
             register_.rotate(densePauli(word), half_angle);
@@ -618,7 +618,7 @@ class HybridMethod {
             PauliWord generator = word;
             Pauli::setBit(generator.z(), d, true);
             if (outcome) {
-                generator.setLogI(generator.logI() + 2);
+                generator.setPhaseExponent(generator.phaseExponent() + 2);
             }
             applyVirtual({Tableau::EngineOp::rotation(generator, 3)}, false);
             return outcome;
@@ -626,7 +626,7 @@ class HybridMethod {
 
         const auto support = activeSupport(word);
         if (support.empty()) {
-            const bool outcome = word.logI() == 2;
+            const bool outcome = word.phaseExponent() == 2;
             PL_ABORT_IF(forced_outcome.has_value() &&
                             *forced_outcome != outcome,
                         "Cannot project onto a measurement outcome with zero "
@@ -651,7 +651,7 @@ class HybridMethod {
             checked_ = false;
         }
         if (outcome) {
-            word.setLogI(word.logI() + 2);
+            word.setPhaseExponent(word.phaseExponent() + 2);
         }
         demote(word);
         report_.measurement_demotions++;
@@ -756,7 +756,7 @@ class HybridMethod {
             }
         };
         auto offer = [&](PauliWord word) {
-            word.setLogI(0);
+            word.setPhaseExponent(0);
             auto dense_word = densePauli(word);
             std::uint64_t x = dense_word.x;
             std::uint64_t z = dense_word.z;
@@ -769,7 +769,7 @@ class HybridMethod {
                 if (register_.residual(dense_word) > stabilizer_tolerance) {
                     return;
                 }
-                word.setLogI(2);
+                word.setPhaseExponent(2);
             }
             const bool is_z = (x == 0);
             const auto bit =
@@ -1094,7 +1094,7 @@ class HybridMethod {
             return 0.0;
         }
         if (activeSupport(word).empty()) {
-            return word.logI() == 0 ? 1.0 : -1.0;
+            return word.phaseExponent() == 0 ? 1.0 : -1.0;
         }
         return register_.expectation(densePauli(word));
     }
@@ -1296,7 +1296,7 @@ class HybridMethod {
                             "Internal error: a register outcome depends on a "
                             "dormant qubit");
             if (kinds[j] == Kind::Fixed) {
-                if (word.logI() == 2) {
+                if (word.phaseExponent() == 2) {
                     GF2::xorInto(offset, inverseColumn(j));
                 }
                 continue;
@@ -1338,7 +1338,7 @@ class HybridMethod {
         // Dense bit i is the bit of its Z, flipped when the Z is negated.
         std::uint64_t flips = 0;
         for (std::size_t i = 0; i < dense_words.size(); i++) {
-            flips |= std::uint64_t{dense_words[i].logI() == 2} << i;
+            flips |= std::uint64_t{dense_words[i].phaseExponent() == 2} << i;
         }
         auto &table = distribution.dense_probabilities;
         table.assign(std::size_t{1} << dense_words.size(), 0.0);

@@ -32,7 +32,7 @@ using Dense::DensePauli;
 using Dense::DenseRegister;
 
 auto toDense(const PauliWord &pauli) -> DensePauli {
-    DensePauli dense{.log_i = pauli.logI()};
+    DensePauli dense{.log_i = pauli.phaseExponent()};
     for (std::size_t q = 0; q < pauli.numQubits(); q++) {
         const char single = pauli.get(q);
         if (single == 'X' || single == 'Y') {
@@ -166,7 +166,7 @@ TEST_CASE("DenseRegister adds and drops qubits", "[DenseRegister]") {
         auto spread = PauliWord(3);
         spread.set(0, pauli.get(0));
         spread.set(2, pauli.get(1));
-        spread.setLogI(pauli.logI());
+        spread.setPhaseExponent(pauli.phaseExponent());
         wide.rotate(toDense(spread), 0.1 * static_cast<double>(i + 1));
         narrow = rotateBy(narrow, pauli, 0.1 * static_cast<double>(i + 1));
     }
