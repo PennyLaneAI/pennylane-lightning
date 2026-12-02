@@ -122,6 +122,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Added a GPU check before the build and GPU diagnostics on failure to the ARM CUDA wheel workflow,
+  to diagnose intermittent CUDA initialization failures on the ARM GPU runners.
+  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+
 - Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
   (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to
   2.9.0 to match PennyLane. Removed the unneeded `tomli` build requirement and `click` development pin.

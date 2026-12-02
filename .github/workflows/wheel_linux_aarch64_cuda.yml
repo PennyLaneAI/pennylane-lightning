@@ -67,6 +67,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Fail fast on runners whose GPU is unusable, before the long wheel build.
+      # cuInit is checked as well as nvidia-smi, since nvidia-smi can pass while CUDA itself fails.
+      - name: Check GPU
+        run: |
+          nvidia-smi
+          python3 -c "import ctypes; c=ctypes.CDLL('libcuda.so.1'); n=ctypes.c_int(); assert c.cuInit(0)==0 and c.cuDeviceGetCount(ctypes.byref(n))==0 and n.value>0, 'CUDA init failed'; print('CUDA devices:', n.value)"
+
       - name: Install cibuildwheel
         run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
@@ -178,6 +185,18 @@ jobs:
           pl-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
           # MCM tests are slow and skipped. get_c_interface() API is not supported with current test setup and skipped.
           PL_DEVICE=${DEVICENAME} python -m pytest tests/ -k "not test_supported_linux_platform_gpu and not test_native_mcm"
+
+      # Collect driver state to diagnose intermittent CUDA initialization failures on the ARM GPU runners
+      - name: GPU diagnostics
+        if: failure()
+        run: |
+          uptime; nvidia-smi || true
+          cat /proc/driver/nvidia/version || true
+          ls -l /dev/nvidia* || true
+          dpkg -l | grep -E 'nvidia|libcuda' || true
+          grep -B2 -A6 -i nvidia /var/log/apt/history.log | tail -40 || true
+          systemctl status unattended-upgrades apt-daily-upgrade.timer --no-pager || true
+          sudo -n dmesg | grep -iE 'NVRM|Xid' | tail -20 || true
 
       - name: Validate wheels
         run: |
