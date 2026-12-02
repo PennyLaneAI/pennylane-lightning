@@ -329,7 +329,7 @@ class HybridMethod {
     /// `word`, which acts on register qubits only, as a register word.
     [[nodiscard]] auto densePauli(const PauliWord &word) const
         -> Dense::DensePauli {
-        Dense::DensePauli pauli{.log_i = word.phaseExponent()};
+        Dense::DensePauli pauli{.phase_exponent = word.phaseExponent()};
         std::size_t covered = 0;
         for (std::size_t p = 0; p < active_.size(); p++) {
             const char single = word.get(active_[p]);
@@ -765,7 +765,7 @@ class HybridMethod {
                 return;
             }
             if (register_.residual(dense_word) > stabilizer_tolerance) {
-                dense_word.log_i = 2;
+                dense_word.phase_exponent = 2;
                 if (register_.residual(dense_word) > stabilizer_tolerance) {
                     return;
                 }

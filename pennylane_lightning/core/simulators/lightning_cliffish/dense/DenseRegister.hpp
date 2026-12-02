@@ -36,13 +36,14 @@
 namespace Pennylane::LightningCliffish::Dense {
 
 /**
- * @brief A Pauli word i^log_i X^x Z^z on the register, with bit p of x and z
- * on register qubit p. As in PauliKernels.hpp, x and z both set is Y.
+ * @brief A Pauli word i^phase_exponent X^x Z^z on the register, with bit p
+ * of x and z on register qubit p. As in PauliKernels.hpp, x and z both set is
+ * Y.
  */
 struct DensePauli {
     std::uint64_t x{0};
     std::uint64_t z{0};
-    std::uint8_t log_i{0};
+    std::uint8_t phase_exponent{0};
 };
 
 /// The largest register the 64-bit masks of DensePauli can address.
@@ -98,7 +99,7 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
         const int num_y = Kokkos::popcount(pauli.x & pauli.z);
         const int num_minus =
             Kokkos::popcount(static_cast<std::uint64_t>(k) & pauli.z);
-        return powerOfI(pauli.log_i + num_y + 2 * num_minus);
+        return powerOfI(pauli.phase_exponent + num_y + 2 * num_minus);
     }
 
     void checkPauli(const DensePauli &pauli) const {

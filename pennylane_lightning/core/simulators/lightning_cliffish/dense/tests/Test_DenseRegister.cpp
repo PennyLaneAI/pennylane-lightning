@@ -32,7 +32,7 @@ using Dense::DensePauli;
 using Dense::DenseRegister;
 
 auto toDense(const PauliWord &pauli) -> DensePauli {
-    DensePauli dense{.log_i = pauli.phaseExponent()};
+    DensePauli dense{.phase_exponent = pauli.phaseExponent()};
     for (std::size_t q = 0; q < pauli.numQubits(); q++) {
         const char single = pauli.get(q);
         if (single == 'X' || single == 'Y') {
