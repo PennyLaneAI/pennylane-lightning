@@ -144,7 +144,7 @@ jobs:
           python-version: ${{ steps.pyvs.outputs.version }}
 
       - name: Install dependencies
-        run: python -m pip install cibuildwheel~=3.1.4 wheel toml
+        run: python -m pip install cibuildwheel~=4.3.5 wheel toml
 
       - name: Configure pyproject.toml file
         env:
@@ -169,6 +169,9 @@ jobs:
           CIBW_BUILD_VERBOSITY: 3
 
           CIBW_BUILD_FRONTEND: build
+
+          # cibuildwheel 4 repairs Windows wheels with delvewheel by default; keep the previous no-repair behaviour
+          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: ""
 
         run: |
           python -m cibuildwheel --output-dir wheelhouse
@@ -199,11 +202,11 @@ jobs:
           pushd wheelhouse
           $wheels = Get-ChildItem "./" -Filter *.whl
           foreach ($i in $wheels){
-            python -m pip install $i.Name
+            python -m pip install --extra-index-url https://test.pypi.org/simple/ $i.Name
           }
           popd
           $DEVICENAME=(echo ${{ matrix.pl_backend }} | %{$_ -replace "_","."})
-          pl-device-test --device=$DEVICENAME --skip-ops -x --tb=short
+          pl2-device-test --device=$DEVICENAME --skip-ops -x --tb=short
 
       - name: Validate wheels
         run: |

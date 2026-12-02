@@ -68,7 +68,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install cibuildwheel
-        run: python3.12 -m pip install cibuildwheel~=3.1.4 tomlkit
+        run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
       - name: Configure pyproject.toml file
         run: PL_BACKEND="${{ matrix.pl_backend }}" python scripts/configure_pyproject_toml.py
@@ -84,7 +84,7 @@ jobs:
           # Python build settings
           CIBW_BEFORE_BUILD: |
             
-            python -m pip install ninja cmake setuptools auditwheel~=5.0 custatevec-cu${{ matrix.cuda_version }}
+            python -m pip install ninja cmake setuptools custatevec-cu${{ matrix.cuda_version }}
             dnf clean all -y
             dnf install gcc-toolset-12 dnf-utils -y
             source /opt/rh/gcc-toolset-12/enable -y
@@ -98,7 +98,18 @@ jobs:
             PKG_CONFIG_PATH=/opt/rh/gcc-toolset-12/root/usr/lib64/pkgconfig:$PKG_CONFIG_PATH \
             CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release"
 
-          CIBW_REPAIR_WHEEL_COMMAND_LINUX: "./bin/auditwheel repair -w {dest_dir} {wheel}"
+          # Do not bundle the CUDA runtime libraries (users get them from their CUDA install or pip packages),
+          # and keep only the manylinux_2_28 tag as the previous bin/auditwheel did
+          CIBW_REPAIR_WHEEL_COMMAND_LINUX: >-
+            auditwheel repair -w {dest_dir} {wheel}
+            --only-plat
+            --exclude 'libcudart.so*'
+            --exclude 'libcublasLt.so*'
+            --exclude 'libcublas.so*'
+            --exclude 'libcusolver.so*'
+            --exclude 'libcusparse.so*'
+            --exclude 'libcustatevec.so*'
+            --exclude 'libnvJitLink.so*'
 
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
 
@@ -158,11 +169,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m ensurepip --upgrade
           python -m pip install --group tests
+          # pyscf is not compatible with numpy 2.4 yet
+          python -m pip install openfermionpyscf "numpy<2.4"
           PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-          SKIP_COMPILATION=True python -m pip install . -vv
-          python -m pip install ./wheelhouse/*.whl
+          SKIP_COMPILATION=True python -m pip install --extra-index-url https://test.pypi.org/simple/ . -vv
+          python -m pip install --extra-index-url https://test.pypi.org/simple/ ./wheelhouse/*.whl
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
-          pl-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+          pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
           # MCM tests are slow and skipped. get_c_interface() API is not supported with current test setup and skipped.
           PL_DEVICE=${DEVICENAME} python -m pytest tests/ -k "not test_supported_linux_platform_gpu and not test_native_mcm"
 
