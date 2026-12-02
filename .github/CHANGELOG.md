@@ -47,6 +47,11 @@
 
 <h3>Breaking changes 💔</h3>
 
+- Development builds now require `pennylane2>=2.0.0.dev0` and register devices under
+  `pennylane2.plugins`. Use `import pennylane2 as qp` and `pl2-device-test`.
+  Lightning package names and versions are unchanged; these builds do not support Classic PennyLane.
+  [(#1455)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1455)
+
 - The `lightning.tensor` device has been removed.
   [(#1410)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1410)
 
@@ -65,6 +70,10 @@
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
 <h3>Bug fixes 🐛</h3>
+
+- Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for 
+  state-vector transfers in permutation cycles involving more than two ranks.
+  [(#1453)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1453)
 
 - Lightning now finds the scipy-openblas32 library on Windows when it is named `scipy_openblas.dll`
   (scipy-openblas32 >= 0.3.34.481.4) as well as `libscipy_openblas.dll` (older versions).
@@ -139,6 +148,17 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
+
+- Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
+  (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to
+  2.9.0 to match PennyLane. Removed the unneeded `tomli` build requirement and `click` development pin.
+  GPU wheels are now repaired with `auditwheel repair --exclude` instead of the `bin/auditwheel` script,
+  which patched private auditwheel internals and pinned auditwheel to 5.x.
+  [(#1463)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1463)
+
+- Updated qchem tests and CI dependencies for the removal of PennyLane's differentiable
+  Hartree-Fock solver.
+  [(#1464)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1464)
 
 - Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
   and comparing their complete key sets.
@@ -215,6 +235,7 @@ Ali Asadi,
 Astral Cai,
 Yushao Chen,
 Marcus Edwards,
+Ali Farazdaghi
 David Ittah,
 Jeffrey Kam,
 Mehmet Niyazi Kayi,
