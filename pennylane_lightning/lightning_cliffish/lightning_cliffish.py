@@ -18,10 +18,10 @@ near-Clifford simulator that runs only through Catalyst.
 
 from pathlib import Path
 
-from pennylane.devices import Device, ExecutionConfig
-from pennylane.exceptions import DeviceError
-from pennylane.tape import QuantumScriptOrBatch
-from pennylane.typing import Result, ResultBatch
+from pennylane2.devices import Device, ExecutionConfig
+from pennylane2.exceptions import DeviceError
+from pennylane2.tape import QuantumScriptOrBatch
+from pennylane2.typing import Result, ResultBatch
 
 from pennylane_lightning.lightning_base.lightning_base import LightningBase
 
