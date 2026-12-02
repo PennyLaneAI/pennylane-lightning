@@ -850,7 +850,6 @@ def test_integration_H2_Hamiltonian(
             active_electrons=n_electrons,
             name="h2",
             outpath=str(str_path.parent),
-            load_data=True,
         )
     else:
         symbols = None

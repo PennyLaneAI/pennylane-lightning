@@ -29,10 +29,10 @@ on:
       - main
 
 env:
-  DEVICE_TEST_COMMAND: ${{ (inputs.pennylane-version == 'stable' || inputs.pennylane-version == 'release') && 'pl-device-test' || 'pl2-device-test' }}
+  DEVICE_TEST_COMMAND: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && 'pl2-device-test' || 'pl-device-test' }}
   # Resolve pennylane2 dev builds from TestPyPI for non-Classic Lightning runs.
   PENNYLANE2_PIP_ARGS: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && '--extra-index-url=https://test.pypi.org/simple/' || '' }}
-  TORCH_VERSION: 2.5.1
+  TORCH_VERSION: 2.9.0
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
   OMP_NUM_THREADS: "2"
