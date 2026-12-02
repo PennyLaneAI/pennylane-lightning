@@ -202,11 +202,11 @@ jobs:
           pushd wheelhouse
           $wheels = Get-ChildItem "./" -Filter *.whl
           foreach ($i in $wheels){
-            python -m pip install $i.Name
+            python -m pip install --extra-index-url https://test.pypi.org/simple/ $i.Name
           }
           popd
           $DEVICENAME=(echo ${{ matrix.pl_backend }} | %{$_ -replace "_","."})
-          pl-device-test --device=$DEVICENAME --skip-ops -x --tb=short
+          pl2-device-test --device=$DEVICENAME --skip-ops -x --tb=short
 
       - name: Validate wheels
         run: |
