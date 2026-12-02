@@ -122,6 +122,13 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
+  (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to
+  2.9.0 to match PennyLane. Removed the unneeded `tomli` build requirement and `click` development pin.
+  GPU wheels are now repaired with `auditwheel repair --exclude` instead of the `bin/auditwheel` script,
+  which patched private auditwheel internals and pinned auditwheel to 5.x.
+  [(#1463)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1463)
+
 - Updated qchem tests and CI dependencies for the removal of PennyLane's differentiable
   Hartree-Fock solver.
   [(#1464)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1464)
