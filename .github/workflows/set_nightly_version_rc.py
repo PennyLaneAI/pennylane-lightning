@@ -13,7 +13,7 @@
 # limitations under the License.
 
 """
-This module bumps the PennyLane release-candidate version by one unit.
+This module bumps the Lightning release-candidate version by one unit.
 """
 
 import os
@@ -28,17 +28,23 @@ with open(version_file_path, "r+", encoding="UTF-8") as f:
 
     version_line = lines[-1]
     assert "__version__ = " in version_line
-    pattern = r"(\d+)\.(\d+)\.(\d+)_rc(\d+)"
+    pre_release_pattern = r"(\d+\.\d+\.\d+(?:a|b)\d+)[-.]dev(\d+)"
+    pre_release_match = re.search(pre_release_pattern, version_line)
+    pattern = r"(\d+)\.(\d+)\.(\d+)[-_]rc(\d+)"
     match = re.search(pattern, version_line)
-    if match:
-        # Case 1: Version has RC suffix
+    if pre_release_match:
+        # Case 1: Version is a pre-release RC build (e.g. 0.46.0b1-dev3)
+        pre_release, dev = pre_release_match.groups()
+        replacement = f'__version__ = "{pre_release}-dev{int(dev)+1}"\n'
+    elif match:
+        # Case 2: Version has RC suffix
         major, minor, bug, rc = match.groups()
         replacement = f'__version__ = "{major}.{minor}.{bug}_rc{int(rc)+1}"\n'
     else:
-        # Case 2: Version has no RC suffix
+        # Case 3: Version has no RC suffix
         base_pattern = r"(\d+)\.(\d+)\.(\d+)"
         base_match = re.search(base_pattern, version_line)
-        assert base_match, "Version string must be in format X.Y.Z or X.Y.Z-rcN"
+        assert base_match, "Version string must be in format X.Y.Z, X.Y.Z-rcN or X.Y.ZbN-devN"
         major, minor, bug = base_match.groups()
         replacement = f'__version__ = "{major}.{minor}.{bug}_rc0"\n'
 
