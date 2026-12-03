@@ -134,7 +134,6 @@ TEST_CASE("LightningCliffishSimulator runs again after an entangled run",
               1.0) < 1e-12);
     device.ReleaseQubits(second);
 }
-s
 
 TEST_CASE("LightningCliffishSimulator::shots and PRNG", "[shots]") {
     std::unique_ptr<LCSimulator> LCsim = std::make_unique<LCSimulator>();
