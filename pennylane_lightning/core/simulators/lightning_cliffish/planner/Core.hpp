@@ -64,25 +64,35 @@ class Core {
                static_cast<std::uint64_t>(gen());
     }
 
-    /// Mean of `shots` outcomes of a Pauli word with exact expectation
-    /// `exact`: -1, 0 or +1.
-    static auto sampledMean(int exact, std::size_t shots, std::uint64_t seed)
+    /// Mean of `shots` outcomes of +1 or -1 with exact mean `exact`.
+    static auto sampledMean(double exact, std::size_t shots, std::uint64_t seed)
         -> double {
-        if (exact != 0) {
+        if (exact == 1.0 || exact == -1.0) {
             return exact;
         }
-        // Each outcome is +1 or -1 with probability 1/2.
-        std::size_t ones = 0;
-        std::uint64_t state = seed;
-        for (std::size_t done = 0; done < shots; done += 64) {
-            std::uint64_t bits = GF2::splitMix64(state);
-            if (shots - done < 64) {
-                bits &= (std::uint64_t{1} << (shots - done)) - 1;
-            }
-            ones += static_cast<std::size_t>(std::popcount(bits));
-        }
         const auto num_shots = static_cast<double>(shots);
-        return (num_shots - 2.0 * static_cast<double>(ones)) / num_shots;
+        std::uint64_t state = seed;
+        if (exact == 0.0) {
+            // Each outcome is +1 or -1 with probability 1/2.
+            std::size_t ones = 0;
+            for (std::size_t done = 0; done < shots; done += 64) {
+                std::uint64_t bits = GF2::splitMix64(state);
+                if (shots - done < 64) {
+                    bits &= (std::uint64_t{1} << (shots - done)) - 1;
+                }
+                ones += static_cast<std::size_t>(std::popcount(bits));
+            }
+            return (num_shots - 2.0 * static_cast<double>(ones)) / num_shots;
+        }
+        // Each outcome is +1 with probability (1 + exact) / 2.
+        const double plus_probability = (1.0 + exact) / 2;
+        std::size_t plus = 0;
+        for (std::size_t shot = 0; shot < shots; shot++) {
+            const double u =
+                static_cast<double>(GF2::splitMix64(state) >> 11U) * 0x1.0p-53;
+            plus += (u < plus_probability) ? 1 : 0;
+        }
+        return (2.0 * static_cast<double>(plus) - num_shots) / num_shots;
     }
 
   public:
