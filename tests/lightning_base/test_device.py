@@ -687,7 +687,7 @@ class TestExecution:
 
         m0 = qp.measure(0)
 
-        class MyOp(qp.operation.Operator):
+        class MyOp(qp.operation.LegacyOperator):
             def decomposition(self):
                 return m0.measurements
 
@@ -1850,7 +1850,7 @@ class TestLightningDeviceGraphModeExclusive:
         """Test that if a decomposition requires more work wires than available on lightning device,
         that decomposition is discarded and fallback is used."""
 
-        class MyLightningDeviceOp(qp.operation.Operator):
+        class MyLightningDeviceOp(qp.operation.LegacyOperator):
             num_wires = 1
 
         @qp.register_resources({qp.H: 2})

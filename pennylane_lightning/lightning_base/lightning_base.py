@@ -44,7 +44,7 @@ from pennylane2.devices.preprocess import (
 from pennylane2.exceptions import DecompositionUndefinedError, DeviceError
 from pennylane2.measurements.expval import ExpectationMP
 from pennylane2.measurements.measurements import MeasurementProcess
-from pennylane2.operation import Operator
+from pennylane2.operation import LegacyOperator
 from pennylane2.ops import Conditional, MidMeasure, PauliRot
 from pennylane2.tape import QuantumScript
 from pennylane2.typing import Result, ResultBatch
@@ -653,7 +653,7 @@ def resolve_mcm_method(mcm_config: MCMConfig, tape: QuantumScript | None, device
     return mcm_config
 
 
-def _adjoint_stopping_condition(op: Operator) -> bool:
+def _adjoint_stopping_condition(op: LegacyOperator) -> bool:
     # ``Adjoint(PauliRot)`` (or ``Adjoint(Adjoint(...))``, ``Pow(Adjoint(...))``) has a generator, but
     # there is no ``PauliRot`` kernel: the serializer would send it as a constant matrix and the
     # trainable parameter would be silently dropped (zero gradient). Unwrap such wrappers so they are
@@ -671,7 +671,7 @@ def _adjoint_measurement(mp: MeasurementProcess) -> bool:
     return isinstance(mp, ExpectationMP)
 
 
-def adjoint_observables(obs: Operator, capabilities: DeviceCapabilities) -> bool:
+def adjoint_observables(obs: LegacyOperator, capabilities: DeviceCapabilities) -> bool:
     """Returns True for observables supported in the adjoint differentiation method."""
     if isinstance(obs, qp.ops.SProd):
         return adjoint_observables(obs.base, capabilities)
@@ -683,7 +683,7 @@ def adjoint_observables(obs: Operator, capabilities: DeviceCapabilities) -> bool
 def adjoint_transforms(
     device: LightningBase,
     allow_mcms: bool = False,
-    device_stopping_condition: Optional[Callable[[Operator], bool]] = None,
+    device_stopping_condition: Optional[Callable[[LegacyOperator], bool]] = None,
 ) -> qp.CompilePipeline:
     """Return a compile pipeline that prepares the circuit for adjoint differentiation.
 
@@ -706,7 +706,7 @@ def adjoint_transforms(
     stopping_condition = _adjoint_stopping_condition
     if device_stopping_condition is not None:
 
-        def stopping_condition(op: Operator) -> bool:
+        def stopping_condition(op: LegacyOperator) -> bool:
             return _adjoint_stopping_condition(op) and (
                 isinstance(op, qp.operation.StatePrepBase) or device_stopping_condition(op)
             )
