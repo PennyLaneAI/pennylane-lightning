@@ -19,11 +19,13 @@
 
 #pragma once
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <random>
 #include <string>
 #include <utility>
@@ -34,6 +36,7 @@
 #include "HybridMethod.hpp"
 #include "Observables.hpp"
 #include "OpBuffer.hpp"
+#include "PauliWord.hpp"
 
 namespace Pennylane::LightningCliffish {
 
@@ -64,25 +67,123 @@ class Core {
                static_cast<std::uint64_t>(gen());
     }
 
-    /// Mean of `shots` outcomes of a Pauli word with exact expectation
-    /// `exact`: -1, 0 or +1.
-    static auto sampledMean(int exact, std::size_t shots, std::uint64_t seed)
+    /// Mean of `shots` outcomes of +1 or -1 with exact mean `exact`.
+    static auto sampledMean(double exact, std::size_t shots, std::uint64_t seed)
         -> double {
-        if (exact != 0) {
+        if (exact == 1.0 || exact == -1.0) {
             return exact;
         }
-        // Each outcome is +1 or -1 with probability 1/2.
-        std::size_t ones = 0;
-        std::uint64_t state = seed;
-        for (std::size_t done = 0; done < shots; done += 64) {
-            std::uint64_t bits = GF2::splitMix64(state);
-            if (shots - done < 64) {
-                bits &= (std::uint64_t{1} << (shots - done)) - 1;
-            }
-            ones += static_cast<std::size_t>(std::popcount(bits));
-        }
         const auto num_shots = static_cast<double>(shots);
-        return (num_shots - 2.0 * static_cast<double>(ones)) / num_shots;
+        std::uint64_t state = seed;
+        if (exact == 0.0) {
+            // Each outcome is +1 or -1 with probability 1/2.
+            std::size_t ones = 0;
+            for (std::size_t done = 0; done < shots; done += 64) {
+                std::uint64_t bits = GF2::splitMix64(state);
+                if (shots - done < 64) {
+                    bits &= (std::uint64_t{1} << (shots - done)) - 1;
+                }
+                ones += static_cast<std::size_t>(std::popcount(bits));
+            }
+            return (num_shots - 2.0 * static_cast<double>(ones)) / num_shots;
+        }
+        // Each outcome is +1 with probability (1 + exact) / 2.
+        const double plus_probability = (1.0 + exact) / 2;
+        std::size_t plus = 0;
+        for (std::size_t shot = 0; shot < shots; shot++) {
+            const double u =
+                static_cast<double>(GF2::splitMix64(state) >> 11U) * 0x1.0p-53;
+            plus += (u < plus_probability) ? 1 : 0;
+        }
+        return (2.0 * static_cast<double>(plus) - num_shots) / num_shots;
+    }
+
+    /// Each term of `observable` as a word on the wires it uses, numbered in
+    /// order of first appearance.
+    static auto localWords(const Planner::Observable &observable)
+        -> std::vector<Pauli::PauliWord> {
+        std::vector<Ops::QubitId> wires;
+        for (const auto &term : observable) {
+            for (auto wire : term.wires) {
+                if (std::find(wires.begin(), wires.end(), wire) ==
+                    wires.end()) {
+                    wires.push_back(wire);
+                }
+            }
+        }
+        std::vector<Pauli::PauliWord> words;
+        words.reserve(observable.size());
+        for (const auto &term : observable) {
+            Pauli::PauliWord word(wires.size());
+            for (std::size_t k = 0; k < term.wires.size(); k++) {
+                const auto position =
+                    std::find(wires.begin(), wires.end(), term.wires[k]) -
+                    wires.begin();
+                word.set(static_cast<std::size_t>(position), term.pauli[k]);
+            }
+            words.push_back(std::move(word));
+        }
+        return words;
+    }
+
+    /**
+     * @brief lambda when observable^2 = lambda^2 I, so that every shot gives
+     * +lambda or -lambda; nothing otherwise. `observable` has at least one
+     * term and no identity terms.
+     */
+    static auto twoOutcomeScale(const Planner::Observable &observable)
+        -> std::optional<double> {
+        const auto words = localWords(observable);
+        // observable^2 = sum_i c_i^2 + sum_{i<j, commuting} 2 c_i c_j P_i P_j.
+        const Pauli::PauliWord identity(words.front().numQubits());
+        double square = 0.0;
+        std::vector<std::pair<Pauli::PauliWord, double>> cross;
+        for (std::size_t i = 0; i < words.size(); i++) {
+            const double c_i = observable[i].coefficient;
+            square += c_i * c_i;
+            for (std::size_t j = i + 1; j < words.size(); j++) {
+                if (!words[i].commutes(words[j])) {
+                    continue;
+                }
+                Pauli::PauliWord product = words[i] * words[j];
+                double weight = 2 * c_i * observable[j].coefficient;
+                if (product.phaseExponent() == 2) {
+                    weight = -weight;
+                }
+                product.setPhaseExponent(0);
+                if (product == identity) {
+                    square += weight;
+                    continue;
+                }
+                const auto it = std::find_if(
+                    cross.begin(), cross.end(),
+                    [&](const auto &entry) { return entry.first == product; });
+                if (it == cross.end()) {
+                    cross.emplace_back(std::move(product), weight);
+                } else {
+                    it->second += weight;
+                }
+            }
+        }
+        for (const auto &entry : cross) {
+            if (std::abs(entry.second) > 1e-12) {
+                return std::nullopt;
+            }
+        }
+        return std::sqrt(square);
+    }
+
+    /// Whether every pair of terms of `observable` commutes.
+    static auto termsCommute(const Planner::Observable &observable) -> bool {
+        const auto words = localWords(observable);
+        for (std::size_t i = 0; i < words.size(); i++) {
+            for (std::size_t j = i + 1; j < words.size(); j++) {
+                if (!words[i].commutes(words[j])) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
   public:
@@ -101,6 +202,12 @@ class Core {
     }
 
     void release(Ops::QubitId qubit) { ops_.release(qubit); }
+
+    void reset() {
+        ops_ = {};
+        method_ = {};
+        results_ = {};
+    }
 
     void append(Ops::Op op) { ops_.append(std::move(op)); }
 
@@ -176,21 +283,56 @@ class Core {
     }
 
     /**
-     * @brief Estimate the variance of a single Pauli term from `shots`
-     * measurements.
+     * @brief Estimate the variance of `observable` from `shots` measurements.
+     *
+     * An observable that squares to a multiple of the identity, as a Pauli
+     * word, a Hadamard or their products do, gives one of two outcomes per
+     * shot. A sum of commuting Pauli terms is measured term by term in every
+     * shot. Other observables fail.
      */
     auto var(const Planner::Observable &observable, std::size_t shots)
         -> double {
         PL_ABORT_IF(shots == 0, "A sampled variance needs at least one shot");
-        PL_ABORT_IF_NOT(observable.size() == 1,
-                        "A sampled variance needs an observable with one "
-                        "Pauli term");
+        // A constant shift does not change the variance.
+        Planner::Observable terms;
+        for (const auto &term : observable) {
+            if (!term.pauli.empty()) {
+                terms.push_back(term);
+            }
+        }
+        if (terms.empty()) {
+            return 0.0;
+        }
+        if (const auto scale = twoOutcomeScale(terms)) {
+            flush();
+            const double exact =
+                std::clamp(method_.expval(terms) / *scale, -1.0, 1.0);
+            const double mean = sampledMean(exact, shots, drawSeed());
+            // The outcomes are +scale or -scale.
+            return *scale * *scale * (1.0 - mean * mean);
+        }
+        PL_ABORT_IF_NOT(termsCommute(terms),
+                        "lightning.cliffish estimates a variance from shots "
+                        "only for an observable that squares to a multiple of "
+                        "the identity, such as a Pauli word or a Hadamard, or "
+                        "a sum of commuting Pauli terms");
         flush();
-        const auto &term = observable.front();
-        const double mean = sampledMean(
-            method_.expectation(term.pauli, term.wires), shots, drawSeed());
-        // The outcomes are +c or -c, so their variance is c^2 (1 - mean^2).
-        return term.coefficient * term.coefficient * (1.0 - mean * mean);
+        const auto samples =
+            GF2::sampleUniform(method_.pauliSupport(terms), shots, drawSeed());
+        double sum = 0.0;
+        double sum_of_squares = 0.0;
+        for (std::size_t shot = 0; shot < shots; shot++) {
+            double value = 0.0;
+            for (std::size_t k = 0; k < terms.size(); k++) {
+                value += samples.bit(shot, k) ? -terms[k].coefficient
+                                              : terms[k].coefficient;
+            }
+            sum += value;
+            sum_of_squares += value * value;
+        }
+        const auto num_shots = static_cast<double>(shots);
+        const double mean = sum / num_shots;
+        return std::max(0.0, sum_of_squares / num_shots - mean * mean);
     }
 
     /**
