@@ -173,6 +173,19 @@ class Core {
         return std::sqrt(square);
     }
 
+    /// Whether every pair of terms of `observable` commutes.
+    static auto termsCommute(const Planner::Observable &observable) -> bool {
+        const auto words = localWords(observable);
+        for (std::size_t i = 0; i < words.size(); i++) {
+            for (std::size_t j = i + 1; j < words.size(); j++) {
+                if (!words[i].commutes(words[j])) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
   public:
     Core() = default;
 
@@ -265,8 +278,11 @@ class Core {
 
     /**
     * @brief Estimate the variance of `observable` from `shots` measurements.
-    * The observable must square to a multiple of the identity, as a Pauli
-    * word, a Hadamard or their products do.
+    *
+    * An observable that squares to a multiple of the identity, as a Pauli
+    * word, a Hadamard or their products do, gives one of two outcomes per
+    * shot. A sum of commuting Pauli terms is measured term by term in every
+    * shot. Other observables fail.
     */
     auto var(const Planner::Observable &observable, std::size_t shots)
         -> double {
@@ -281,17 +297,36 @@ class Core {
         if (terms.empty()) {
             return 0.0;
         }
-        const auto scale = twoOutcomeScale(terms);
-        PL_ABORT_IF_NOT(scale.has_value(),
+        if (const auto scale = twoOutcomeScale(terms)) {
+            flush();
+            const double exact =
+                std::clamp(method_.expval(terms) / *scale, -1.0, 1.0);
+            const double mean = sampledMean(exact, shots, drawSeed());
+            // The outcomes are +scale or -scale.
+            return *scale * *scale * (1.0 - mean * mean);
+        }
+        PL_ABORT_IF_NOT(termsCommute(terms),
                         "lightning.cliffish estimates a variance from shots "
                         "only for an observable that squares to a multiple of "
-                        "the identity, such as a Pauli word or a Hadamard");
+                        "the identity, such as a Pauli word or a Hadamard, or "
+                        "a sum of commuting Pauli terms");
         flush();
-        const double exact =
-            std::clamp(method_.expval(terms) / *scale, -1.0, 1.0);
-        const double mean = sampledMean(exact, shots, drawSeed());
-        // The outcomes are +scale or -scale.
-        return *scale * *scale * (1.0 - mean * mean);
+        const auto samples = GF2::sampleUniform(method_.pauliSupport(terms),
+                                                shots, drawSeed());
+        double sum = 0.0;
+        double sum_of_squares = 0.0;
+        for (std::size_t shot = 0; shot < shots; shot++) {
+            double value = 0.0;
+            for (std::size_t k = 0; k < terms.size(); k++) {
+                value += samples.bit(shot, k) ? -terms[k].coefficient
+                                            : terms[k].coefficient;
+            }
+            sum += value;
+            sum_of_squares += value * value;
+        }
+        const auto num_shots = static_cast<double>(shots);
+        const double mean = sum / num_shots;
+        return std::max(0.0, sum_of_squares / num_shots - mean * mean);
     }
 
     /**
