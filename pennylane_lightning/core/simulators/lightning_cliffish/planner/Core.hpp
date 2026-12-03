@@ -28,12 +28,15 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <optional>
+#include <algorithm>
 
 #include "AffineSubspace.hpp"
 #include "Error.hpp"
 #include "HybridMethod.hpp"
 #include "Observables.hpp"
 #include "OpBuffer.hpp"
+#include "PauliWord.hpp"
 
 namespace Pennylane::LightningCliffish {
 
@@ -93,6 +96,81 @@ class Core {
             plus += (u < plus_probability) ? 1 : 0;
         }
         return (2.0 * static_cast<double>(plus) - num_shots) / num_shots;
+    }
+
+    /// Each term of `observable` as a word on the wires it uses, numbered in
+    /// order of first appearance.
+    static auto localWords(const Planner::Observable &observable)
+        -> std::vector<Pauli::PauliWord> {
+        std::vector<Ops::QubitId> wires;
+        for (const auto &term : observable) {
+            for (auto wire : term.wires) {
+                if (std::find(wires.begin(), wires.end(), wire) ==
+                    wires.end()) {
+                    wires.push_back(wire);
+                }
+            }
+        }
+        std::vector<Pauli::PauliWord> words;
+        words.reserve(observable.size());
+        for (const auto &term : observable) {
+            Pauli::PauliWord word(wires.size());
+            for (std::size_t k = 0; k < term.wires.size(); k++) {
+                const auto position =
+                    std::find(wires.begin(), wires.end(), term.wires[k]) -
+                    wires.begin();
+                word.set(static_cast<std::size_t>(position), term.pauli[k]);
+            }
+            words.push_back(std::move(word));
+        }
+        return words;
+    }
+
+    /**
+    * @brief lambda when observable^2 = lambda^2 I, so that every shot gives
+    * +lambda or -lambda; nothing otherwise. `observable` has at least one
+    * term and no identity terms.
+    */
+    static auto twoOutcomeScale(const Planner::Observable &observable)
+        -> std::optional<double> {
+        const auto words = localWords(observable);
+        // observable^2 = sum_i c_i^2 + sum_{i<j, commuting} 2 c_i c_j P_i P_j.
+        const Pauli::PauliWord identity(words.front().numQubits());
+        double square = 0.0;
+        std::vector<std::pair<Pauli::PauliWord, double>> cross;
+        for (std::size_t i = 0; i < words.size(); i++) {
+            const double c_i = observable[i].coefficient;
+            square += c_i * c_i;
+            for (std::size_t j = i + 1; j < words.size(); j++) {
+                if (!words[i].commutes(words[j])) {
+                    continue;
+                }
+                Pauli::PauliWord product = words[i] * words[j];
+                double weight = 2 * c_i * observable[j].coefficient;
+                if (product.phaseExponent() == 2) {
+                    weight = -weight;
+                }
+                product.setPhaseExponent(0);
+                if (product == identity) {
+                    square += weight;
+                    continue;
+                }
+                const auto it = std::find_if(
+                    cross.begin(), cross.end(),
+                    [&](const auto &entry) { return entry.first == product; });
+                if (it == cross.end()) {
+                    cross.emplace_back(std::move(product), weight);
+                } else {
+                    it->second += weight;
+                }
+            }
+        }
+        for (const auto &entry : cross) {
+            if (std::abs(entry.second) > 1e-12) {
+                return std::nullopt;
+            }
+        }
+        return std::sqrt(square);
     }
 
   public:
@@ -186,21 +264,34 @@ class Core {
     }
 
     /**
-     * @brief Estimate the variance of a single Pauli term from `shots`
-     * measurements.
-     */
+    * @brief Estimate the variance of `observable` from `shots` measurements.
+    * The observable must square to a multiple of the identity, as a Pauli
+    * word, a Hadamard or their products do.
+    */
     auto var(const Planner::Observable &observable, std::size_t shots)
         -> double {
         PL_ABORT_IF(shots == 0, "A sampled variance needs at least one shot");
-        PL_ABORT_IF_NOT(observable.size() == 1,
-                        "A sampled variance needs an observable with one "
-                        "Pauli term");
+        // A constant shift does not change the variance.
+        Planner::Observable terms;
+        for (const auto &term : observable) {
+            if (!term.pauli.empty()) {
+                terms.push_back(term);
+            }
+        }
+        if (terms.empty()) {
+            return 0.0;
+        }
+        const auto scale = twoOutcomeScale(terms);
+        PL_ABORT_IF_NOT(scale.has_value(),
+                        "lightning.cliffish estimates a variance from shots "
+                        "only for an observable that squares to a multiple of "
+                        "the identity, such as a Pauli word or a Hadamard");
         flush();
-        const auto &term = observable.front();
-        const double mean = sampledMean(
-            method_.expectation(term.pauli, term.wires), shots, drawSeed());
-        // The outcomes are +c or -c, so their variance is c^2 (1 - mean^2).
-        return term.coefficient * term.coefficient * (1.0 - mean * mean);
+        const double exact =
+            std::clamp(method_.expval(terms) / *scale, -1.0, 1.0);
+        const double mean = sampledMean(exact, shots, drawSeed());
+        // The outcomes are +scale or -scale.
+        return *scale * *scale * (1.0 - mean * mean);
     }
 
     /**
