@@ -127,6 +127,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Updated the release scripts for the `v0.46.0b1` pre-release and PennyLane2.
+  [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
+
 - Added single workflow to upload release to PyPI.
   [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)
 
