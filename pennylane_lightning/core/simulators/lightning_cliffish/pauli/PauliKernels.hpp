@@ -114,7 +114,7 @@ KOKKOS_INLINE_FUNCTION auto anticommutes(const Word *x_a, const Word *z_a,
     for (std::size_t w = 0; w < num_words; w++) {
         parity ^= (x_a[w] & z_b[w]) ^ (z_a[w] & x_b[w]);
     }
-    return (Kokkos::popcount(parity) & 1) != 0;
+    return (Kokkos::popcount(parity) % 2) != 0;
 }
 
 /**

@@ -39,7 +39,7 @@ namespace Catalyst::Runtime::Simulator {
 class LightningCliffishSimulator final
     : public Catalyst::Runtime::QuantumDevice {
   private:
-    QubitManager<QubitIdType, std::size_t> qubit_manager{};
+    QubitManager<QubitIdType, std::size_t> qubit_manager;
     std::size_t next_device_id{0};
 
     std::size_t device_shots{0};
@@ -49,7 +49,7 @@ class LightningCliffishSimulator final
   public:
     explicit LightningCliffishSimulator(
         [[maybe_unused]] const std::string &kwargs = "{}") noexcept {}
-    ~LightningCliffishSimulator() noexcept = default;
+    ~LightningCliffishSimulator() noexcept override = default;
 
     LightningCliffishSimulator(const LightningCliffishSimulator &) = delete;
     LightningCliffishSimulator &

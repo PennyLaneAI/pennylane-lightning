@@ -33,7 +33,7 @@ jobs:
     if: github.event.pull_request.draft == false
     strategy:
       matrix:
-        pl_backend: ["lightning_qubit", "lightning_kokkos"]
+        pl_backend: ["lightning_qubit", "lightning_kokkos", "lightning_cliffish"]
 
     name: Tidy (C++)
     runs-on: ubuntu-24.04
@@ -52,8 +52,19 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
 
+      - name: Checkout Catalyst
+        if: matrix.pl_backend == 'lightning_cliffish'
+        uses: actions/checkout@v4
+        with:
+          repository: PennyLaneAI/catalyst
+          path: ${{ github.workspace }}/catalyst
+
       - name: Run clang-tidy compilation
         run: |
+          BACKEND_OPTIONS=""
+          if [ "${{ matrix.pl_backend }}" == "lightning_cliffish" ]; then
+            BACKEND_OPTIONS="-DENABLE_PYTHON=OFF -DENABLE_SCIPY_OPENBLAS=OFF -DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst"
+          fi
           cmake -BBuild -G Ninja . \
             -DENABLE_CLANG_TIDY=ON \
             -DCLANG_TIDY_BINARY=$(dirname $(which python))/clang-tidy \
@@ -62,5 +73,6 @@ jobs:
             -DSCIPY_OPENBLAS=$(python -c "import scipy_openblas32; print(scipy_openblas32.get_lib_dir())") \
             -DPL_BACKEND=${{ matrix.pl_backend }} \
             -DCMAKE_CXX_COMPILER="$(which g++-$GCC_VERSION)" \
-            -DCMAKE_C_COMPILER="$(which gcc-$GCC_VERSION)"
+            -DCMAKE_C_COMPILER="$(which gcc-$GCC_VERSION)" \
+            $BACKEND_OPTIONS
           cmake --build ./Build

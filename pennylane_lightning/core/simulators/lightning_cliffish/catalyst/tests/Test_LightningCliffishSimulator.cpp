@@ -36,10 +36,10 @@ GENERATE_DEVICE_FACTORY(
 
 TEST_CASE("LightningCliffishSimulator::constructor", "[constructibility]") {
     SECTION("LightningCliffishSimulator") {
-        REQUIRE(std::is_constructible<LCSimulator>::value);
+        REQUIRE(std::is_constructible_v<LCSimulator>);
     }
     SECTION("LightningCliffishSimulator(string)") {
-        REQUIRE(std::is_constructible<LCSimulator, std::string>::value);
+        REQUIRE(std::is_constructible_v<LCSimulator, std::string>);
     }
 }
 
