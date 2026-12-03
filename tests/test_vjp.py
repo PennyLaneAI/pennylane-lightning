@@ -247,7 +247,7 @@ class TestVectorJacobianProduct:
     def test_device_vjp(self, seed, tol, dev):
         """Tests that the device vjp method works as expected"""
         rng = np.random.default_rng(seed)
-        params = rng.random(3)
+        params = jax.numpy.asarray(rng.random(3))
 
         def circuit(params):
             qp.RX(params[0], wires=[0])
@@ -268,8 +268,8 @@ class TestVectorJacobianProduct:
         expected_circuit = qp.qnode(comparison_dev, diff_method="adjoint")(circuit)
         actual_circuit = qp.qnode(dev, diff_method="adjoint", device_vjp=True)(circuit)
 
-        expected = jax.grad(make_loss_fxn(expected_circuit))(params)
-        actual = jax.grad(make_loss_fxn(actual_circuit))(params)
+        expected = qp.grad(make_loss_fxn(expected_circuit))(params)
+        actual = qp.grad(make_loss_fxn(actual_circuit))(params)
         assert np.allclose(actual, expected, atol=tol, rtol=0)
 
 

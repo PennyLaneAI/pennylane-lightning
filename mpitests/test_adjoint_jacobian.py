@@ -107,6 +107,19 @@ class TestAdjointJacobian:  # pylint: disable=too-many-public-methods
         ):
             dev.compute_derivatives(qs, config)
 
+    def test_empty_measurements(self, dev):
+        """Test that a QNode with no arguments has an empty gradient."""
+
+        def circuit():
+            qp.RX(0.4, wires=[0])
+            return qp.expval(qp.PauliZ(0))
+
+        result = QNode(circuit, dev, diff_method="adjoint")
+
+        jac = qp.grad(result)()
+
+        assert len(jac) == 0
+
     @pytest.mark.parametrize("batch_obs", [True, False])
     def test_unsupported_op(self, batch_obs, dev):
         """Test if a QuantumFunctionError is raised for an unsupported operation, i.e.,
@@ -508,7 +521,7 @@ class TestAdjointJacobianQNode:
                 qp.RX(x, wires=0)
                 return qp.expval(qp.PauliZ(0))
 
-            jax.grad(circ)(np.array(0.1))
+            qp.grad(circ)(jax.numpy.array(0.1))
 
     @staticmethod
     def tol_for_allclose(c_dtype):
@@ -517,7 +530,7 @@ class TestAdjointJacobianQNode:
 
     def test_qnode(self, mocker, dev):
         """Test that specifying diff_method allows the adjoint method to be selected"""
-        args = np.array([0.54, 0.1, 0.5])
+        args = jax.numpy.array([0.54, 0.1, 0.5])
 
         def circuit(x, y, z):
             qp.Hadamard(wires=0)
@@ -536,7 +549,7 @@ class TestAdjointJacobianQNode:
         qnode1 = QNode(circuit, dev, diff_method="adjoint")
         spy = mocker.spy(dev, "LightningAdjointJacobian")
 
-        grad_fn = jax.grad(qnode1, argnums=(0, 1, 2))
+        grad_fn = qp.grad(qnode1, argnums=(0, 1, 2))
         grad_A = grad_fn(*args)
 
         spy.assert_called()
@@ -545,7 +558,7 @@ class TestAdjointJacobianQNode:
         tol = self.tol_for_allclose(dev.c_dtype)
 
         qnode2 = QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
-        grad_fn = jax.grad(qnode2, argnums=(0, 1, 2))
+        grad_fn = qp.grad(qnode2, argnums=(0, 1, 2))
         grad_F = grad_fn(*args)
 
         assert np.allclose(grad_A, grad_F, atol=tol, rtol=0)
@@ -559,6 +572,8 @@ class TestAdjointJacobianQNode:
     ):  # pylint: disable=too-many-arguments
         """Tests that the correct gradient is computed for qnodes which
         use the same parameter in multiple gates."""
+        reused_p = jax.numpy.asarray(reused_p)
+        other_p = jax.numpy.asarray(other_p)
 
         def expZ(state):
             return np.abs(state[0]) ** 2 - np.abs(state[1]) ** 2
@@ -579,7 +594,7 @@ class TestAdjointJacobianQNode:
         spy = mocker.spy(dev, "LightningAdjointJacobian")
 
         # analytic gradient
-        grad_fn = jax.grad(cost, argnums=(0, 1))
+        grad_fn = qp.grad(cost, argnums=(0, 1))
         grad_D = grad_fn(reused_p, other_p)
 
         spy.assert_called_once()
@@ -624,7 +639,7 @@ class TestAdjointJacobianQNode:
     def test_gradient_repeated_gate_parameters(self, mocker, dev):
         """Tests that repeated use of a free parameter in a multi-parameter gate yields correct
         gradients."""
-        params = np.array([0.8, 1.3])
+        params = jax.numpy.array([0.8, 1.3])
 
         def circuit(params):
             qp.RX(np.array(np.pi / 4), wires=[0])
@@ -638,13 +653,13 @@ class TestAdjointJacobianQNode:
 
         cost = QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
 
-        grad_fn = jax.grad(cost)
+        grad_fn = qp.grad(cost)
         grad_F = grad_fn(params)
 
         spy_analytic.assert_not_called()
 
         cost = QNode(circuit, dev, diff_method="adjoint")
-        grad_fn = jax.grad(cost)
+        grad_fn = qp.grad(cost)
         grad_D = grad_fn(params)
 
         spy_analytic.assert_called_once()
@@ -717,8 +732,8 @@ class TestAdjointJacobianQNode:
                 f, dev, interface="jax", diff_method="finite-diff", gradient_kwargs={"h": h}
             )
 
-            grad_adjoint = jax.grad(qnode_adjoint, argnums=(0, 1))(params1, params2)
-            grad_fd = jax.grad(qnode_fd, argnums=(0, 1))(params1, params2)
+            grad_adjoint = qp.grad(qnode_adjoint, argnums=(0, 1))(params1, params2)
+            grad_fd = qp.grad(qnode_fd, argnums=(0, 1))(params1, params2)
 
             assert np.allclose(grad_adjoint, grad_fd, atol=tol)
         finally:
@@ -790,7 +805,7 @@ def test_integration(returns):
         return qp.expval(returns), qp.expval(qp.PauliY(1))
 
     n_params = 30
-    params = np.linspace(0, 10, n_params)
+    params = jax.numpy.linspace(0, 10, n_params)
 
     qnode_def = qp.QNode(circuit, dev_def)
     qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="adjoint")
@@ -801,8 +816,8 @@ def test_integration(returns):
     def casted_to_array_lightning(params):
         return jax.numpy.array(qnode_lightning(params))
 
-    j_def = jax.jacobian(casted_to_array_def)(params)
-    j_lightning = jax.jacobian(casted_to_array_lightning)(params)
+    j_def = qp.jacobian(casted_to_array_def)(params)
+    j_lightning = qp.jacobian(casted_to_array_lightning)(params)
 
     assert np.allclose(j_def, j_lightning)
 
@@ -881,10 +896,10 @@ def test_integration_H2_Hamiltonian(
                 qp.SingleExcitation(params[i], wires=excitation)
         return qp.expval(H)
 
-    jac_func = jax.jacobian(circuit)
-    jac_func_comp = jax.jacobian(circuit_compare)
+    jac_func = qp.jacobian(circuit)
+    jac_func_comp = qp.jacobian(circuit_compare)
 
-    params = np.array([0.0] * len(doubles))
+    params = jax.numpy.array([0.0] * len(doubles))
 
     jacs = jac_func(params, excitations=doubles)
     jacs_comp = jac_func_comp(params, excitations=doubles)
@@ -969,13 +984,13 @@ def test_adjoint_SparseHamiltonian(returns, seed):
     else:
         params = None
 
-    params = comm.bcast(params, root=0)
+    params = jax.numpy.asarray(comm.bcast(params, root=0))
 
     qnode_mpi = qp.QNode(circuit, dev_mpi, diff_method="adjoint")
     qnode_cpu = qp.QNode(circuit, dev_cpu, diff_method="parameter-shift")
 
-    j_gpu = jax.jacobian(qnode_mpi)(params)
-    j_cpu = jax.jacobian(qnode_cpu)(params)
+    j_gpu = qp.jacobian(qnode_mpi)(params)
+    j_cpu = qp.jacobian(qnode_cpu)(params)
 
     comm.Barrier()
 
@@ -998,7 +1013,7 @@ def test_qubit_unitary(dev, n_targets, seed):
     init_state = create_random_init_state(n_wires, dev.c_dtype, seed)
 
     comm = MPI.COMM_WORLD
-    par = comm.bcast(par, root=0)
+    par = jax.numpy.asarray(comm.bcast(par, root=0))
     U = comm.bcast(U, root=0)
     init_state = comm.bcast(init_state, root=0)
 
@@ -1017,9 +1032,9 @@ def test_qubit_unitary(dev, n_targets, seed):
     circ = qp.QNode(circuit, dev, diff_method="adjoint")
     circ_ps = qp.QNode(circuit, dev, diff_method="parameter-shift")
     circ_def = qp.QNode(circuit, dev_def, diff_method="adjoint")
-    jac = jax.jacobian(circ)(par)
-    jac_ps = jax.jacobian(circ_ps)(par)
-    jac_def = jax.jacobian(circ_def)(par)
+    jac = qp.jacobian(circ)(par)
+    jac_ps = qp.jacobian(circ_ps)(par)
+    jac_def = qp.jacobian(circ_def)(par)
 
     comm.Barrier()
 
@@ -1045,7 +1060,7 @@ def test_diff_qubit_unitary(dev, n_targets, seed):
     init_state = create_random_init_state(n_wires, dev.c_dtype, seed)
 
     comm = MPI.COMM_WORLD
-    par = comm.bcast(par, root=0)
+    par = jax.numpy.asarray(comm.bcast(par, root=0))
     U = comm.bcast(U, root=0)
     init_state = comm.bcast(init_state, root=0)
 
@@ -1065,10 +1080,10 @@ def test_diff_qubit_unitary(dev, n_targets, seed):
     circ_def = qp.QNode(circuit, dev_def, diff_method="adjoint")
     circ_fd = qp.QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
     circ_ps = qp.QNode(circuit, dev, diff_method="parameter-shift")
-    jacs = jax.jacobian(circ)(par, U)
-    jacs_def = jax.jacobian(circ_def)(par, U)
-    jacs_fd = jax.jacobian(circ_fd)(par, U)
-    jacs_ps = jax.jacobian(circ_ps)(par, U)
+    jacs = qp.jacobian(circ)(par, U)
+    jacs_def = qp.jacobian(circ_def)(par, U)
+    jacs_fd = qp.jacobian(circ_fd)(par, U)
+    jacs_ps = qp.jacobian(circ_ps)(par, U)
 
     comm.Barrier()
 

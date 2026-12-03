@@ -943,7 +943,7 @@ def test_integration(returns, seed):
 
     n_params = 30
     rng = np.random.default_rng(seed)
-    params = rng.random(n_params)
+    params = jax.numpy.asarray(rng.random(n_params))
 
     qnode_mpi = qp.QNode(circuit, dev_mpi, diff_method="parameter-shift")
     qnode_default = qp.QNode(circuit, dev_default, diff_method="parameter-shift")
@@ -954,7 +954,7 @@ def test_integration(returns, seed):
     def convert_to_array_default(params):
         return jax.numpy.array(qnode_default(params))
 
-    j_mpi = jax.jacobian(convert_to_array_mpi)(params)
-    j_default = jax.jacobian(convert_to_array_default)(params)
+    j_mpi = qp.jacobian(convert_to_array_mpi)(params)
+    j_default = qp.jacobian(convert_to_array_default)(params)
 
     assert np.allclose(j_mpi, j_default, atol=1e-7)

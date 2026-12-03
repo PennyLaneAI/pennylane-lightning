@@ -127,8 +127,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
-- Updated shared and MPI test references and the MPI adjoint example to use NumPy
-  data and JAX differentiation for PennyLane's Autograd interface removal.
+- Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
+  PennyLane's differentiation APIs and NumPy for forward data, preparing for
+  PennyLane's Autograd interface removal.
   [(#1466)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1466)
 
 - Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3

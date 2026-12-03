@@ -175,11 +175,11 @@ class TestExpOperatorArithmetic:
             qp.RX(x, wires=0)
             return qp.expval(qp.s_prod(0.5, qp.PauliZ(0)))
 
-        x = np.array(0.123)
+        x = jax.numpy.array(0.123)
         res = circuit(x)
         assert qp.math.allclose(res, 0.5 * np.cos(x))
 
-        g = jax.grad(circuit)(x)
+        g = qp.grad(circuit)(x)
         expected_grad = -0.5 * np.sin(x)
         assert qp.math.allclose(g, expected_grad)
 
@@ -195,11 +195,11 @@ class TestExpOperatorArithmetic:
             qp.PauliZ(1)
             return qp.expval(qp.prod(qp.PauliZ(0), qp.PauliX(1)))
 
-        x = np.array(0.123)
+        x = jax.numpy.array(0.123)
         res = circuit(x)
         assert qp.math.allclose(res, -np.cos(x))
 
-        g = jax.grad(circuit)(x)
+        g = qp.grad(circuit)(x)
         expected_grad = np.sin(x)
         assert qp.math.allclose(g, expected_grad)
 
@@ -214,12 +214,12 @@ class TestExpOperatorArithmetic:
             qp.RY(y, wires=1)
             return qp.expval(qp.sum(qp.PauliZ(0), qp.PauliX(1)))
 
-        x = np.array(-3.21)
-        y = np.array(2.34)
+        x = jax.numpy.array(-3.21)
+        y = jax.numpy.array(2.34)
         res = circuit(x, y)
         assert qp.math.allclose(res, np.cos(x) + np.sin(y))
 
-        g = jax.grad(circuit, argnums=(0, 1))(x, y)
+        g = qp.grad(circuit, argnums=(0, 1))(x, y)
         expected = (-np.sin(x), np.cos(y))
         assert qp.math.allclose(g, expected)
 
@@ -236,14 +236,14 @@ class TestExpOperatorArithmetic:
             qp.RY(y, wires=1)
             return qp.expval(obs)
 
-        x = np.array(0.654)
-        y = np.array(-0.634)
+        x = jax.numpy.array(0.654)
+        y = jax.numpy.array(-0.634)
 
         res = circuit(x, y)
         expected = 2.3 * np.cos(x) + 0.5 * np.sin(x) * np.cos(y)
         assert qp.math.allclose(res, expected)
 
-        g = jax.grad(circuit, argnums=(0, 1))(x, y)
+        g = qp.grad(circuit, argnums=(0, 1))(x, y)
         expected = (-2.3 * np.sin(x) + 0.5 * np.cos(y) * np.cos(x), -0.5 * np.sin(x) * np.sin(y))
         assert qp.math.allclose(g, expected)
 
