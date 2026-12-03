@@ -34,8 +34,6 @@ from pennylane2.exceptions import QuantumFunctionError
 from pennylane2.tape import QuantumScript
 from scipy.stats import unitary_group
 
-jax.config.update("jax_enable_x64", True)
-
 if not ld._CPP_BINARY_AVAILABLE:
     pytest.skip("No binary module found. Skipping.", allow_module_level=True)
 

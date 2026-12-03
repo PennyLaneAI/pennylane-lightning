@@ -18,7 +18,6 @@ Tests for the ``vjp`` method.
 import itertools
 import math
 
-import jax
 import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
@@ -26,8 +25,6 @@ import pytest
 from conftest import LightningDevice as ld
 from conftest import device_name
 from pennylane2.exceptions import QuantumFunctionError
-
-jax.config.update("jax_enable_x64", True)
 
 if not ld._CPP_BINARY_AVAILABLE:
     pytest.skip("No binary module found. Skipping.", allow_module_level=True)

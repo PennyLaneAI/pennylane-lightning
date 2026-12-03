@@ -19,7 +19,6 @@ Unit tests for apply on :mod:`pennylane_lightning` MPI-enabled devices.
 import itertools
 from functools import partial
 
-import jax
 import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
@@ -27,8 +26,6 @@ import pytest
 from conftest import TOL_STOCHASTIC, device_name, fixture_params
 from mpi4py import MPI
 from scipy.stats import unitary_group
-
-jax.config.update("jax_enable_x64", True)
 
 numQubits = 8
 

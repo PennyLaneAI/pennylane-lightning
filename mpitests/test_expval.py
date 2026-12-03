@@ -17,15 +17,12 @@ Unit tests for expval on :mod:`pennylane_lightning` MPI-enabled devices.
 
 # pylint: disable=protected-access,too-few-public-methods,unused-import,missing-function-docstring,too-many-arguments,too-many-positional-arguments,c-extension-no-member
 
-import jax
 import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
 import pytest
 from conftest import PHI, THETA, VARPHI, device_name
 from mpi4py import MPI
-
-jax.config.update("jax_enable_x64", True)
 
 numQubits = 8
 

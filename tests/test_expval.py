@@ -17,7 +17,6 @@ Unit tests for the expval method of Lightning devices.
 
 import itertools
 
-import jax
 import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
@@ -25,8 +24,6 @@ import pytest
 from conftest import PHI, THETA, VARPHI
 from conftest import LightningDevice as ld
 from conftest import get_random_matrix, get_random_normalized_state
-
-jax.config.update("jax_enable_x64", True)
 
 if not ld._CPP_BINARY_AVAILABLE:
     pytest.skip("No binary module found. Skipping.", allow_module_level=True)

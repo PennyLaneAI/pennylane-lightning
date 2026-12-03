@@ -20,12 +20,15 @@ Pytest configuration file for PennyLane-Lightning MPI test suite.
 import itertools
 import os
 
+import jax
 import numpy as np
 import pennylane2 as qp
 import pytest
 from pennylane2.exceptions import DeviceError
 
 import pennylane_lightning
+
+jax.config.update("jax_enable_x64", True)
 
 # Tuple passed to distributed device ctor
 # np.complex for data type and True or False

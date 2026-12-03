@@ -34,8 +34,6 @@ from pennylane2 import QNode, qnode
 from pennylane2.exceptions import QuantumFunctionError
 from scipy.stats import unitary_group
 
-jax.config.update("jax_enable_x64", True)
-
 I, X, Y, Z = (
     np.eye(2),
     qp.X.compute_matrix(),
