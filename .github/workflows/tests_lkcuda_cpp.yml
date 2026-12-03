@@ -92,10 +92,10 @@ jobs:
         env:
           CMAKE_PREFIX_PATH: ${{ github.workspace }}/Kokkos_install/${{ matrix.exec_model }}
         run: |
-          sudo apt-get update && sudo apt-get -y -q install gfortran-$GCC_VERSION
+          sudo apt-get update && sudo apt-get -y -q install gfortran
           cd kokkos_${{ matrix.exec_model }}/example/build_cmake_installed
-          which -a gfortran || which -a gfortran-$GCC_VERSION
-          cmake -B build -DCMAKE_Fortran_COMPILER=gfortran-$GCC_VERSION
+          gfortran --version
+          cmake -B build -DCMAKE_Fortran_COMPILER=gfortran
           cmake --build build
           cmake --build build --target test
 

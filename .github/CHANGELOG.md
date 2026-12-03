@@ -135,6 +135,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Fixed Kokkos CUDA CI to use the distribution's Fortran compiler for its mixed-language
+  example, independently of the C++ compiler version.
+  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+
 - Added single workflow to upload release to PyPI.
   [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)
 
