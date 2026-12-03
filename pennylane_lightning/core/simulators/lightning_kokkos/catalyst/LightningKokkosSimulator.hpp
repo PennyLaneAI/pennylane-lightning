@@ -55,8 +55,8 @@ class LightningKokkosSimulator final : public Catalyst::Runtime::QuantumDevice {
     static constexpr bool GLOBAL_RESULT_TRUE_CONST = true;
     static constexpr bool GLOBAL_RESULT_FALSE_CONST = false;
 
-    QubitManager<QubitIdType, std::size_t> qubit_manager{};
-    Catalyst::Runtime::CacheManager<Kokkos::complex<double>> cache_manager{};
+    QubitManager<QubitIdType, std::size_t> qubit_manager;
+    Catalyst::Runtime::CacheManager<Kokkos::complex<double>> cache_manager;
     bool tape_recording{false};
 
     // set default to avoid C++ tests segfaults in analytic mode
@@ -65,29 +65,28 @@ class LightningKokkosSimulator final : public Catalyst::Runtime::QuantumDevice {
     std::mt19937 *gen{nullptr};
 
     std::unique_ptr<StateVectorT> device_sv = std::make_unique<StateVectorT>(0);
-    LightningKokkosObsManager<double> obs_manager{};
+    LightningKokkosObsManager<double> obs_manager;
 
     // Flag to indicate if state vector needs reduction
     bool needs_reduction{false};
 
-    inline auto isValidQubit(QubitIdType wire) -> bool {
+    auto isValidQubit(QubitIdType wire) -> bool {
         return this->qubit_manager.isValidQubitId(wire);
     }
 
-    inline auto isValidQubits(const std::vector<QubitIdType> &wires) -> bool {
+    auto isValidQubits(const std::vector<QubitIdType> &wires) -> bool {
         return std::all_of(wires.begin(), wires.end(), [this](QubitIdType w) {
             return this->isValidQubit(w);
         });
     }
 
-    inline auto isValidQubits(std::size_t numWires, const QubitIdType *wires)
-        -> bool {
+    auto isValidQubits(std::size_t numWires, const QubitIdType *wires) -> bool {
         return std::all_of(wires, wires + numWires, [this](QubitIdType w) {
             return this->isValidQubit(w);
         });
     }
 
-    inline auto getDeviceWires(const std::vector<QubitIdType> &wires)
+    auto getDeviceWires(const std::vector<QubitIdType> &wires)
         -> std::vector<std::size_t> {
         std::vector<std::size_t> res;
         res.reserve(wires.size());
@@ -97,7 +96,7 @@ class LightningKokkosSimulator final : public Catalyst::Runtime::QuantumDevice {
         return res;
     }
 
-    inline auto generateSeed() -> std::optional<std::size_t> {
+    auto generateSeed() -> std::optional<std::size_t> {
         if (this->gen != nullptr) {
             return (*(this->gen))();
         }
@@ -125,7 +124,7 @@ class LightningKokkosSimulator final : public Catalyst::Runtime::QuantumDevice {
         const std::string &kwargs = "{}") noexcept {
         auto &&args = Catalyst::Runtime::parse_kwargs(kwargs);
     }
-    ~LightningKokkosSimulator() noexcept = default;
+    ~LightningKokkosSimulator() noexcept override = default;
 
     LightningKokkosSimulator(const LightningKokkosSimulator &) = delete;
     LightningKokkosSimulator &
@@ -142,11 +141,11 @@ class LightningKokkosSimulator final : public Catalyst::Runtime::QuantumDevice {
     void StartTapeRecording() override;
     void StopTapeRecording() override;
     void SetDeviceShots(std::size_t shots) override;
-    void SetDevicePRNG(std::mt19937 *) override;
-    void SetState(DataView<std::complex<double>, 1> &,
-                  std::vector<QubitIdType> &) override;
-    void SetBasisState(DataView<int8_t, 1> &,
-                       std::vector<QubitIdType> &) override;
+    void SetDevicePRNG(std::mt19937 * /*gen*/) override;
+    void SetState(DataView<std::complex<double>, 1> & /*data*/ /*state*/,
+                  std::vector<QubitIdType> & /*wires*/) override;
+    void SetBasisState(DataView<int8_t, 1> & /*data*/ /*n*/,
+                       std::vector<QubitIdType> & /*wires*/) override;
     [[nodiscard]] auto GetDeviceShots() const -> std::size_t override;
 
     void NamedOperation(

@@ -15,6 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "UtilKokkos.hpp"
 
@@ -59,14 +60,16 @@ template <class PrecisionT, class DeviceType> class getProbsFunctor {
 
     KOKKOS_INLINE_FUNCTION
     void init(PrecisionT dst[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] = 0.0;
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
     void join(PrecisionT dst[], const PrecisionT src[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] += src[i];
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
@@ -108,25 +111,25 @@ class getProbsNQubitOpFunctor {
     Kokkos::View<std::size_t *> parity;
     Kokkos::View<std::size_t *> rev_wires;
 
-    std::size_t rev_wire_0;
-    std::size_t rev_wire_1;
-    std::size_t rev_wire_2;
-    std::size_t rev_wire_3;
-    std::size_t rev_wire_4;
-    std::size_t rev_wire_5;
-    std::size_t rev_wire_6;
-    std::size_t rev_wire_7;
-    std::size_t rev_wire_8;
-    std::size_t parity_0;
-    std::size_t parity_1;
-    std::size_t parity_2;
-    std::size_t parity_3;
-    std::size_t parity_4;
-    std::size_t parity_5;
-    std::size_t parity_6;
-    std::size_t parity_7;
-    std::size_t parity_8;
-    std::size_t parity_9;
+    std::size_t rev_wire_0{0};
+    std::size_t rev_wire_1{0};
+    std::size_t rev_wire_2{0};
+    std::size_t rev_wire_3{0};
+    std::size_t rev_wire_4{0};
+    std::size_t rev_wire_5{0};
+    std::size_t rev_wire_6{0};
+    std::size_t rev_wire_7{0};
+    std::size_t rev_wire_8{0};
+    std::size_t parity_0{0};
+    std::size_t parity_1{0};
+    std::size_t parity_2{0};
+    std::size_t parity_3{0};
+    std::size_t parity_4{0};
+    std::size_t parity_5{0};
+    std::size_t parity_6{0};
+    std::size_t parity_7{0};
+    std::size_t parity_8{0};
+    std::size_t parity_9{0};
 
     getProbsNQubitOpFunctor(const Kokkos::View<ComplexT *> &arr_,
                             const std::size_t num_qubits_,
@@ -185,14 +188,16 @@ class getProbsNQubitOpFunctor {
 
     KOKKOS_INLINE_FUNCTION
     void init(PrecisionT dst[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] = 0.0;
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
     void join(PrecisionT dst[], const PrecisionT src[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] += src[i];
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
@@ -503,8 +508,9 @@ struct Sampler {
             Kokkos::View<PrecisionT *> cdf_,
             GeneratorPool<ExecutionSpace> rand_pool_,
             const std::size_t num_qubits_, const std::size_t length_)
-        : samples(samples_), cdf(cdf_), rand_pool(rand_pool_),
-          num_qubits(num_qubits_), length(length_) {}
+        : samples(std::move(samples_)), cdf(std::move(cdf_)),
+          rand_pool(std::move(rand_pool_)), num_qubits(num_qubits_),
+          length(length_) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()(const std::size_t k) const {
@@ -520,19 +526,22 @@ struct Sampler {
         if (U_rand <= cdf(1)) {
             index = 0;
         } else {
-            std::size_t low_idx = 1, high_idx = length;
+            std::size_t low_idx = 1;
+            std::size_t high_idx = length;
             std::size_t mid_idx;
             PrecisionT cdf_t;
             while (high_idx - low_idx > 1) {
                 mid_idx = high_idx - ((high_idx - low_idx) >> 1U);
-                if (mid_idx == length)
+                if (mid_idx == length) {
                     cdf_t = 1;
-                else
+                } else {
                     cdf_t = cdf(mid_idx);
-                if (cdf_t < U_rand)
+                }
+                if (cdf_t < U_rand) {
                     low_idx = mid_idx;
-                else
+                } else {
                     high_idx = mid_idx;
+                }
             }
             index = high_idx - 1;
         }
@@ -574,7 +583,7 @@ struct Local_Sampler {
                   const std::size_t local_num_qubits_,
                   const std::size_t global_num_qubits_,
                   const std::size_t global_index_, const std::size_t length_)
-        : samples(samples_), cdf(cdf_), rand_pool(rand_pool_),
+        : samples(std::move(samples_)), cdf(cdf_), rand_pool(rand_pool_),
           local_num_qubits(local_num_qubits_),
           global_num_qubits(global_num_qubits_),
           total_num_qubits(global_num_qubits_ + local_num_qubits_),
@@ -594,19 +603,22 @@ struct Local_Sampler {
         if (U_rand <= cdf(1)) {
             index = 0;
         } else {
-            std::size_t low_idx = 1, high_idx = length;
+            std::size_t low_idx = 1;
+            std::size_t high_idx = length;
             std::size_t mid_idx;
             PrecisionT cdf_t;
             while (high_idx - low_idx > 1) {
                 mid_idx = high_idx - ((high_idx - low_idx) >> 1U);
-                if (mid_idx == length)
+                if (mid_idx == length) {
                     cdf_t = 1;
-                else
+                } else {
                     cdf_t = cdf(mid_idx);
-                if (cdf_t < U_rand)
+                }
+                if (cdf_t < U_rand) {
                     low_idx = mid_idx;
-                else
+                } else {
                     high_idx = mid_idx;
+                }
             }
             index = high_idx - 1;
         }
@@ -645,8 +657,8 @@ struct Global_Bin_Sampler {
                        Kokkos::View<PrecisionT *> cdf_,
                        GeneratorPool<ExecutionSpace> rand_pool_,
                        const std::size_t num_qubits_, const std::size_t length_)
-        : samples_bin(samples_bin_), cdf(cdf_), rand_pool(rand_pool_),
-          num_qubits(num_qubits_), length(length_) {}
+        : samples_bin(std::move(samples_bin_)), cdf(cdf_),
+          rand_pool(rand_pool_), num_qubits(num_qubits_), length(length_) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()([[maybe_unused]] const std::size_t k) const {
@@ -662,19 +674,22 @@ struct Global_Bin_Sampler {
         if (U_rand <= cdf(1)) {
             index = 0;
         } else {
-            std::size_t low_idx = 1, high_idx = length;
+            std::size_t low_idx = 1;
+            std::size_t high_idx = length;
             std::size_t mid_idx;
             PrecisionT cdf_t;
             while (high_idx - low_idx > 1) {
                 mid_idx = high_idx - ((high_idx - low_idx) >> 1U);
-                if (mid_idx == length)
+                if (mid_idx == length) {
                     cdf_t = 1;
-                else
+                } else {
                     cdf_t = cdf(mid_idx);
-                if (cdf_t < U_rand)
+                }
+                if (cdf_t < U_rand) {
                     low_idx = mid_idx;
-                else
+                } else {
                     high_idx = mid_idx;
+                }
             }
             index = high_idx - 1;
         }
@@ -697,7 +712,8 @@ struct getTransposedIndexFunctor {
     getTransposedIndexFunctor(Kokkos::View<std::size_t *> sorted_ind_wires_,
                               Kokkos::View<std::size_t *> trans_index_,
                               const int length_sorted_ind_wires_)
-        : sorted_ind_wires(sorted_ind_wires_), trans_index(trans_index_),
+        : sorted_ind_wires(std::move(sorted_ind_wires_)),
+          trans_index(std::move(trans_index_)),
           max_index_sorted_ind_wires(length_sorted_ind_wires_ - 1) {}
 
     KOKKOS_INLINE_FUNCTION
@@ -726,8 +742,9 @@ template <class PrecisionT> struct getTransposedFunctor {
     getTransposedFunctor(Kokkos::View<PrecisionT *> transProb_,
                          Kokkos::View<PrecisionT *> probability_,
                          Kokkos::View<std::size_t *> trans_index_)
-        : transProb(transProb_), probability(probability_),
-          trans_index(trans_index_) {}
+        : transProb(std::move(transProb_)),
+          probability(std::move(probability_)),
+          trans_index(std::move(trans_index_)) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()(const std::size_t i) const {

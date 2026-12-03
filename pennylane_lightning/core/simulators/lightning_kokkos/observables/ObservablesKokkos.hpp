@@ -13,6 +13,7 @@
 // limitations under the License.
 #pragma once
 
+#include <utility>
 #include <vector>
 
 #include <Kokkos_Core.hpp>
@@ -57,7 +58,7 @@ class NamedObs final : public NamedObsBase<StateVectorT> {
      */
     NamedObs(std::string obs_name, std::vector<std::size_t> wires,
              std::vector<PrecisionT> params = {})
-        : BaseType{obs_name, wires, params} {
+        : BaseType{std::move(obs_name), std::move(wires), std::move(params)} {
         using Pennylane::Gates::Constant::gate_names;
         using Pennylane::Gates::Constant::gate_num_params;
         using Pennylane::Gates::Constant::gate_wires;
@@ -91,7 +92,7 @@ class HermitianObs final : public HermitianObsBase<StateVectorT> {
      * @param wires Wires the observable applies to.
      */
     HermitianObs(MatrixT matrix, std::vector<std::size_t> wires)
-        : BaseType{matrix, wires} {}
+        : BaseType{std::move(matrix), std::move(wires)} {}
 };
 
 /**
@@ -133,7 +134,7 @@ class TensorProdObs final : public TensorProdObsBase<StateVectorT> {
     }
 
     static auto
-    create(std::vector<std::shared_ptr<Observable<StateVectorT>>> obs)
+    create(const std::vector<std::shared_ptr<Observable<StateVectorT>>> &obs)
         -> std::shared_ptr<TensorProdObs<StateVectorT>> {
         return std::shared_ptr<TensorProdObs<StateVectorT>>{
             new TensorProdObs(std::move(obs))};

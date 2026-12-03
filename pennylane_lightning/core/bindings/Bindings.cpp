@@ -28,13 +28,13 @@ namespace Pennylane::NanoBindings {
 
 namespace nb = nanobind;
 
-#if defined(LIGHTNING_MODULE_NAME)
+#ifdef LIGHTNING_MODULE_NAME
 
 /**
  * @brief Add Lightning State-vector C++ classes, methods and functions to
  * Python module using Nanobind.
  */
-NB_MODULE(LIGHTNING_MODULE_NAME, m) {
+NB_MODULE(LIGHTNING_MODULE_NAME, m) { // NOLINT(hicpp-vararg)
 #ifdef NDEBUG
     // Disable leak warnings in release mode. These are often false positives
     // caused by 3rd party libraries

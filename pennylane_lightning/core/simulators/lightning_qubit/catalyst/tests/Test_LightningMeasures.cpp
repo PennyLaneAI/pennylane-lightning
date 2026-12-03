@@ -80,6 +80,7 @@ TEST_CASE("HermitianObs test with invalid given wires for HermitianObs",
 TEST_CASE("Check an unsupported observable", "[Measures]") {
     REQUIRE_THROWS_WITH(
         Lightning::lookup_obs<Lightning::simulator_observable_support_size>(
+            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
             Lightning::simulator_observable_support, static_cast<ObsId>(10)),
         Catch::Matchers::ContainsSubstring(
             "The given observable is not supported by the simulator"));
@@ -1764,7 +1765,7 @@ TEST_CASE("Counts and PartialCounts tests with numWires=0-4 shots=100",
     CHECK(eigvals0.size() == 1);
     CHECK(eigvals0[0] == 0.0);
     CHECK(counts0.size() == 1);
-    CHECK(counts0[0] == static_cast<int64_t>(shots));
+    CHECK(std::cmp_equal(counts0[0], shots));
     CHECK((eigvals1[0] == 0. && eigvals1[1] == 1.));
     CHECK((eigvals2[0] == 0. && eigvals2[1] == 1. && eigvals2[2] == 2. &&
            eigvals2[3] == 3.));
