@@ -8,9 +8,11 @@ on:
       - ready_for_review
     paths:
       - .github/workflows/tidy.yml
+      - CMakeLists.txt
+      - cmake/**
+      - pyproject.toml
       - pennylane_lightning/core/**
       - '!pennylane_lightning/core/simulators/lightning_gpu/**'
-      - '!pennylane_lightning/core/simulators/lightning_kokkos/**'
   push:
     branches:
       - main
@@ -31,7 +33,7 @@ jobs:
     if: github.event.pull_request.draft == false
     strategy:
       matrix:
-        pl_backend: ["lightning_qubit"]
+        pl_backend: ["lightning_qubit", "lightning_kokkos"]
 
     name: Tidy (C++)
     runs-on: ubuntu-24.04
