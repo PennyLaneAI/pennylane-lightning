@@ -25,6 +25,10 @@
 
 <h3>Breaking changes 💔</h3>
 
+- The `"tree-traversal"` and `"device"` mid-circuit measurement methods have been removed from
+  Lightning devices. Use `mcm_method="deferred"` or `mcm_method="one-shot"` instead.
+  [(#1465)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1465)
+
 - Development builds now require `pennylane2>=2.0.0.dev0` and register devices under
   `pennylane2.plugins`. Use `import pennylane2 as qp` and `pl2-device-test`.
   Lightning package names and versions are unchanged; these builds do not support Classic PennyLane.
@@ -48,6 +52,10 @@
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
 <h3>Bug fixes 🐛</h3>
+
+- The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
+  TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
+  [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
 
 - Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for 
   state-vector transfers in permutation cycles involving more than two ranks.

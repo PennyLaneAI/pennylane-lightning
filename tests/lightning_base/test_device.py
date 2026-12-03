@@ -743,7 +743,7 @@ class TestExecution:
         assert program[0].tape_transform == qp.transforms.decompose._tape_transform
 
     @pytest.mark.parametrize("adjoint", [True, False])
-    @pytest.mark.parametrize("mcm_method", ("deferred", "one-shot", "tree-traversal"))
+    @pytest.mark.parametrize("mcm_method", ("deferred", "one-shot"))
     def test_preprocess(self, adjoint, mcm_method):
         """Test that the transform program returned by preprocess is correct"""
         device = LightningDevice(wires=2)
@@ -1043,9 +1043,7 @@ class TestExecution:
 
     @pytest.mark.local_salt(42)
     @pytest.mark.parametrize("device_wires", (None, (0, 1, 2, 3)))
-    @pytest.mark.parametrize(
-        "mcm_method", ("tree-traversal", "deferred", "one-shot", "device", None)
-    )
+    @pytest.mark.parametrize("mcm_method", ("deferred", "one-shot", None))
     def test_reuse_with_mcms(self, device_wires, mcm_method, seed):
         """Test that a simple dynamic allocation with mcms can be executed."""
 
