@@ -137,7 +137,8 @@
 
 - Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
   PennyLane's differentiation APIs and NumPy for forward data, preparing for
-  PennyLane's Autograd interface and `qp.numpy` removal.
+  PennyLane's Autograd interface and `qp.numpy` removal. Kokkos CUDA smoke tests
+  use the distribution's Fortran compiler.
   [(#1466)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1466)
 
 - Added single workflow to upload release to PyPI.
