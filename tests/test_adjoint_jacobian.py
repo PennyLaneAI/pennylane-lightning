@@ -18,6 +18,8 @@ Tests for ``adjoint_jacobian`` method on Lightning devices.
 import itertools
 import math
 
+import jax
+import numpy as np
 import pennylane2 as qp
 import pytest
 from conftest import LightningDevice as ld
@@ -27,11 +29,11 @@ from conftest import (
     get_random_matrix,
     get_random_normalized_state,
 )
-from pennylane2 import QNode
-from pennylane2 import numpy as np
-from pennylane2 import qchem, qnode
+from pennylane2 import QNode, qnode
 from pennylane2.exceptions import QuantumFunctionError
 from scipy.stats import unitary_group
+
+jax.config.update("jax_enable_x64", True)
 
 I, X, Y, Z = (
     np.eye(2),
@@ -166,9 +168,7 @@ class TestAdjointJacobian:
     @pytest.mark.parametrize("G", [qp.RX, qp.RY, qp.RZ])
     def test_pauli_rotation_gradient(self, G, theta, dev):
         """Tests that the automatic gradients of Pauli rotations are correct."""
-        random_state = np.array(
-            [0.43593284 - 0.02945156j, 0.40812291 + 0.80158023j], requires_grad=False
-        )
+        random_state = np.array([0.43593284 - 0.02945156j, 0.40812291 + 0.80158023j])
 
         tape = qp.tape.QuantumScript(
             [qp.StatePrep(random_state, 0), G(theta, 0)], [qp.expval(qp.PauliZ(0))]
@@ -194,7 +194,7 @@ class TestAdjointJacobian:
 
         tape = qp.tape.QuantumScript(
             [
-                qp.StatePrep(np.array([1.0, -1.0], requires_grad=False) / np.sqrt(2), wires=0),
+                qp.StatePrep(np.array([1.0, -1.0]) / np.sqrt(2), wires=0),
                 qp.Rot(*params, wires=[0]),
             ],
             [qp.expval(qp.PauliZ(0))],
@@ -219,7 +219,7 @@ class TestAdjointJacobian:
         par = np.array(par)
         dev = qp.device(device_name, wires=n_qubits)
         init_state = np.zeros(2**n_qubits)
-        init_state[-2::] = np.array([1.0 / np.sqrt(2), 1.0 / np.sqrt(2)], requires_grad=False)
+        init_state[-2::] = np.array([1.0 / np.sqrt(2), 1.0 / np.sqrt(2)])
 
         phase_shift = qp.PhaseShift(par, wires=n_qubits - 1)
         if n_qubits > 1:
@@ -566,7 +566,7 @@ class TestAdjointJacobianQNode:
 
     def test_qnode(self, mocker, dev):
         """Test that specifying diff_method allows the adjoint method to be selected"""
-        args = np.array([0.54, 0.1, 0.5], requires_grad=True)
+        args = np.array([0.54, 0.1, 0.5])
 
         def circuit(x, y, z):
             qp.Hadamard(wires=0)
@@ -586,13 +586,13 @@ class TestAdjointJacobianQNode:
         spy = mocker.spy(dev, "execute_and_compute_derivatives")
         tol, h = get_tolerance_and_stepsize(dev, step_size=True)
 
-        grad_fn = qp.grad(qnode1)
+        grad_fn = jax.grad(qnode1, argnums=(0, 1, 2))
         grad_A = grad_fn(*args)
 
         spy.assert_called()
 
         qnode2 = QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
-        grad_fn = qp.grad(qnode2)
+        grad_fn = jax.grad(qnode2, argnums=(0, 1, 2))
         grad_F = grad_fn(*args)
 
         assert np.allclose(grad_A, grad_F, atol=tol, rtol=0)
@@ -631,7 +631,6 @@ class TestAdjointJacobianQNode:
         dev = qp.device(device_name, wires=n_qubits)
         dqu = qp.device("default.qubit", wires=n_qubits)
         init_state = get_random_normalized_state(2**n_qubits)
-        init_state = np.array(init_state, requires_grad=False)
 
         num_wires = get_operation_num_wires(operation)
         if num_wires > n_qubits:
@@ -647,12 +646,12 @@ class TestAdjointJacobianQNode:
                 else:
                     operation(p[1], wires=range(w, w + num_wires))
                 qp.RY(p[2], 0)
-                return np.array([qp.expval(qp.PauliY(i)) for i in range(n_qubits)])
+                return [qp.expval(qp.PauliY(i)) for i in range(n_qubits)]
 
             circ_ad = qp.QNode(circuit, dev, diff_method="adjoint")
             circ_bp = qp.QNode(circuit, dqu, diff_method="backprop")
-            jac_ad = np.array(qp.jacobian(circ_ad)(par))
-            jac_bp = np.array(qp.jacobian(circ_bp)(par))
+            jac_ad = np.array(jax.jacobian(circ_ad)(par))
+            jac_bp = np.array(jax.jacobian(circ_bp)(par))
 
             # different methods must agree
             assert jac_ad.size == n_qubits * 3
@@ -694,7 +693,6 @@ class TestAdjointJacobianQNode:
         dev = qp.device(device_name, wires=n_qubits)
         dqu = qp.device("default.qubit", wires=n_qubits)
         init_state = get_random_normalized_state(2**n_qubits)
-        init_state = np.array(init_state, requires_grad=False)
 
         num_wires = get_operation_num_wires(operation)
         if num_wires > n_qubits:
@@ -710,12 +708,12 @@ class TestAdjointJacobianQNode:
                 else:
                     qp.adjoint(operation(p[1], wires=range(w, w + num_wires)))
                 qp.RY(p[2], 0)
-                return np.array([qp.expval(qp.PauliY(i)) for i in range(n_qubits)])
+                return [qp.expval(qp.PauliY(i)) for i in range(n_qubits)]
 
             circ_ad = qp.QNode(circuit, dev, diff_method="adjoint")
             circ_bp = qp.QNode(circuit, dqu, diff_method="backprop")
-            jac_ad = np.array(qp.jacobian(circ_ad)(par))
-            jac_bp = np.array(qp.jacobian(circ_bp)(par))
+            jac_ad = np.array(jax.jacobian(circ_ad)(par))
+            jac_bp = np.array(jax.jacobian(circ_bp)(par))
 
             # different methods must agree
             assert jac_ad.size == n_qubits * 3
@@ -755,7 +753,6 @@ class TestAdjointJacobianQNode:
         dev = qp.device(device_name, wires=n_qubits)
         dqu = qp.device("default.qubit", wires=n_qubits)
         init_state = get_random_normalized_state(2**n_qubits)
-        init_state = np.array(init_state, requires_grad=False)
         num_wires = get_operation_num_wires(operation)
         if num_wires > n_qubits:
             return
@@ -787,12 +784,12 @@ class TestAdjointJacobianQNode:
                         ],
                     )
                     qp.RY(p[2], 0)
-                return np.array([qp.expval(qp.PauliY(i)) for i in range(n_qubits)])
+                return [qp.expval(qp.PauliY(i)) for i in range(n_qubits)]
 
             circ_ad = qp.QNode(circuit, dev, diff_method="adjoint")
             circ_bp = qp.QNode(circuit, dqu, diff_method="backprop")
-            jac_ad = np.array(qp.jacobian(circ_ad)(par))
-            jac_bp = np.array(qp.jacobian(circ_bp)(par))
+            jac_ad = np.array(jax.jacobian(circ_ad)(par))
+            jac_bp = np.array(jax.jacobian(circ_bp)(par))
 
             # different methods must agree
             assert jac_ad.size == n_qubits * 3
@@ -811,7 +808,7 @@ class TestAdjointJacobianQNode:
         def expZ(state):
             return np.abs(state[0]) ** 2 - np.abs(state[1]) ** 2
 
-        extra_param = np.array(0.31, requires_grad=False)
+        extra_param = np.array(0.31)
 
         @qnode(dev, diff_method="adjoint")
         def cost(p1, p2):
@@ -827,7 +824,7 @@ class TestAdjointJacobianQNode:
         spy = mocker.spy(dev, "execute_and_compute_derivatives")
 
         # analytic gradient
-        grad_fn = qp.grad(cost)
+        grad_fn = jax.grad(cost, argnums=(0, 1))
         grad_D = grad_fn(reused_p, other_p)
 
         spy.assert_called_once()
@@ -856,10 +853,10 @@ class TestAdjointJacobianQNode:
     def test_gradient_repeated_gate_parameters(self, mocker, dev):
         """Tests that repeated use of a free parameter in a multi-parameter gate yields correct
         gradients."""
-        params = np.array([0.8, 1.3], requires_grad=True)
+        params = np.array([0.8, 1.3])
 
         def circuit(params):
-            qp.RX(np.array(np.pi / 4, requires_grad=False), wires=[0])
+            qp.RX(np.array(np.pi / 4), wires=[0])
             qp.Rot(params[1], params[0], 2 * params[0], wires=[0])
             return qp.expval(qp.PauliX(0))
 
@@ -869,13 +866,13 @@ class TestAdjointJacobianQNode:
 
         cost = QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
 
-        grad_fn = qp.grad(cost)
+        grad_fn = jax.grad(cost)
         grad_F = grad_fn(params)
 
         spy_analytic.assert_not_called()
 
         cost = QNode(circuit, dev, diff_method="adjoint")
-        grad_fn = qp.grad(cost)
+        grad_fn = jax.grad(cost)
         grad_D = grad_fn(params)
 
         spy_analytic.assert_called_once()
@@ -921,8 +918,6 @@ class TestAdjointJacobianQNode:
         """Test if the gradients agree between adjoint and finite-difference methods in the
         jax interface"""
 
-        jax = pytest.importorskip("jax")
-
         # Determine the correct dtype for JAX arrays based on device configuration
         if dev.c_dtype == np.complex64:
             r_dtype = np.float32
@@ -932,7 +927,7 @@ class TestAdjointJacobianQNode:
             x64_enabled = True
 
         # Save original JAX configuration and set it appropriately
-        original_x64 = jax.config.jax_enable_x64
+        original_x64 = jax.config.values["jax_enable_x64"]
         try:
             jax.config.update("jax_enable_x64", x64_enabled)
 
@@ -1012,8 +1007,8 @@ def test_tape_qchem(tol):
 
     circuit_ld = qp.QNode(circuit, dev_ld, diff_method="adjoint")
     circuit_dq = qp.QNode(circuit, dev_dq, diff_method="parameter-shift")
-    res = qp.grad(circuit_ld)(params)
-    ref = qp.grad(circuit_dq)(params)
+    res = jax.grad(circuit_ld)(params)
+    ref = jax.grad(circuit_dq)(params)
     assert np.allclose(res, ref, tol)
 
 
@@ -1042,7 +1037,7 @@ def test_tape_qchem_sparse(tol):
     circuit_ld = qp.QNode(circuit_sparse, dev_ld, diff_method="adjoint")
     circuit_dq = qp.QNode(circuit, dev_dq, diff_method="parameter-shift")
 
-    assert np.allclose(qp.grad(circuit_ld)(params), qp.grad(circuit_dq)(params), tol)
+    assert np.allclose(jax.grad(circuit_ld)(params), jax.grad(circuit_dq)(params), tol)
 
 
 @pytest.mark.parametrize(
@@ -1056,8 +1051,8 @@ def test_tape_qchem_sparse(tol):
         qp.PauliX(0) @ qp.PauliY(3),
         qp.PauliY(0) @ qp.PauliY(2) @ qp.PauliY(3),
         qp.Hermitian(np.kron(qp.PauliY.compute_matrix(), qp.PauliZ.compute_matrix()), wires=[3, 2]),
-        qp.Hermitian(np.array([[0, 1], [1, 0]], requires_grad=False), wires=0),
-        qp.Hermitian(np.array([[0, 1], [1, 0]], requires_grad=False), wires=0) @ qp.PauliZ(2),
+        qp.Hermitian(np.array([[0, 1], [1, 0]]), wires=0),
+        qp.Hermitian(np.array([[0, 1], [1, 0]]), wires=0) @ qp.PauliZ(2),
     ],
 )
 def test_integration(returns):
@@ -1068,7 +1063,7 @@ def test_integration(returns):
 
     def circuit(params):
         circuit_ansatz(params, wires=range(4))
-        return np.array([qp.expval(returns), qp.expval(qp.PauliY(1))])
+        return [qp.expval(returns), qp.expval(qp.PauliY(1))]
 
     n_params = 30
     params = np.linspace(0, 10, n_params)
@@ -1076,8 +1071,8 @@ def test_integration(returns):
     qnode_def = qp.QNode(circuit, dev_def)
     qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="adjoint")
 
-    j_def = qp.jacobian(qnode_def)(params)
-    j_lightning = qp.jacobian(qnode_lightning)(params)
+    j_def = jax.jacobian(qnode_def)(params)
+    j_lightning = jax.jacobian(qnode_lightning)(params)
 
     assert np.allclose(j_def, j_lightning)
 
@@ -1092,7 +1087,7 @@ def test_integration_chunk_observables():
 
     def circuit(params):
         circuit_ansatz(params, wires=range(num_qubits))
-        return np.array(
+        return (
             [qp.expval(qp.PauliZ(i)) for i in range(num_qubits)]
             + [
                 qp.expval(
@@ -1115,9 +1110,9 @@ def test_integration_chunk_observables():
     qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="adjoint")
     qnode_lightning_batched = qp.QNode(circuit, dev_lightning_batched, diff_method="adjoint")
 
-    j_def = qp.jacobian(qnode_def)(params)
-    j_lightning = qp.jacobian(qnode_lightning)(params)
-    j_lightning_batched = qp.jacobian(qnode_lightning_batched)(params)
+    j_def = jax.jacobian(qnode_def)(params)
+    j_lightning = jax.jacobian(qnode_lightning)(params)
+    j_lightning_batched = jax.jacobian(qnode_lightning_batched)(params)
 
     assert np.allclose(j_def, j_lightning)
     assert np.allclose(j_def, j_lightning_batched)
@@ -1176,10 +1171,10 @@ def test_integration_H2_Hamiltonian(create_xyz_file, batches, seed):
                 qp.SingleExcitation(params[i], wires=excitation)
         return qp.expval(H)
 
-    jac_func = qp.jacobian(circuit)
-    jac_func_comp = qp.jacobian(circuit_compare)
+    jac_func = jax.jacobian(circuit)
+    jac_func_comp = jax.jacobian(circuit_compare)
 
-    params = qp.numpy.array([0.0] * len(doubles), requires_grad=True)
+    params = np.array([0.0] * len(doubles))
     jacs = jac_func(params, excitations=doubles)
     jacs_comp = jac_func_comp(params, excitations=doubles)
 
@@ -1197,7 +1192,6 @@ def test_qubit_unitary(n_targets, seed):
     init_state = get_random_normalized_state(2**n_wires)
     U = get_random_matrix(2**n_targets)
     U, _ = np.linalg.qr(U)
-    U = np.array(U, requires_grad=False)
 
     obs = qp.prod(*(qp.PauliZ(i) for i in range(n_wires)))
 
@@ -1216,9 +1210,9 @@ def test_qubit_unitary(n_targets, seed):
     circ = qp.QNode(circuit, dev, diff_method="adjoint")
     circ_ps = qp.QNode(circuit, dev, diff_method="parameter-shift")
     circ_def = qp.QNode(circuit, dev_def, diff_method="adjoint")
-    jac = qp.jacobian(circ)(par)
-    jac_ps = qp.jacobian(circ_ps)(par)
-    jac_def = qp.jacobian(circ_def)(par)
+    jac = jax.jacobian(circ)(par)
+    jac_ps = jax.jacobian(circ_ps)(par)
+    jac_def = jax.jacobian(circ_def)(par)
 
     assert jac.size == n_wires
     assert not np.allclose(jac, 0.0)
@@ -1236,10 +1230,8 @@ def test_diff_qubit_unitary(n_targets, seed):
     _, h = get_tolerance_and_stepsize(dev, step_size=True)
 
     init_state = get_random_normalized_state(2**n_wires)
-    init_state = np.array(init_state, requires_grad=False)
     U = get_random_matrix(2**n_targets)
     U, _ = np.linalg.qr(U)
-    U = np.array(U, requires_grad=False)
 
     obs = qp.prod(*(qp.PauliZ(i) for i in range(n_wires)))
 
@@ -1259,10 +1251,10 @@ def test_diff_qubit_unitary(n_targets, seed):
     circ_def = qp.QNode(circuit, dev_def, diff_method="adjoint")
     circ_fd = qp.QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
     circ_ps = qp.QNode(circuit, dev, diff_method="parameter-shift")
-    jacs = qp.jacobian(circ)(par, U)
-    jacs_def = qp.jacobian(circ_def)(par, U)
-    jacs_fd = qp.jacobian(circ_fd)(par, U)
-    jacs_ps = qp.jacobian(circ_ps)(par, U)
+    jacs = jax.jacobian(circ)(par, U)
+    jacs_def = jax.jacobian(circ_def)(par, U)
+    jacs_fd = jax.jacobian(circ_fd)(par, U)
+    jacs_ps = jax.jacobian(circ_ps)(par, U)
 
     for jac, jac_def, jac_fd, jac_ps in zip(jacs, jacs_def, jacs_fd, jacs_ps):
         assert not np.allclose(jac, 0.0)
@@ -1301,11 +1293,11 @@ def test_adjoint_of_pauli_rot(wrapper):
     circuit = make_circuit(lambda x: build(x, wires))
     circuit_ref = make_circuit(lambda x: qp.PauliRot(scale * x, "XYZ", wires=wires))
 
-    x = np.array(0.3, requires_grad=True)
+    x = np.array(0.3)
     dev = qp.device(device_name, wires=n_wires)
     dev_def = qp.device("default.qubit", wires=n_wires)
-    grad = qp.grad(qp.QNode(circuit, dev, diff_method="adjoint"))(x)
-    expected = qp.grad(qp.QNode(circuit_ref, dev_def, diff_method="backprop"))(x)
+    grad = jax.grad(qp.QNode(circuit, dev, diff_method="adjoint"))(x)
+    expected = jax.grad(qp.QNode(circuit_ref, dev_def, diff_method="backprop"))(x)
 
     assert not np.allclose(expected, 0.0)
     assert np.allclose(grad, expected, atol=1e-6, rtol=0)
@@ -1340,8 +1332,6 @@ def test_adjoint_jacobian_different_qubit_unitaries():
     n_wires = 3
     U1, _ = np.linalg.qr(get_random_matrix(4, seed=1))
     U2, _ = np.linalg.qr(get_random_matrix(4, seed=2))
-    U1 = np.array(U1, requires_grad=False)
-    U2 = np.array(U2, requires_grad=False)
 
     def circuit(x):
         qp.RY(x[0], wires=0)
@@ -1352,11 +1342,11 @@ def test_adjoint_jacobian_different_qubit_unitaries():
         qp.QubitUnitary(U1, wires=[1, 2])
         return qp.expval(qp.Z(0) @ qp.X(1) + qp.Y(2))
 
-    x = np.array([0.1, 0.7, -0.4], requires_grad=True)
-    jac = qp.jacobian(
+    x = np.array([0.1, 0.7, -0.4])
+    jac = jax.jacobian(
         qp.QNode(circuit, qp.device(device_name, wires=n_wires), diff_method="adjoint")
     )(x)
-    expected = qp.jacobian(
+    expected = jax.jacobian(
         qp.QNode(circuit, qp.device("default.qubit", wires=n_wires), diff_method="backprop")
     )(x)
 

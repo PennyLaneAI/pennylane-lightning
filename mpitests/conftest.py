@@ -20,9 +20,9 @@ Pytest configuration file for PennyLane-Lightning MPI test suite.
 import itertools
 import os
 
+import numpy as np
 import pennylane2 as qp
 import pytest
-from pennylane2 import numpy as np
 from pennylane2.exceptions import DeviceError
 
 import pennylane_lightning

@@ -18,12 +18,15 @@ Tests for the ``vjp`` method.
 import itertools
 import math
 
+import jax
+import numpy as np
 import pennylane2 as qp
 import pytest
 from conftest import LightningDevice as ld
 from conftest import device_name
-from pennylane2 import numpy as np
 from pennylane2.exceptions import QuantumFunctionError
+
+jax.config.update("jax_enable_x64", True)
 
 if not ld._CPP_BINARY_AVAILABLE:
     pytest.skip("No binary module found. Skipping.", allow_module_level=True)
@@ -126,7 +129,7 @@ class TestVectorJacobianProduct:
             dev.compute_vjp(tape, dy)
 
     def test_hermitian_expectation(self, dev, tol):
-        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype, requires_grad=False)
+        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype)
         dy = np.array([0.8])
 
         for x in np.linspace(-2 * math.pi, 2 * math.pi, 7):
@@ -139,7 +142,7 @@ class TestVectorJacobianProduct:
             assert np.allclose(vjp, -0.8 * np.sin(x), atol=tol)
 
     def test_hermitian_tensor_expectation(self, dev, tol):
-        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype, requires_grad=False)
+        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype)
         dy = np.array([0.8])
 
         for x in np.linspace(-2 * math.pi, 2 * math.pi, 7):
@@ -265,8 +268,8 @@ class TestVectorJacobianProduct:
         expected_circuit = qp.qnode(comparison_dev, diff_method="adjoint")(circuit)
         actual_circuit = qp.qnode(dev, diff_method="adjoint", device_vjp=True)(circuit)
 
-        expected = qp.grad(make_loss_fxn(expected_circuit))(params)
-        actual = qp.grad(make_loss_fxn(actual_circuit))(params)
+        expected = jax.grad(make_loss_fxn(expected_circuit))(params)
+        actual = jax.grad(make_loss_fxn(actual_circuit))(params)
         assert np.allclose(actual, expected, atol=tol, rtol=0)
 
 

@@ -253,8 +253,11 @@ The workflow for the default adjoint method with MPI support is as follows:
 .. code-block:: python
 
     from mpi4py import MPI
+    import jax
+    import numpy as np
     import pennylane2 as qp
-    from pennylane2 import numpy as np
+
+    jax.config.update("jax_enable_x64", True)
 
     comm = MPI.COMM_WORLD
     rank = comm.Get_rank()
@@ -265,7 +268,7 @@ The workflow for the default adjoint method with MPI support is as follows:
     @qp.qnode(dev, diff_method="adjoint")
     def circuit_adj(weights):
         qp.StronglyEntanglingLayers(weights, wires=list(range(n_wires)))
-        return qp.math.hstack([qp.expval(qp.PauliZ(i)) for i in range(n_wires)])
+        return [qp.expval(qp.PauliZ(i)) for i in range(n_wires)]
 
     if rank == 0:
         params = np.random.random(qp.StronglyEntanglingLayers.shape(n_layers=n_layers, n_wires=n_wires))
@@ -273,7 +276,7 @@ The workflow for the default adjoint method with MPI support is as follows:
         params = None
 
     params = comm.bcast(params, root=0)
-    jac = qp.jacobian(circuit_adj)(params)
+    jac = np.stack(jax.jacobian(circuit_adj)(params))
 
 If users aim to handle larger system sizes with limited hardware resources, the memory-optimized adjoint method with MPI support is more appropriate. The memory-optimized adjoint method with MPI support employs a single ``bra`` object that is reused for all observables.
 This approach results in a notable reduction in the required GPU memory when dealing with a large number of observables. However, it's important to note that the reduction in memory requirement may come at the expense of slower execution due to the multiple ``ket`` updates per gate operation.
