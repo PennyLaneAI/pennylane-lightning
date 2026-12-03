@@ -80,7 +80,6 @@ TEST_CASE("HermitianObs test with invalid given wires for HermitianObs",
 TEST_CASE("Check an unsupported observable", "[Measures]") {
     REQUIRE_THROWS_WITH(
         Lightning::lookup_obs<Lightning::simulator_observable_support_size>(
-            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
             Lightning::simulator_observable_support, static_cast<ObsId>(10)),
         Catch::Matchers::ContainsSubstring(
             "The given observable is not supported by the simulator"));
