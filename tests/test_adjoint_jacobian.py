@@ -892,8 +892,9 @@ class TestAdjointJacobianQNode:
             qp.RY(torch.cos(params2), wires=[0])
             return qp.expval(qp.PauliZ(0))
 
-        params1 = torch.tensor(0.3, requires_grad=True)
-        params2 = torch.tensor(0.4, requires_grad=True)
+        r_dtype = torch.float32 if dev.c_dtype == np.complex64 else torch.float64
+        params1 = torch.tensor(0.3, dtype=r_dtype, requires_grad=True)
+        params2 = torch.tensor(0.4, dtype=r_dtype, requires_grad=True)
 
         tol, h = get_tolerance_and_stepsize(dev, step_size=True)
 
@@ -906,13 +907,15 @@ class TestAdjointJacobianQNode:
         res1.backward()
 
         grad_adjoint = params1.grad, params2.grad
+        params1.grad = None
+        params2.grad = None
 
         res2 = qnode2(params1, params2)
         res2.backward()
 
         grad_fd = params1.grad, params2.grad
 
-        assert np.allclose(grad_adjoint, grad_fd)
+        assert np.allclose(grad_adjoint, grad_fd, atol=tol, rtol=0)
 
     def test_interface_jax(self, dev):
         """Test if the gradients agree between adjoint and finite-difference methods in the
@@ -946,8 +949,8 @@ class TestAdjointJacobianQNode:
                 circuit, dev, interface="jax", diff_method="finite-diff", gradient_kwargs={"h": h}
             )
 
-            grad_adjoint = jax.grad(qnode_adjoint)(params1, params2)
-            grad_fd = jax.grad(qnode_fd)(params1, params2)
+            grad_adjoint = jax.grad(qnode_adjoint, argnums=(0, 1))(params1, params2)
+            grad_fd = jax.grad(qnode_fd, argnums=(0, 1))(params1, params2)
 
             assert np.allclose(grad_adjoint, grad_fd, atol=tol)
         finally:
