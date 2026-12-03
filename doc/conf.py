@@ -12,10 +12,13 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 import sys, os, re, inspect
+from importlib.metadata import version as pkg_version
 from unittest.mock import MagicMock
 from pathlib import Path
 import subprocess
 import json
+
+from packaging.version import Version
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -123,7 +126,9 @@ html_baseurl = os.environ.get(
     "READTHEDOCS_CANONICAL_URL", "https://docs.pennylane.ai/projects/lightning/"
 )
 
-intersphinx_mapping = {"pennylane": ("https://docs.pennylane.ai/en/stable/", None)}
+# PennyLane's stable docs remain on 0.x until the 2.0.0 release.
+_pl_docs = "latest" if Version(pkg_version("pennylane2")).is_prerelease else "stable"
+intersphinx_mapping = {"pennylane2": (f"https://docs.pennylane.ai/en/{_pl_docs}/", None)}
 
 autosummary_generate = True
 autosummary_imported_members = False
