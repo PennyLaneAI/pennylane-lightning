@@ -19,17 +19,17 @@
 
 #pragma once
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <random>
 #include <string>
 #include <utility>
 #include <vector>
-#include <optional>
-#include <algorithm>
 
 #include "AffineSubspace.hpp"
 #include "Error.hpp"
@@ -127,10 +127,10 @@ class Core {
     }
 
     /**
-    * @brief lambda when observable^2 = lambda^2 I, so that every shot gives
-    * +lambda or -lambda; nothing otherwise. `observable` has at least one
-    * term and no identity terms.
-    */
+     * @brief lambda when observable^2 = lambda^2 I, so that every shot gives
+     * +lambda or -lambda; nothing otherwise. `observable` has at least one
+     * term and no identity terms.
+     */
     static auto twoOutcomeScale(const Planner::Observable &observable)
         -> std::optional<double> {
         const auto words = localWords(observable);
@@ -277,13 +277,13 @@ class Core {
     }
 
     /**
-    * @brief Estimate the variance of `observable` from `shots` measurements.
-    *
-    * An observable that squares to a multiple of the identity, as a Pauli
-    * word, a Hadamard or their products do, gives one of two outcomes per
-    * shot. A sum of commuting Pauli terms is measured term by term in every
-    * shot. Other observables fail.
-    */
+     * @brief Estimate the variance of `observable` from `shots` measurements.
+     *
+     * An observable that squares to a multiple of the identity, as a Pauli
+     * word, a Hadamard or their products do, gives one of two outcomes per
+     * shot. A sum of commuting Pauli terms is measured term by term in every
+     * shot. Other observables fail.
+     */
     auto var(const Planner::Observable &observable, std::size_t shots)
         -> double {
         PL_ABORT_IF(shots == 0, "A sampled variance needs at least one shot");
@@ -311,15 +311,15 @@ class Core {
                         "the identity, such as a Pauli word or a Hadamard, or "
                         "a sum of commuting Pauli terms");
         flush();
-        const auto samples = GF2::sampleUniform(method_.pauliSupport(terms),
-                                                shots, drawSeed());
+        const auto samples =
+            GF2::sampleUniform(method_.pauliSupport(terms), shots, drawSeed());
         double sum = 0.0;
         double sum_of_squares = 0.0;
         for (std::size_t shot = 0; shot < shots; shot++) {
             double value = 0.0;
             for (std::size_t k = 0; k < terms.size(); k++) {
                 value += samples.bit(shot, k) ? -terms[k].coefficient
-                                            : terms[k].coefficient;
+                                              : terms[k].coefficient;
             }
             sum += value;
             sum_of_squares += value * value;
