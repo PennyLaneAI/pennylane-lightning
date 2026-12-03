@@ -18,6 +18,7 @@ Unit tests for the expval method of Lightning devices.
 import itertools
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
 import pytest
@@ -175,7 +176,7 @@ class TestExpOperatorArithmetic:
             qp.RX(x, wires=0)
             return qp.expval(qp.s_prod(0.5, qp.PauliZ(0)))
 
-        x = jax.numpy.array(0.123)
+        x = jnp.array(0.123)
         res = circuit(x)
         assert qp.math.allclose(res, 0.5 * np.cos(x))
 
@@ -195,7 +196,7 @@ class TestExpOperatorArithmetic:
             qp.PauliZ(1)
             return qp.expval(qp.prod(qp.PauliZ(0), qp.PauliX(1)))
 
-        x = jax.numpy.array(0.123)
+        x = jnp.array(0.123)
         res = circuit(x)
         assert qp.math.allclose(res, -np.cos(x))
 
@@ -214,8 +215,8 @@ class TestExpOperatorArithmetic:
             qp.RY(y, wires=1)
             return qp.expval(qp.sum(qp.PauliZ(0), qp.PauliX(1)))
 
-        x = jax.numpy.array(-3.21)
-        y = jax.numpy.array(2.34)
+        x = jnp.array(-3.21)
+        y = jnp.array(2.34)
         res = circuit(x, y)
         assert qp.math.allclose(res, np.cos(x) + np.sin(y))
 
@@ -236,8 +237,8 @@ class TestExpOperatorArithmetic:
             qp.RY(y, wires=1)
             return qp.expval(obs)
 
-        x = jax.numpy.array(0.654)
-        y = jax.numpy.array(-0.634)
+        x = jnp.array(0.654)
+        y = jnp.array(-0.634)
 
         res = circuit(x, y)
         expected = 2.3 * np.cos(x) + 0.5 * np.sin(x) * np.cos(y)

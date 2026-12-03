@@ -19,6 +19,7 @@ import itertools
 import math
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
 import pytest
@@ -247,7 +248,7 @@ class TestVectorJacobianProduct:
     def test_device_vjp(self, seed, tol, dev):
         """Tests that the device vjp method works as expected"""
         rng = np.random.default_rng(seed)
-        params = jax.numpy.asarray(rng.random(3))
+        params = jnp.asarray(rng.random(3))
 
         def circuit(params):
             qp.RX(params[0], wires=[0])

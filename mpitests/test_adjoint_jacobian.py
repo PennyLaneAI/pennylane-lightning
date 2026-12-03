@@ -21,6 +21,7 @@ import math
 from functools import partial
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
 import pytest
@@ -521,7 +522,7 @@ class TestAdjointJacobianQNode:
                 qp.RX(x, wires=0)
                 return qp.expval(qp.PauliZ(0))
 
-            qp.grad(circ)(jax.numpy.array(0.1))
+            qp.grad(circ)(jnp.array(0.1))
 
     @staticmethod
     def tol_for_allclose(c_dtype):
@@ -530,7 +531,7 @@ class TestAdjointJacobianQNode:
 
     def test_qnode(self, mocker, dev):
         """Test that specifying diff_method allows the adjoint method to be selected"""
-        args = jax.numpy.array([0.54, 0.1, 0.5])
+        args = jnp.array([0.54, 0.1, 0.5])
 
         def circuit(x, y, z):
             qp.Hadamard(wires=0)
@@ -572,8 +573,8 @@ class TestAdjointJacobianQNode:
     ):  # pylint: disable=too-many-arguments
         """Tests that the correct gradient is computed for qnodes which
         use the same parameter in multiple gates."""
-        reused_p = jax.numpy.asarray(reused_p)
-        other_p = jax.numpy.asarray(other_p)
+        reused_p = jnp.asarray(reused_p)
+        other_p = jnp.asarray(other_p)
 
         def expZ(state):
             return np.abs(state[0]) ** 2 - np.abs(state[1]) ** 2
@@ -639,7 +640,7 @@ class TestAdjointJacobianQNode:
     def test_gradient_repeated_gate_parameters(self, mocker, dev):
         """Tests that repeated use of a free parameter in a multi-parameter gate yields correct
         gradients."""
-        params = jax.numpy.array([0.8, 1.3])
+        params = jnp.array([0.8, 1.3])
 
         def circuit(params):
             qp.RX(np.array(np.pi / 4), wires=[0])
@@ -715,14 +716,14 @@ class TestAdjointJacobianQNode:
 
             def f(params1, params2):
                 qp.RX(0.4, wires=[0])
-                qp.RZ(params1 * jax.numpy.sqrt(params2), wires=[0])
-                qp.RY(jax.numpy.cos(params2), wires=[0])
+                qp.RZ(params1 * jnp.sqrt(params2), wires=[0])
+                qp.RY(jnp.cos(params2), wires=[0])
                 return qp.expval(qp.PauliZ(0))
 
             r_dtype = np.float32 if dev.c_dtype == np.complex64 else np.float64
 
-            params1 = jax.numpy.array(0.3, r_dtype)
-            params2 = jax.numpy.array(0.4, r_dtype)
+            params1 = jnp.array(0.3, r_dtype)
+            params2 = jnp.array(0.4, r_dtype)
 
             h = self.tol_for_allclose(dev.c_dtype)
             tol = self.tol_for_allclose(dev.c_dtype)
@@ -805,16 +806,16 @@ def test_integration(returns):
         return qp.expval(returns), qp.expval(qp.PauliY(1))
 
     n_params = 30
-    params = jax.numpy.linspace(0, 10, n_params)
+    params = jnp.linspace(0, 10, n_params)
 
     qnode_def = qp.QNode(circuit, dev_def)
     qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="adjoint")
 
     def casted_to_array_def(params):
-        return jax.numpy.array(qnode_def(params))
+        return jnp.array(qnode_def(params))
 
     def casted_to_array_lightning(params):
-        return jax.numpy.array(qnode_lightning(params))
+        return jnp.array(qnode_lightning(params))
 
     j_def = qp.jacobian(casted_to_array_def)(params)
     j_lightning = qp.jacobian(casted_to_array_lightning)(params)
@@ -899,7 +900,7 @@ def test_integration_H2_Hamiltonian(
     jac_func = qp.jacobian(circuit)
     jac_func_comp = qp.jacobian(circuit_compare)
 
-    params = jax.numpy.array([0.0] * len(doubles))
+    params = jnp.array([0.0] * len(doubles))
 
     jacs = jac_func(params, excitations=doubles)
     jacs_comp = jac_func_comp(params, excitations=doubles)
@@ -984,7 +985,7 @@ def test_adjoint_SparseHamiltonian(returns, seed):
     else:
         params = None
 
-    params = jax.numpy.asarray(comm.bcast(params, root=0))
+    params = jnp.asarray(comm.bcast(params, root=0))
 
     qnode_mpi = qp.QNode(circuit, dev_mpi, diff_method="adjoint")
     qnode_cpu = qp.QNode(circuit, dev_cpu, diff_method="parameter-shift")
@@ -1013,7 +1014,7 @@ def test_qubit_unitary(dev, n_targets, seed):
     init_state = create_random_init_state(n_wires, dev.c_dtype, seed)
 
     comm = MPI.COMM_WORLD
-    par = jax.numpy.asarray(comm.bcast(par, root=0))
+    par = jnp.asarray(comm.bcast(par, root=0))
     U = comm.bcast(U, root=0)
     init_state = comm.bcast(init_state, root=0)
 
@@ -1060,7 +1061,7 @@ def test_diff_qubit_unitary(dev, n_targets, seed):
     init_state = create_random_init_state(n_wires, dev.c_dtype, seed)
 
     comm = MPI.COMM_WORLD
-    par = jax.numpy.asarray(comm.bcast(par, root=0))
+    par = jnp.asarray(comm.bcast(par, root=0))
     U = comm.bcast(U, root=0)
     init_state = comm.bcast(init_state, root=0)
 

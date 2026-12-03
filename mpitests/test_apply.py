@@ -20,6 +20,7 @@ import itertools
 from functools import partial
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
 import pytest
@@ -943,16 +944,16 @@ def test_integration(returns, seed):
 
     n_params = 30
     rng = np.random.default_rng(seed)
-    params = jax.numpy.asarray(rng.random(n_params))
+    params = jnp.asarray(rng.random(n_params))
 
     qnode_mpi = qp.QNode(circuit, dev_mpi, diff_method="parameter-shift")
     qnode_default = qp.QNode(circuit, dev_default, diff_method="parameter-shift")
 
     def convert_to_array_mpi(params):
-        return jax.numpy.array(qnode_mpi(params))
+        return jnp.array(qnode_mpi(params))
 
     def convert_to_array_default(params):
-        return jax.numpy.array(qnode_default(params))
+        return jnp.array(qnode_default(params))
 
     j_mpi = qp.jacobian(convert_to_array_mpi)(params)
     j_default = qp.jacobian(convert_to_array_default)(params)

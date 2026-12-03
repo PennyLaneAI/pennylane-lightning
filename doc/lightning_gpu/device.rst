@@ -254,6 +254,7 @@ The workflow for the default adjoint method with MPI support is as follows:
 
     from mpi4py import MPI
     import jax
+    import jax.numpy as jnp
     import numpy as np
     import pennylane2 as qp
 
@@ -275,7 +276,7 @@ The workflow for the default adjoint method with MPI support is as follows:
     else:
         params = None
 
-    params = jax.numpy.asarray(comm.bcast(params, root=0))
+    params = jnp.asarray(comm.bcast(params, root=0))
     jac = np.stack(qp.jacobian(circuit_adj)(params))
 
 If users aim to handle larger system sizes with limited hardware resources, the memory-optimized adjoint method with MPI support is more appropriate. The memory-optimized adjoint method with MPI support employs a single ``bra`` object that is reused for all observables.
