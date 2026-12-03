@@ -108,6 +108,34 @@ TEST_CASE("LightningCliffishSimulator::qubit management", "[qubits]") {
                         ContainsSubstring("not allocated"));
 }
 
+TEST_CASE("LightningCliffishSimulator runs again after an entangled run",
+          "[qubits]") {
+    std::mt19937 gen{5};
+    LCSimulator device;
+    device.SetDevicePRNG(&gen);
+
+    // First run ends in the Bell state and releases both qubits.
+    auto first = device.AllocateQubits(2);
+    device.NamedOperation("Hadamard", {}, {first[0]});
+    device.NamedOperation("CNOT", {}, {first[0], first[1]});
+    CHECK(std::abs(device.Expval(pauliProduct(device, "ZZ", first)) - 1.0) <
+          1e-12);
+    device.ReleaseQubits(first);
+    REQUIRE(device.GetNumQubits() == 0);
+
+    // Second run on the same device starts from |00>.
+    auto second = device.AllocateQubits(2);
+    device.NamedOperation("PauliX", {}, {second[0]});
+    CHECK(std::abs(
+              device.Expval(device.Observable(ObsId::PauliZ, {}, {second[0]})) +
+              1.0) < 1e-12);
+    CHECK(std::abs(
+              device.Expval(device.Observable(ObsId::PauliZ, {}, {second[1]})) -
+              1.0) < 1e-12);
+    device.ReleaseQubits(second);
+}
+s
+
 TEST_CASE("LightningCliffishSimulator::shots and PRNG", "[shots]") {
     std::unique_ptr<LCSimulator> LCsim = std::make_unique<LCSimulator>();
     REQUIRE(LCsim->GetDeviceShots() == 0);

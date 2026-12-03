@@ -203,6 +203,12 @@ class Core {
 
     void release(Ops::QubitId qubit) { ops_.release(qubit); }
 
+    void reset() {
+        ops_ = {};
+        method_ = {};
+        results_ = {};
+    }
+
     void append(Ops::Op op) { ops_.append(std::move(op)); }
 
     auto measure(Ops::Op op) -> Ops::ResultId {
