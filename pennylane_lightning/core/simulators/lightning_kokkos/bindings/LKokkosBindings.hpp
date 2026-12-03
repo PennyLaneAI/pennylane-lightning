@@ -181,7 +181,7 @@ void registerBackendSpecificObservables(nb::module_ &m) {
            const std::vector<SparseIndexT> &indices,
            const std::vector<SparseIndexT> &indptr,
            const std::vector<std::size_t> &wires) {
-            const ComplexT *data_ptr =
+            const auto *data_ptr =
                 PL_reinterpret_cast<const ComplexT>(data.data());
             std::vector<ComplexT> data_vec(data_ptr, data_ptr + data.size());
             new (self) SparseHamiltonian<StateVectorT>(data_vec, indices,
@@ -214,7 +214,7 @@ void registerBackendSpecificObservables(nb::module_ &m) {
  * @param m Nanobind module
  */
 template <class StateVectorT>
-void registerBackendSpecificAlgorithms(nb::module_ &) {} // m
+void registerBackendSpecificAlgorithms(nb::module_ & /*unused*/) {} // m
 
 /**
  * @brief Register bindings for backend-specific info.
@@ -244,11 +244,11 @@ void registerBackendSpecificInfo(nb::module_ &m) {
                  settings.set_num_threads(0)
                      .set_device_id(0)
                      .set_map_device_id_by("")
-                     .set_disable_warnings(0)
-                     .set_print_configuration(0)
-                     .set_tune_internals(0)
+                     .set_disable_warnings(false)
+                     .set_print_configuration(false)
+                     .set_tune_internals(false)
                      .set_tools_libs("")
-                     .set_tools_help(0)
+                     .set_tools_help(false)
                      .set_tools_args("");
                  return settings;
              })

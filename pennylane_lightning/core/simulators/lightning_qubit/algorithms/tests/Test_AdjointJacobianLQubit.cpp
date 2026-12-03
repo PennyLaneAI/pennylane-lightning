@@ -35,7 +35,7 @@ using Pennylane::Util::randomIntVector;
 } // namespace
 /// @endcond
 
-#if !defined(_USE_MATH_DEFINES)
+#ifndef _USE_MATH_DEFINES
 #define _USE_MATH_DEFINES
 #endif
 TEMPLATE_PRODUCT_TEST_CASE(

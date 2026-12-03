@@ -47,8 +47,8 @@ class LightningSimulator final : public Catalyst::Runtime::QuantumDevice {
     static constexpr std::string_view default_kernel_name{
         "Local"}; // tidy: readability-magic-numbers
 
-    QubitManager<QubitIdType, size_t> qubit_manager{};
-    Catalyst::Runtime::CacheManager<std::complex<double>> cache_manager{};
+    QubitManager<QubitIdType, size_t> qubit_manager;
+    Catalyst::Runtime::CacheManager<std::complex<double>> cache_manager;
     bool tape_recording{false};
     size_t device_shots{0};
 
@@ -59,29 +59,28 @@ class LightningSimulator final : public Catalyst::Runtime::QuantumDevice {
     std::string kernel_name;
 
     std::unique_ptr<StateVectorT> device_sv = std::make_unique<StateVectorT>(0);
-    LightningObsManager<double> obs_manager{};
+    LightningObsManager<double> obs_manager;
 
     // Flag to indicate if state vector needs reduction
     bool needs_reduction{false};
 
-    inline auto isValidQubit(QubitIdType wire) -> bool {
+    auto isValidQubit(QubitIdType wire) -> bool {
         return this->qubit_manager.isValidQubitId(wire);
     }
 
-    inline auto isValidQubits(const std::vector<QubitIdType> &wires) -> bool {
+    auto isValidQubits(const std::vector<QubitIdType> &wires) -> bool {
         return std::all_of(wires.begin(), wires.end(), [this](QubitIdType w) {
             return this->isValidQubit(w);
         });
     }
 
-    inline auto isValidQubits(size_t numWires, const QubitIdType *wires)
-        -> bool {
+    auto isValidQubits(size_t numWires, const QubitIdType *wires) -> bool {
         return std::all_of(wires, wires + numWires, [this](QubitIdType w) {
             return this->isValidQubit(w);
         });
     }
 
-    inline auto getDeviceWires(const std::vector<QubitIdType> &wires)
+    auto getDeviceWires(const std::vector<QubitIdType> &wires)
         -> std::vector<size_t> {
         std::vector<size_t> res;
         res.reserve(wires.size());
@@ -91,7 +90,7 @@ class LightningSimulator final : public Catalyst::Runtime::QuantumDevice {
         return res;
     }
 
-    inline auto generateSeed() -> std::optional<std::size_t> {
+    auto generateSeed() -> std::optional<std::size_t> {
         if (this->gen != nullptr) {
             return (*(this->gen))();
         }

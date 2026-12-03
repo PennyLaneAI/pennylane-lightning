@@ -100,6 +100,8 @@ template <typename TypeList> void testApplyOperations() {
                         << StateVectorToName<StateVectorT>::name) {
             auto st_data_1 =
                 createRandomStateVectorData<PrecisionT>(re, num_qubits);
+            // state_vector_2 writes to this buffer through a raw pointer.
+            // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
             auto st_data_2 = st_data_1;
 
             StateVectorT state_vector_1(
@@ -123,6 +125,8 @@ template <typename TypeList> void testApplyOperations() {
                         << StateVectorToName<StateVectorT>::name) {
             auto st_data_1 =
                 createRandomStateVectorData<PrecisionT>(re, num_qubits);
+            // state_vector_2 writes to this buffer through a raw pointer.
+            // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
             auto st_data_2 = st_data_1;
 
             StateVectorT state_vector_1(
@@ -146,6 +150,8 @@ template <typename TypeList> void testApplyOperations() {
                         << StateVectorToName<StateVectorT>::name) {
             auto st_data_1 =
                 createRandomStateVectorData<PrecisionT>(re, num_qubits);
+            // state_vector_2 writes to this buffer through a raw pointer.
+            // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
             auto st_data_2 = st_data_1;
 
             StateVectorT state_vector_1(
