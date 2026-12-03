@@ -76,7 +76,7 @@ VARPHI = np.linspace(0.02, 1, 3)
 
 def get_operation_num_wires(operation):
     """Return the minimum wire count needed to instantiate an operation class."""
-    if issubclass(operation, qp.core.Operator2):
+    if issubclass(operation, qp.core.Operator):
         if not operation.wire_argnames:
             # NOTE: Operators like GlobalPhase do not act on any wires
             return 0
