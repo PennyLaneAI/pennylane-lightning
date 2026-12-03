@@ -25,6 +25,10 @@
 
 <h3>Breaking changes 💔</h3>
 
+- The `"tree-traversal"` and `"device"` mid-circuit measurement methods have been removed from
+  Lightning devices. Use `mcm_method="deferred"` or `mcm_method="one-shot"` instead.
+  [(#1465)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1465)
+
 - Development builds now require `pennylane2>=2.0.0.dev0` and register devices under
   `pennylane2.plugins`. Use `import pennylane2 as qp` and `pl2-device-test`.
   Lightning package names and versions are unchanged; these builds do not support Classic PennyLane.
