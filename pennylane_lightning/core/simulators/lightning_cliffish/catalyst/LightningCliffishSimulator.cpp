@@ -91,11 +91,18 @@ void LightningCliffishSimulator::ReleaseQubit(QubitIdType q) {
 
 void LightningCliffishSimulator::ReleaseQubits(
     const std::vector<QubitIdType> &ids) {
+    // Releasing every live qubit ends the program, so the core starts over
+    // instead of checking each release for entanglement.
+    if (ids.size() == qubits.size() &&
+        std::is_permutation(ids.begin(), ids.end(), qubits.begin())) {
+        core.reset();
+        qubits.clear();
+        return;
+    }
     for (auto id : ids) {
         ReleaseQubit(id);
     }
 }
-
 auto LightningCliffishSimulator::GetNumQubits() const -> std::size_t {
     return qubits.size();
 }

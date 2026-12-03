@@ -19,9 +19,10 @@
   `lightning.cliffish` now runs Clifford circuits compiled with `qp.qjit(capture=True)`: the
   Catalyst device runs on the core, with Clifford gates, Pauli rotations at Clifford angles, Pauli
   measurements, observables built from Pauli words, and expectation values, variances,
-  probabilities, samples and counts. With shots, expectation values and variances are estimated
-  from samples. Mid-circuit measurements run with `mcm_method="one-shot"`, and with single-branch
-  statistics by default.
+  probabilities, samples and counts. With shots, expectation values are estimated from samples,
+  and so are variances of observables that square to a multiple of the identity, such as Pauli
+  words, `Hadamard` and their products, and of sums of commuting Pauli terms. Mid-circuit
+  measurements run with `mcm_method="one-shot"`, and with single-branch statistics by default.
   [(#1437)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1437)
 
   `lightning.cliffish` now runs Clifford+T circuits and rotations at any angle. A non-Clifford
