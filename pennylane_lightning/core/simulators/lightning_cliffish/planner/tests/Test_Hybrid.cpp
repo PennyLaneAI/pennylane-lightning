@@ -352,6 +352,32 @@ TEST_CASE("Variances of Pauli sums on the dense register", "[Hybrid]") {
                    (second.real() - mean.real() * mean.real())) < 1e-10);
 }
 
+TEST_CASE("Sampled variances after a non-Clifford gate", "[Hybrid]") {
+    std::mt19937 gen{107};
+    const std::size_t shots = 10000;
+    const double tolerance = 5.0 / std::sqrt(static_cast<double>(shots));
+    Core core;
+    core.setPRNG(&gen);
+    core.allocate(2);
+    // Qubit 0 holds (|0> + e^{i pi/4}|1>)/sqrt(2), so <X0> = 1/sqrt(2).
+    core.append(gate("Hadamard", {0}));
+    core.append(gate("T", {0}));
+
+    // X0 squares to the identity, so its two-outcome estimate still works:
+    // Var(X0) = 1 - 1/2.
+    CHECK(std::abs(core.var(Planner::Observable{{1.0, "X", {0}}}, shots) -
+                   0.5) < tolerance);
+
+    // X0 + Z1 has commuting terms but does not square to a multiple of the
+    // identity, so it needs the Clifford-only joint sampler.
+    const Planner::Observable commuting{{1.0, "X", {0}}, {1.0, "Z", {1}}};
+    REQUIRE_THROWS_WITH(core.var(commuting, shots),
+                        ContainsSubstring("only for a Clifford state"));
+
+    // Without shots the variance is exact: Var(X0) + Var(Z1) = 1/2 + 0.
+    CHECK(std::abs(core.var(commuting) - 0.5) < 1e-12);
+}
+
 TEST_CASE("Samples of the dense register follow its probabilities",
           "[Hybrid]") {
     std::mt19937 gen{106};
