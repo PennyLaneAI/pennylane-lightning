@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <random>
 
-#if defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma warning(disable : 4305)
 #endif
 

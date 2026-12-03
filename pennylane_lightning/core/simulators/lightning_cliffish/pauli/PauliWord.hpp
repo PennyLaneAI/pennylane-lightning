@@ -118,9 +118,9 @@ class PauliWord {
      */
     void set(std::size_t qubit, char pauli) {
         PL_ABORT_IF_NOT(qubit < num_qubits_, "Qubit index out of range");
-        PL_ABORT_IF_NOT(pauli == 'I' || pauli == 'X' || pauli == 'Y' ||
-                            pauli == 'Z',
-                        "A Pauli word may only contain I, X, Y and Z");
+        PL_ABORT_IF(pauli != 'I' && pauli != 'X' && pauli != 'Y' &&
+                        pauli != 'Z',
+                    "A Pauli word may only contain I, X, Y and Z");
         setBit(x_.data(), qubit, pauli == 'X' || pauli == 'Y');
         setBit(z_.data(), qubit, pauli == 'Z' || pauli == 'Y');
     }

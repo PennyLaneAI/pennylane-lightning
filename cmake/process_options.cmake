@@ -49,10 +49,31 @@ if(ENABLE_CLANG_TIDY)
         set(CLANG_TIDY_BINARY clang-tidy)
     endif()
     message(STATUS "Using CLANG_TIDY_BINARY=${CLANG_TIDY_BINARY}")
-    set(CMAKE_CXX_CLANG_TIDY ${CLANG_TIDY_BINARY};
+    set(LIGHTNING_CLANG_TIDY ${CLANG_TIDY_BINARY};
                              -extra-arg=-std=c++20;
     )
 endif()
+
+# Sets CXX_CLANG_TIDY on the targets defined in `dir` and in its subdirectories
+# under pennylane_lightning/. Dependencies built from source (FetchContent,
+# nanobind-static) are left out so that only Lightning code is checked.
+function(lightning_set_clang_tidy dir)
+    get_property(targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS targets)
+        if(NOT target MATCHES "^nanobind")
+            set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${LIGHTNING_CLANG_TIDY}")
+        endif()
+    endforeach()
+
+    set(lightning_dir "${pennylane_lightning_SOURCE_DIR}/pennylane_lightning")
+    get_property(subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+    foreach(subdir IN LISTS subdirs)
+        cmake_path(IS_PREFIX lightning_dir "${subdir}" NORMALIZE is_lightning_dir)
+        if(is_lightning_dir)
+            lightning_set_clang_tidy("${subdir}")
+        endif()
+    endforeach()
+endfunction()
 
 if(ENABLE_COVERAGE)
     message(STATUS "ENABLE_COVERAGE is ON.")

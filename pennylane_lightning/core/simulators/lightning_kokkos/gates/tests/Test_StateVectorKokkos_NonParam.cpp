@@ -15,6 +15,7 @@
 #include <complex>
 #include <cstddef>
 #include <limits>
+#include <numbers>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -169,7 +170,8 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyHadamard",
             for (std::size_t index = 0; index < num_qubits; index++) {
                 StateVectorKokkos<TestType> kokkos_sv(num_qubits);
                 kokkos_sv.applyOperation("Hadamard", {index}, inverse);
-                Kokkos::complex<TestType> expected(1.0 / std::sqrt(2), 0);
+                Kokkos::complex<TestType> expected(1.0 / std::numbers::sqrt2,
+                                                   0);
                 auto result_subview = Kokkos::subview(kokkos_sv.getView(), 0);
                 Kokkos::complex<TestType> result;
                 Kokkos::deep_copy(result, result_subview);
@@ -185,7 +187,8 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyHadamard",
                 StateVectorKokkos<TestType> kokkos_sv(num_qubits);
                 kokkos_sv.applyOperation("Hadamard", {index}, inverse, {},
                                          matrix);
-                Kokkos::complex<TestType> expected(1.0 / std::sqrt(2), 0);
+                Kokkos::complex<TestType> expected(1.0 / std::numbers::sqrt2,
+                                                   0);
                 auto result_subview = Kokkos::subview(kokkos_sv.getView(), 0);
                 Kokkos::complex<TestType> result;
                 Kokkos::deep_copy(result, result_subview);
@@ -198,7 +201,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyHadamard",
 TEMPLATE_TEST_CASE("StateVectorKokkos::applyPauliX",
                    "[StateVectorKokkos_Nonparam]", float, double) {
     {
-        using ComplexT = StateVectorKokkos<TestType>::ComplexT;
         const std::size_t num_qubits = 3;
 
         SECTION("Apply using dispatcher") {
@@ -209,12 +211,13 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyPauliX",
                 auto result_subview_1 = Kokkos::subview(
                     kokkos_sv.getView(),
                     0b1 << (kokkos_sv.getNumQubits() - index - 1));
-                Kokkos::complex<TestType> result_0, result_1;
+                Kokkos::complex<TestType> result_0;
+                Kokkos::complex<TestType> result_1;
                 Kokkos::deep_copy(result_0, result_subview_0);
                 Kokkos::deep_copy(result_1, result_subview_1);
 
-                CHECK(result_0 == ComplexT{ZERO<TestType>()});
-                CHECK(result_1 == ComplexT{ONE<TestType>()});
+                CHECK(result_0 == ZERO<Kokkos::complex, TestType>());
+                CHECK(result_1 == ONE<Kokkos::complex, TestType>());
             }
         }
     }
@@ -231,10 +234,10 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyPauliY",
         kokkos_sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                                   {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
-        const auto p = ComplexT{HALF<TestType>()} *
+        const auto p = HALF<Kokkos::complex, TestType>() *
                        ComplexT{INVSQRT2<TestType>()} *
-                       ComplexT{IMAG<TestType>()};
-        const auto m = ComplexT{NEGONE<TestType>()} * p;
+                       IMAG<Kokkos::complex, TestType>();
+        const auto m = NEGONE<Kokkos::complex, TestType>() * p;
 
         const std::vector<std::vector<ComplexT>> expected_results = {
             {m, m, m, m, p, p, p, p},
@@ -277,8 +280,8 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyPauliZ",
                                   {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
         const auto p =
-            ComplexT{HALF<TestType>()} * ComplexT{INVSQRT2<TestType>()};
-        const auto m = ComplexT{NEGONE<TestType>()} * p;
+            HALF<Kokkos::complex, TestType>() * ComplexT{INVSQRT2<TestType>()};
+        const auto m = NEGONE<Kokkos::complex, TestType>() * p;
 
         const std::vector<std::vector<ComplexT>> expected_results = {
             {p, p, p, p, m, m, m, m},
@@ -320,8 +323,9 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyS", "[StateVectorKokkos_Nonparam]",
         kokkos_sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                                   {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
-        auto r = ComplexT{HALF<TestType>()} * ComplexT{INVSQRT2<TestType>()};
-        auto i = r * ComplexT{IMAG<TestType>()};
+        auto r =
+            HALF<Kokkos::complex, TestType>() * ComplexT{INVSQRT2<TestType>()};
+        auto i = r * IMAG<Kokkos::complex, TestType>();
 
         const std::vector<std::vector<ComplexT>> expected_results = {
             {r, r, r, r, i, i, i, i},
@@ -402,9 +406,12 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyT", "[StateVectorKokkos_Nonparam]",
                                   {{0}, {1}, {2}},
                                   {{inverse}, {inverse}, {inverse}});
 
-        auto r = ComplexT{HALF<TestType>()} * ComplexT{INVSQRT2<TestType>()};
-        auto i = ComplexT{HALF<TestType>()} * ComplexT{HALF<TestType>()} *
-                 (ComplexT{IMAG<TestType>()} + ComplexT{ONE<TestType>()});
+        auto r =
+            HALF<Kokkos::complex, TestType>() * ComplexT{INVSQRT2<TestType>()};
+        auto i = HALF<Kokkos::complex, TestType>() *
+                 HALF<Kokkos::complex, TestType>() *
+                 (IMAG<Kokkos::complex, TestType>() +
+                  ONE<Kokkos::complex, TestType>());
         if (inverse) {
             i = conj(i);
         }
@@ -485,7 +492,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applySWAP",
         auto ini_sv = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{},
                                                           kokkos_sv.getView());
 
-        auto z = ComplexT{ZERO<TestType>()};
+        auto z = ZERO<Kokkos::complex, TestType>();
         auto i = ComplexT{INVSQRT2<TestType>()};
 
         SECTION("Apply using dispatcher") {
@@ -579,7 +586,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyCZ", "[StateVectorKokkos_Nonparam]",
         auto ini_sv = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{},
                                                           kokkos_sv.getView());
 
-        auto z = ComplexT{ZERO<TestType>()};
+        auto z = ZERO<Kokkos::complex, TestType>();
         auto i = ComplexT{INVSQRT2<TestType>()};
 
         SECTION("Apply using dispatcher") {
@@ -673,7 +680,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyToffoli",
         auto ini_sv = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{},
                                                           kokkos_sv.getView());
 
-        auto z = ComplexT{ZERO<TestType>()};
+        auto z = ZERO<Kokkos::complex, TestType>();
         auto i = ComplexT{INVSQRT2<TestType>()};
 
         SECTION("Apply using dispatcher") {
@@ -719,7 +726,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyCSWAP",
         auto ini_sv = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{},
                                                           kokkos_sv.getView());
 
-        auto z = ComplexT{ZERO<TestType>()};
+        auto z = ZERO<Kokkos::complex, TestType>();
         auto i = ComplexT{INVSQRT2<TestType>()};
 
         SECTION("Apply using dispatcher") {

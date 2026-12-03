@@ -39,7 +39,7 @@ inline void ensureKokkosInitialized() {
     static std::mutex init_mutex;
     static bool is_exit_registered = false;
 
-    const std::lock_guard<std::mutex> lock(init_mutex);
+    const std::scoped_lock lock(init_mutex);
     if (!Kokkos::is_initialized() && !Kokkos::is_finalized()) {
         Kokkos::initialize();
     }
@@ -143,8 +143,8 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class PauliRows {
      * @brief Overwrite row `target` with the product row(target) * row(source).
      */
     void multiplyRow(std::size_t target, std::size_t source) {
-        PL_ABORT_IF_NOT(target < num_rows_ && source < num_rows_,
-                        "Row index out of range");
+        PL_ABORT_IF(target >= num_rows_ || source >= num_rows_,
+                    "Row index out of range");
         PL_ABORT_IF(target == source, "Cannot multiply a row by itself");
 
         auto x = x_;
