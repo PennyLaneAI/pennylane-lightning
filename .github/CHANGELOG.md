@@ -49,6 +49,10 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
+  TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
+  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+
 - Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for 
   state-vector transfers in permutation cycles involving more than two ranks.
   [(#1453)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1453)
