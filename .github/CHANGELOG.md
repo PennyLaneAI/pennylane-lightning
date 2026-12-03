@@ -135,6 +135,11 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
+  GitHub now blocks by default in public repositories. Pull requests from forks are skipped and need
+  their version updated manually.
+  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+
 - Added single workflow to upload release to PyPI.
   [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)
 
