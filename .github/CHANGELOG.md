@@ -58,7 +58,7 @@
 
 - Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
   values from an already moved-from vector and left them empty.
-  [(#PRNUM)](https://github.com/PennyLaneAI/pennylane-lightning/pull/PRNUM)
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for 
   state-vector transfers in permutation cycles involving more than two ranks.
@@ -141,7 +141,7 @@
 - Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
   headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
   Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
-  [(#PRNUM)](https://github.com/PennyLaneAI/pennylane-lightning/pull/PRNUM)
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
   (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to
