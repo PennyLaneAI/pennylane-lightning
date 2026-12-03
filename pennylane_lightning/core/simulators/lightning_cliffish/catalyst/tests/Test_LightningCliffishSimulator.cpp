@@ -168,6 +168,63 @@ TEST_CASE("LightningCliffishSimulator sampled Expval and Var",
     CHECK(var_z0 <= 1.0);
 }
 
+TEST_CASE("LightningCliffishSimulator sampled Var of two-outcome observables",
+          "[measurements]") {
+    std::mt19937 gen{3};
+    const std::size_t shots = 10000;
+    const double tolerance = 5.0 / std::sqrt(static_cast<double>(shots));
+
+    LCSimulator zero;
+    zero.SetDevicePRNG(&gen);
+    zero.SetDeviceShots(shots);
+    zero.AllocateQubits(2);
+    const auto h0 = zero.Observable(ObsId::Hadamard, {}, {0});
+    const auto h1 = zero.Observable(ObsId::Hadamard, {}, {1});
+
+    // On |0>: <H> = 1/sqrt(2), Var(H) = 1/2.
+    CHECK(std::abs(zero.Var(h0) - 0.5) < tolerance);
+
+    // On |00>: <H H> = 1/2, Var(H H) = 3/4.
+    CHECK(std::abs(zero.Var(zero.TensorObservable({h0, h1})) - 0.75) <
+          tolerance);
+
+    // On the Bell state, I + Z0 gives 2 or 0 with probability 1/2: Var = 1.
+    auto bell = bellDevice(gen, shots);
+    const auto shifted = bell->HamiltonianObservable(
+        {1.0, 1.0}, {bell->Observable(ObsId::Identity, {}, {0}),
+                     bell->Observable(ObsId::PauliZ, {}, {0})});
+    CHECK(std::abs(bell->Var(shifted) - 1.0) < tolerance);
+}
+
+TEST_CASE("LightningCliffishSimulator sampled Var of commuting sums",
+          "[measurements]") {
+    std::mt19937 gen{4};
+    const std::size_t shots = 10000;
+    const double tolerance = 5.0 / std::sqrt(static_cast<double>(shots));
+    auto device = bellDevice(gen, shots);
+
+    // On the Bell state, Z0 + Z1 is +2 or -2 with probability 1/2: Var = 4.
+    const auto z_sum = device->HamiltonianObservable(
+        {1.0, 1.0}, {device->Observable(ObsId::PauliZ, {}, {0}),
+                     device->Observable(ObsId::PauliZ, {}, {1})});
+    CHECK(std::abs(device->Var(z_sum) - 4.0) < tolerance);
+
+    // X0 X1 and Z0 Z1 stabilize the Bell state, so X0 X1 + Z0 Z1 is always 2.
+    const auto stabilizers = device->HamiltonianObservable(
+        {1.0, 1.0}, {pauliProduct(*device, "XX", {0, 1}),
+                     pauliProduct(*device, "ZZ", {0, 1})});
+    CHECK(std::abs(device->Var(stabilizers)) < 1e-12);
+
+    // X0 + Z0 + Z1 has neither two outcomes nor commuting terms.
+    const auto mixed = device->HamiltonianObservable(
+        {1.0, 1.0, 1.0}, {device->Observable(ObsId::PauliX, {}, {0}),
+                          device->Observable(ObsId::PauliZ, {}, {0}),
+                          device->Observable(ObsId::PauliZ, {}, {1})});
+    REQUIRE_THROWS_WITH(
+        device->Var(mixed),
+        ContainsSubstring("squares to a multiple of the identity"));
+}
+
 TEST_CASE("LightningCliffishSimulator Sample, Counts and Probs",
           "[measurements]") {
     std::mt19937 gen{3};
