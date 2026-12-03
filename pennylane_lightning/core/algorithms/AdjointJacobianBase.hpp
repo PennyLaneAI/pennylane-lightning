@@ -72,9 +72,9 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param adj Take the adjoint of the given operations.
      */
     template <class UpdatedStateVectorT>
-    inline void applyOperations(UpdatedStateVectorT &state,
-                                const OpsData<StateVectorT> &operations,
-                                bool adj = false) {
+    void applyOperations(UpdatedStateVectorT &state,
+                         const OpsData<StateVectorT> &operations,
+                         bool adj = false) {
         for (std::size_t op_idx = 0; op_idx < operations.getOpsName().size();
              op_idx++) {
             if (operations.getOpsControlledWires()[op_idx].empty()) {
@@ -106,9 +106,9 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param op_idx Adjointed operation index to apply.
      */
     template <class UpdatedStateVectorT>
-    inline void applyOperationAdj(UpdatedStateVectorT &state,
-                                  const OpsData<StateVectorT> &operations,
-                                  std::size_t op_idx) {
+    void applyOperationAdj(UpdatedStateVectorT &state,
+                           const OpsData<StateVectorT> &operations,
+                           std::size_t op_idx) {
         if (operations.getOpsControlledWires()[op_idx].empty()) {
             state.applyOperation(operations.getOpsName()[op_idx],
                                  operations.getOpsWires()[op_idx],
@@ -135,9 +135,9 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param op_idx Index of given operation within operations list to take
      * adjoint of.
      */
-    inline void applyOperationsAdj(std::vector<StateVectorT> &states,
-                                   const OpsData<StateVectorT> &operations,
-                                   std::size_t op_idx) {
+    void applyOperationsAdj(std::vector<StateVectorT> &states,
+                            const OpsData<StateVectorT> &operations,
+                            std::size_t op_idx) {
         for (auto &state : states) {
             applyOperationAdj(state, operations, op_idx);
         }
@@ -153,10 +153,10 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param adj Indicate whether to take the adjoint of the operation.
      * @return PrecisionT Generator scaling coefficient.
      */
-    [[nodiscard]] inline auto
-    applyGenerator(StateVectorT &sv, const std::string &op_name,
-                   const std::vector<std::size_t> &wires, const bool adj)
-        -> PrecisionT {
+    [[nodiscard]] auto applyGenerator(StateVectorT &sv,
+                                      const std::string &op_name,
+                                      const std::vector<std::size_t> &wires,
+                                      const bool adj) -> PrecisionT {
         return sv.applyGenerator(op_name, wires, adj);
     }
 
@@ -172,7 +172,7 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param adj Indicate whether to take the adjoint of the operation.
      * @return PrecisionT Generator scaling coefficient.
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     applyGenerator(StateVectorT &sv, const std::string &op_name,
                    const std::vector<std::size_t> &controlled_wires,
                    const std::vector<bool> &controlled_values,
@@ -189,8 +189,8 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param state Statevector to be updated.
      * @param observable Observable to apply.
      */
-    inline void applyObservable(StateVectorT &state,
-                                const Observable<StateVectorT> &observable) {
+    void applyObservable(StateVectorT &state,
+                         const Observable<StateVectorT> &observable) {
         observable.applyInPlace(state);
     }
 
@@ -202,7 +202,7 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param reference_state Reference statevector
      * @param observables Vector of observables to apply to each statevector.
      */
-    inline void applyObservables(
+    void applyObservables(
         std::vector<StateVectorT> &states, const StateVectorT &reference_state,
         const std::vector<std::shared_ptr<Observable<StateVectorT>>>
             &observables) {
@@ -222,10 +222,10 @@ template <class StateVectorT, class Derived> class AdjointJacobianBase {
      * @param apply_operations Indicate whether to apply operations to tape.psi
      * prior to calculation.
      */
-    inline void adjointJacobian(std::span<PrecisionT> jac,
-                                const JacobianData<StateVectorT> &jd,
-                                const StateVectorT &ref_data = {0},
-                                bool apply_operations = false) {
+    void adjointJacobian(std::span<PrecisionT> jac,
+                         const JacobianData<StateVectorT> &jd,
+                         const StateVectorT &ref_data = {0},
+                         bool apply_operations = false) {
         return static_cast<Derived *>(this)->adjointJacobian(jac, jd, ref_data,
                                                              apply_operations);
     }

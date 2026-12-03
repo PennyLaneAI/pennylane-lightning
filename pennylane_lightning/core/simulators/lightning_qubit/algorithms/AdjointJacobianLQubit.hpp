@@ -67,10 +67,10 @@ class AdjointJacobian final
      * @param param_index Parameter index position of Jacobian to update.
      */
     template <class OtherStateVectorT>
-    inline void
-    updateJacobian(std::vector<StateVectorT> &states, OtherStateVectorT &sv,
-                   std::span<PrecisionT> &jac, PrecisionT scaling_coeff,
-                   std::size_t obs_idx, std::size_t mat_row_idx) {
+    void updateJacobian(std::vector<StateVectorT> &states,
+                        OtherStateVectorT &sv, std::span<PrecisionT> &jac,
+                        PrecisionT scaling_coeff, std::size_t obs_idx,
+                        std::size_t mat_row_idx) {
         jac[mat_row_idx + obs_idx] =
             -2 * scaling_coeff *
             std::imag(innerProdC(states[obs_idx].getData(), sv.getData(),
@@ -83,10 +83,9 @@ class AdjointJacobian final
      *
      */
     template <class OtherStateVectorT>
-    inline void updateJacobian(StateVectorT &state, OtherStateVectorT &sv,
-                               std::span<PrecisionT> &jac,
-                               PrecisionT scaling_coeff,
-                               std::size_t mat_row_idx) {
+    void updateJacobian(StateVectorT &state, OtherStateVectorT &sv,
+                        std::span<PrecisionT> &jac, PrecisionT scaling_coeff,
+                        std::size_t mat_row_idx) {
         jac[mat_row_idx] = -2 * scaling_coeff *
                            std::imag(innerProdC(state.getData(), sv.getData(),
                                                 sv.getLength()));
@@ -102,7 +101,7 @@ class AdjointJacobian final
      * @param observables Vector of observables to apply to each statevector.
      */
     template <class RefStateVectorT>
-    inline void applyObservables(
+    void applyObservables(
         std::vector<StateVectorT> &states,
         const RefStateVectorT &reference_state,
         const std::vector<std::shared_ptr<Observable<StateVectorT>>>
@@ -117,7 +116,7 @@ class AdjointJacobian final
              * */
             // clang-format off
 
-            #if defined(_OPENMP)
+            #ifdef _OPENMP
                 #pragma omp parallel default(none)                                 \
                 shared(states, reference_state, observables, ex, num_observables)
             {
@@ -129,16 +128,16 @@ class AdjointJacobian final
                                                reference_state.getLength());
                         BaseType::applyObservable(states[h_i], *observables[h_i]);
                     } catch (...) {
-                        #if defined(_OPENMP)
+                        #ifdef _OPENMP
                             #pragma omp critical
                         #endif
                         ex = std::current_exception();
-                        #if defined(_OPENMP)
+                        #ifdef _OPENMP
                             #pragma omp cancel for
                         #endif
                     }
                 }
-            #if defined(_OPENMP)
+            #ifdef _OPENMP
                 if (ex) {
                     #pragma omp cancel parallel
                 }
@@ -164,16 +163,16 @@ class AdjointJacobian final
      * @param op_idx Index of given operation within operations list to take
      * adjoint of.
      */
-    inline void applyOperationsAdj(std::vector<StateVectorT> &states,
-                                   const OpsData<StateVectorT> &operations,
-                                   std::size_t op_idx) {
+    void applyOperationsAdj(std::vector<StateVectorT> &states,
+                            const OpsData<StateVectorT> &operations,
+                            std::size_t op_idx) {
         // clang-format off
         // Globally scoped exception value to be captured within OpenMP block.
         // See the following for OpenMP design decisions:
         // https://www.openmp.org/wp-content/uploads/openmp-examples-4.5.0.pdf
         std::exception_ptr ex = nullptr;
         std::size_t num_states = states.size();
-        #if defined(_OPENMP)
+        #ifdef _OPENMP
             #pragma omp parallel default(none)                                 \
                 shared(states, operations, op_idx, ex, num_states)
         {
@@ -183,16 +182,16 @@ class AdjointJacobian final
                 try {
                     BaseType::applyOperationAdj(states[st_idx], operations, op_idx);
                 } catch (...) {
-                    #if defined(_OPENMP)
+                    #ifdef _OPENMP
                         #pragma omp critical
                     #endif
                     ex = std::current_exception();
-                    #if defined(_OPENMP)
+                    #ifdef _OPENMP
                         #pragma omp cancel for
                     #endif
                 }
             }
-        #if defined(_OPENMP)
+        #ifdef _OPENMP
             if (ex) {
                 #pragma omp cancel parallel
             }
@@ -464,7 +463,7 @@ class AdjointJacobian final
 
                     // clang-format off
 
-                #if defined(_OPENMP)
+                #ifdef _OPENMP
                 #pragma omp parallel for default(none)                         \
                     shared(H_lambda, jac, mu, scalingFactor, mat_row_idx,      \
                             num_observables)

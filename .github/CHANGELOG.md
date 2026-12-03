@@ -53,6 +53,10 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
+  values from an already moved-from vector and left them empty.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
 - The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
   TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
   [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
@@ -134,6 +138,11 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
+
+- Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
+  headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
+  Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - Added single workflow to upload release to PyPI.
   [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)

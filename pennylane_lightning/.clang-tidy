@@ -1,12 +1,16 @@
 ---
-Checks:          '-*,clang-diagnostic-*,clang-analyzer-*,-llvmlibc-*,modernize-*,-modernize-use-trailing-return-type,clang-analyzer-cplusplus*,openmp-*,performance-*,portability-*,readability-*,-modernize-avoid-c-arrays,-readability-magic-numbers,hicpp-*,-hicpp-no-array-decay,-hicpp-avoid-c-arrays,bugprone-suspicious-*,llvm-namespace-comment,cppcoreguidelines-slicing,cppcoreguidelines-special-member-functions,-readability-identifier-length'
+Checks:          '-*,clang-diagnostic-*,clang-analyzer-*,-llvmlibc-*,modernize-*,-modernize-use-trailing-return-type,clang-analyzer-cplusplus*,openmp-*,performance-*,portability-*,readability-*,-modernize-avoid-c-arrays,-readability-magic-numbers,hicpp-*,-hicpp-no-array-decay,-hicpp-avoid-c-arrays,bugprone-suspicious-*,llvm-namespace-comment,cppcoreguidelines-slicing,cppcoreguidelines-special-member-functions,-readability-identifier-length,-portability-avoid-pragma-once,-readability-math-missing-parentheses,-performance-enum-size,-portability-template-virtual-member-function,-modernize-use-designated-initializers,-modernize-use-ranges,-readability-enum-initial-value,-readability-suspicious-call-argument,-clang-analyzer-optin.core.EnumCastOutOfRange'
 WarningsAsErrors: '*'
-HeaderFilterRegex: '^(?!.*nanobind)(?!.*kokkos)(?!.*catalyst).*$'
-AnalyzeTemporaryDtors: false
+HeaderFilterRegex: '.*/pennylane_lightning/core/.*'
+ExcludeHeaderFilterRegex: '.*/_deps/.*'
 FormatStyle:     none
 InheritParentConfig: true
 User:            mlxd
 CheckOptions:
+  - key:             modernize-use-std-numbers.DiffThreshold
+    value:           '1e-15'
+  - key:             hicpp-signed-bitwise.IgnorePositiveIntegerLiterals
+    value:           'true'
   - key:             modernize-replace-auto-ptr.IncludeStyle
     value:           llvm
   - key:             performance-move-const-arg.CheckTriviallyCopyableMove
@@ -174,7 +178,7 @@ CheckOptions:
   - key:             modernize-loop-convert.MinConfidence
     value:           reasonable
   - key:             performance-unnecessary-value-param.AllowedTypes
-    value:           ''
+    value:           'Kokkos::View;Kokkos::Serial;Kokkos::OpenMP;Kokkos::Threads;Kokkos::Cuda;Kokkos::HIP'
   - key:             modernize-use-noexcept.UseNoexceptFalse
     value:           'true'
   - key:             google-readability-namespace-comments.SpacesBeforeComments
