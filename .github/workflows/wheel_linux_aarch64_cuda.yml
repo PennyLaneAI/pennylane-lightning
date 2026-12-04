@@ -69,8 +69,12 @@ jobs:
 
       # Fail fast on runners whose GPU is unusable, before the long wheel build.
       # cuInit is checked as well as nvidia-smi, since nvidia-smi can pass while CUDA itself fails.
+      # Persistence mode keeps the GPU initialized after this step, so the driver does not re-init it
+      # after the build; on driver 575 that re-init can fail on fragmented host memory (NVIDIA
+      # open-gpu-kernel-modules#848, fixed in 580.65.06).
       - name: Check GPU
         run: |
+          sudo -n nvidia-smi -pm 1
           nvidia-smi
           python3 -c "import ctypes; c=ctypes.CDLL('libcuda.so.1'); n=ctypes.c_int(); assert c.cuInit(0)==0 and c.cuDeviceGetCount(ctypes.byref(n))==0 and n.value>0, 'CUDA init failed'; print('CUDA devices:', n.value)"
 
@@ -196,7 +200,11 @@ jobs:
           dpkg -l | grep -E 'nvidia|libcuda' || true
           grep -B2 -A6 -i nvidia /var/log/apt/history.log | tail -40 || true
           systemctl status unattended-upgrades apt-daily-upgrade.timer --no-pager || true
-          sudo -n dmesg | grep -iE 'NVRM|Xid' | tail -20 || true
+          sudo -n dmesg -T | grep -iE 'NVRM|Xid' || true
+          free -m; cat /proc/buddyinfo /proc/meminfo || true
+          # If the GPU recovers after compaction, the init failure was host memory fragmentation
+          echo 1 | sudo -n tee /proc/sys/vm/compact_memory || true
+          cat /proc/buddyinfo; nvidia-smi || true
 
       - name: Validate wheels
         run: |
