@@ -525,11 +525,13 @@ create_GitHub_release(){
 
     # upload_wheel_to_pypi.yml only runs on the "released" event, which GitHub does not send for pre-releases
     if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
-        echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it with:"
+        echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it and upload the wheels with:"
+        echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
+        echo "    gh workflow run upload_wheel_to_pypi.yml --ref $(branch_name ${RELEASE_VERSION})"
     else
         echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it with:"
+        echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
     fi
-    echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
 }
 
 download_release_artifacts_gh(){
