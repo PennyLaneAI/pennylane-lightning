@@ -41,11 +41,10 @@ using namespace Pennylane::Util;
 TEMPLATE_TEST_CASE("Linear Algebra::SparseMV", "[Linear Algebra]", float,
                    double) {
     using ComplexT = std::complex<TestType>;
-    using CFP_t =
-        typename std::conditional<std::is_same<TestType, float>::value,
-                                  cuFloatComplex, cuDoubleComplex>::type;
-    using IdxT = typename std::conditional<std::is_same<TestType, float>::value,
-                                           int32_t, int64_t>::type;
+    using CFP_t = std::conditional_t<std::is_same_v<TestType, float>,
+                                     cuFloatComplex, cuDoubleComplex>;
+    using IdxT =
+        std::conditional_t<std::is_same_v<TestType, float>, int32_t, int64_t>;
 
     MPIManagerGPU mpi_manager(MPI_COMM_WORLD);
     REQUIRE(mpi_manager.getSize() == 2);
@@ -77,7 +76,7 @@ TEMPLATE_TEST_CASE("Linear Algebra::SparseMV", "[Linear Algebra]", float,
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
     mpi_manager.Barrier();
 
     std::vector<ComplexT> local_state(subSvLength);
@@ -99,7 +98,7 @@ TEMPLATE_TEST_CASE("Linear Algebra::SparseMV", "[Linear Algebra]", float,
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Testing sparse matrix vector product:") {

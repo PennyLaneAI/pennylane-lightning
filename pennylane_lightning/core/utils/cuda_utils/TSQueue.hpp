@@ -24,7 +24,7 @@ template <typename T> class TSQueue {
      * @param data
      */
     void push(T data) {
-        std::lock_guard<std::mutex> lk(m);
+        std::scoped_lock lk(m);
         q.push(std::move(data));
         cond.notify_one();
     }
@@ -60,7 +60,7 @@ template <typename T> class TSQueue {
      * @return false Element failed to pop.
      */
     bool try_pop(T &data) {
-        std::lock_guard<std::mutex> lk(m);
+        std::scoped_lock lk(m);
         if (q.empty()) {
             return false;
         }
@@ -74,7 +74,7 @@ template <typename T> class TSQueue {
      * @return std::shared_ptr<T>
      */
     std::shared_ptr<T> try_pop() {
-        std::lock_guard<std::mutex> lk(m);
+        std::scoped_lock lk(m);
         if (q.empty()) {
             return std::shared_ptr<T>();
         }
@@ -89,7 +89,7 @@ template <typename T> class TSQueue {
      * @return false
      */
     bool empty() const {
-        std::lock_guard<std::mutex> lk(m);
+        std::scoped_lock lk(m);
         return q.empty();
     }
     /**
@@ -97,7 +97,7 @@ template <typename T> class TSQueue {
      * to handle multiple threads.
      */
     void clear() {
-        std::lock_guard<std::mutex> lk(m);
+        std::scoped_lock lk(m);
         q = {};
     }
 };

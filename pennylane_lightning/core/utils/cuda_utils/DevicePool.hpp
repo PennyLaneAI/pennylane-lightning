@@ -30,13 +30,18 @@ template <typename DeviceIndexType = int> class DevicePool {
   public:
     DevicePool() { refresh(); }
 
+    // refresh() may throw.
+    // NOLINTNEXTLINE(hicpp-noexcept-move,performance-noexcept-move-constructor)
     DevicePool([[maybe_unused]] DevicePool &&dp) { refresh(); }
+    DevicePool(const DevicePool &) = delete;
+    auto operator=(const DevicePool &) -> DevicePool & = delete;
+    auto operator=(DevicePool &&) -> DevicePool & = delete;
 
     /**
      * @brief Dynamically refresh the available pool devices.
      */
     void refresh() {
-        std::lock_guard<std::mutex> lg(m_);
+        std::scoped_lock lg(m_);
         available_devices_.clear();
         active_devices_.clear();
 
@@ -62,7 +67,7 @@ template <typename DeviceIndexType = int> class DevicePool {
      * @return true
      * @return false
      */
-    inline bool isActive(const DeviceIndexType &index) {
+    bool isActive(const DeviceIndexType &index) {
         return active_devices_.find(index) != active_devices_.end();
     }
     /**
@@ -72,9 +77,7 @@ template <typename DeviceIndexType = int> class DevicePool {
      * @return true
      * @return false
      */
-    inline bool isInactive(const DeviceIndexType &index) {
-        return !isActive(index);
-    }
+    bool isInactive(const DeviceIndexType &index) { return !isActive(index); }
 
     /**
      * @brief Get the total number of available devices.
@@ -97,7 +100,7 @@ template <typename DeviceIndexType = int> class DevicePool {
         int dev_id;
         available_devices_.wait_and_pop(dev_id);
         {
-            std::lock_guard<std::mutex> lg(m_);
+            std::scoped_lock lg(m_);
             active_devices_.insert(dev_id);
         }
         return dev_id;
@@ -111,7 +114,7 @@ template <typename DeviceIndexType = int> class DevicePool {
     void releaseDevice(DeviceIndexType dev_id) {
         available_devices_.push(dev_id);
         {
-            std::lock_guard<std::mutex> lg(m_);
+            std::scoped_lock lg(m_);
             active_devices_.erase(dev_id);
         }
     }
@@ -133,7 +136,7 @@ template <typename DeviceIndexType = int> class DevicePool {
         int device;
         std::vector<cudaUUID_t> dev_uid(deviceCount);
         for (device = 0; device < deviceCount; device++) {
-            cudaDeviceProp deviceProp;
+            cudaDeviceProp deviceProp{};
             cudaGetDeviceProperties(&deviceProp, device);
             dev_uid[device] = deviceProp.uuid;
         }

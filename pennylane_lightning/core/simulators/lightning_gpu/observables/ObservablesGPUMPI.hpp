@@ -15,6 +15,7 @@
 #pragma once
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "CSRMatrix.hpp"
@@ -59,7 +60,7 @@ class NamedObsMPI final : public NamedObsBase<StateVectorT> {
      */
     NamedObsMPI(std::string obs_name, std::vector<std::size_t> wires,
                 std::vector<PrecisionT> params = {})
-        : BaseType{obs_name, wires, params} {
+        : BaseType{std::move(obs_name), std::move(wires), std::move(params)} {
         using Pennylane::Gates::Constant::gate_names;
         using Pennylane::Gates::Constant::gate_num_params;
         using Pennylane::Gates::Constant::gate_wires;
@@ -94,9 +95,9 @@ class HermitianObsMPI final : public HermitianObsBase<StateVectorT> {
      * @param wires Wires the observable applies to.
      */
     HermitianObsMPI(MatrixT matrix, std::vector<std::size_t> wires)
-        : BaseType{matrix, wires} {}
+        : BaseType{std::move(matrix), std::move(wires)} {}
 
-    auto getObsName() const -> std::string final {
+    [[nodiscard]] auto getObsName() const -> std::string final {
         // To avoid collisions on cached GPU data, use matrix elements to
         // uniquely identify Hermitian
         // TODO: Replace with a performant hash function
@@ -141,10 +142,10 @@ class TensorProdObsMPI final : public TensorProdObsBase<StateVectorT> {
     }
 
     static auto
-    create(std::vector<std::shared_ptr<Observable<StateVectorT>>> obs)
+    create(const std::vector<std::shared_ptr<Observable<StateVectorT>>> &obs)
         -> std::shared_ptr<TensorProdObsMPI<StateVectorT>> {
         return std::shared_ptr<TensorProdObsMPI<StateVectorT>>{
-            new TensorProdObsMPI(std::move(obs))};
+            new TensorProdObsMPI(obs)};
     }
 };
 
@@ -228,8 +229,7 @@ class SparseHamiltonianMPI final : public SparseHamiltonianBase<StateVectorT> {
     using ComplexT = typename StateVectorT::ComplexT;
     // cuSparse required index type
     using IdxT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
 
   private:
     using BaseType = SparseHamiltonianBase<StateVectorT>;

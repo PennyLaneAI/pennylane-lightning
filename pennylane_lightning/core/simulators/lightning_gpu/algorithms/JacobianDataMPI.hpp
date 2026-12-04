@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #pragma once
+#include <utility>
+
 #include "DevTag.hpp"
 #include "JacobianData.hpp"
 #include "MPIManagerGPU.hpp"
@@ -40,7 +42,7 @@ class JacobianDataMPI final : public JacobianData<StateVectorT> {
     JacobianDataMPI(JacobianDataMPI &&) noexcept = default;
     JacobianDataMPI &operator=(const JacobianDataMPI &) = default;
     JacobianDataMPI &operator=(JacobianDataMPI &&) noexcept = default;
-    virtual ~JacobianDataMPI() = default;
+    ~JacobianDataMPI() override = default;
 
     /**
      * @brief Construct a JacobianDataMPI object
@@ -64,7 +66,8 @@ class JacobianDataMPI final : public JacobianData<StateVectorT> {
                     std::vector<std::shared_ptr<Observable<StateVectorT>>> obs,
                     OpsData<StateVectorT> ops, std::vector<std::size_t> trainP)
         : JacobianData<StateVectorT>(num_params, sv.getLength(), sv.getData(),
-                                     obs, ops, trainP),
+                                     std::move(obs), std::move(ops),
+                                     std::move(trainP)),
           numGlobalQubits_(sv.getNumGlobalQubits()),
           numLocalQubits_(sv.getNumLocalQubits()),
           mpi_manager_(sv.getMPIManager()),

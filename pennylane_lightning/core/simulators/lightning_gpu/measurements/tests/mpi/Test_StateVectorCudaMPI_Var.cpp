@@ -47,8 +47,7 @@ TEMPLATE_TEST_CASE("Test variance of NamedObs", "[StateVectorCudaMPI_Var]",
 
     std::size_t mpi_buffersize = 1;
 
-    std::size_t nGlobalIndexBits =
-        std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
+    std::size_t nGlobalIndexBits = std::bit_width(mpi_manager.getSize()) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
 
     int nDevices = 0;
@@ -56,7 +55,7 @@ TEMPLATE_TEST_CASE("Test variance of NamedObs", "[StateVectorCudaMPI_Var]",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("var(PauliX[0])") {
@@ -119,8 +118,7 @@ TEMPLATE_TEST_CASE("Test variance of HermitianObs", "[StateVectorCudaMPI_Var]",
 
     std::size_t mpi_buffersize = 1;
 
-    std::size_t nGlobalIndexBits =
-        std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
+    std::size_t nGlobalIndexBits = std::bit_width(mpi_manager.getSize()) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
 
     int nDevices = 0;
@@ -128,7 +126,7 @@ TEMPLATE_TEST_CASE("Test variance of HermitianObs", "[StateVectorCudaMPI_Var]",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Using var") {
@@ -171,8 +169,7 @@ TEMPLATE_TEST_CASE("Test variance of TensorProdObs", "[StateVectorCudaMPI_Var]",
 
     std::size_t mpi_buffersize = 1;
 
-    std::size_t nGlobalIndexBits =
-        std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
+    std::size_t nGlobalIndexBits = std::bit_width(mpi_manager.getSize()) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
 
     int nDevices = 0;
@@ -180,7 +177,7 @@ TEMPLATE_TEST_CASE("Test variance of TensorProdObs", "[StateVectorCudaMPI_Var]",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Using var") {
@@ -215,8 +212,7 @@ TEMPLATE_TEST_CASE("Test variance of HamiltonianObs",
 
     std::size_t mpi_buffersize = 1;
 
-    std::size_t nGlobalIndexBits =
-        std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
+    std::size_t nGlobalIndexBits = std::bit_width(mpi_manager.getSize()) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
 
     int nDevices = 0;
@@ -224,7 +220,7 @@ TEMPLATE_TEST_CASE("Test variance of HamiltonianObs",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Using var") {

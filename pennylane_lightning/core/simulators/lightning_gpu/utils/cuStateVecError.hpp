@@ -44,9 +44,14 @@ using namespace Pennylane::Util;
  * @param err cuStateVec function error-code.
  */
 #define PL_CUSTATEVEC_IS_SUCCESS(err)                                          \
-    PL_ABORT_IF_NOT(                                                           \
-        err == CUSTATEVEC_STATUS_SUCCESS,                                      \
-        Pennylane::LightningGPU::Util::GetCuStateVecErrorString(err).c_str())
+    {                                                                          \
+        const custatevecStatus_t pl_custatevec_status = (err);                 \
+        PL_ABORT_IF_NOT(                                                       \
+            pl_custatevec_status == CUSTATEVEC_STATUS_SUCCESS,                 \
+            Pennylane::LightningGPU::Util::GetCuStateVecErrorString(           \
+                pl_custatevec_status)                                          \
+                .c_str())                                                      \
+    }
 
 #else
 #define PL_CUSTATEVEC_IS_SUCCESS(err)                                          \
@@ -55,8 +60,7 @@ using namespace Pennylane::Util;
     }
 #endif
 namespace Pennylane::LightningGPU::Util {
-static const std::string
-GetCuStateVecErrorString(const custatevecStatus_t &err) {
+static std::string GetCuStateVecErrorString(const custatevecStatus_t &err) {
     using namespace std::string_literals;
 
     switch (err) {

@@ -68,7 +68,7 @@ class CublasCaller {
      */
     template <typename F, typename... Args>
     void call(F &&func, int dev_id, cudaStream_t stream, Args &&...args) const {
-        std::lock_guard lk(mtx);
+        std::scoped_lock lk(mtx);
         PL_CUDA_IS_SUCCESS(cudaSetDevice(dev_id));
         PL_CUBLAS_IS_SUCCESS(cublasSetStream(handle, stream));
         PL_CUBLAS_IS_SUCCESS(std::invoke(std::forward<F>(func), handle,
@@ -77,7 +77,7 @@ class CublasCaller {
 
   private:
     mutable std::mutex mtx;
-    cublasHandle_t handle;
+    cublasHandle_t handle{};
 };
 
 /**
@@ -289,7 +289,7 @@ class CudaScopedDevice {
      *
      *  @param device CUDA device to scope in the guard.
      */
-    CudaScopedDevice(int device) {
+    explicit CudaScopedDevice(int device) {
         PL_CUDA_IS_SUCCESS(cudaGetDevice(&prev_device_));
         if (prev_device_ == device) {
             prev_device_ = -1;
@@ -313,6 +313,8 @@ class CudaScopedDevice {
     CudaScopedDevice() = delete;
     CudaScopedDevice(const CudaScopedDevice &) = delete;
     CudaScopedDevice(CudaScopedDevice &&) = delete;
+    CudaScopedDevice &operator=(const CudaScopedDevice &) = delete;
+    CudaScopedDevice &operator=(CudaScopedDevice &&) = delete;
 
   private:
     /// The previous CUDA device (or -1 if the device passed to the
@@ -336,7 +338,7 @@ struct HandleDeleter {
 /// @cond DEV
 using SharedCublasCaller = std::shared_ptr<CublasCaller>;
 using SharedCusparseHandle =
-    std::shared_ptr<std::remove_pointer<cusparseHandle_t>::type>;
+    std::shared_ptr<std::remove_pointer_t<cusparseHandle_t>>;
 /// @endcond
 
 /**
@@ -419,7 +421,8 @@ SparseMV_cuSparse(const IndexT *csrOffsets_ptr, const int64_t csrOffsets_size,
 
     // CUSPARSE APIs
     cusparseSpMatDescr_t mat;
-    cusparseDnVecDescr_t vecX, vecY;
+    cusparseDnVecDescr_t vecX;
+    cusparseDnVecDescr_t vecY;
 
     std::size_t bufferSize = 0;
 

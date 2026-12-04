@@ -594,8 +594,7 @@ class SparseHamiltonianBase : public Observable<StateVectorT> {
     using ComplexT = typename StateVectorT::ComplexT;
 #ifdef _ENABLE_PLGPU
     using IdxT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
 #else
     using IdxT = std::size_t;
 #endif

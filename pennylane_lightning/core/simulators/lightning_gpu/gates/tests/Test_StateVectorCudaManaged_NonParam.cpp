@@ -16,6 +16,7 @@
 #include <complex>
 #include <iostream>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <type_traits>
 #include <utility>
@@ -47,27 +48,24 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::StateVectorCudaManaged",
                    "[StateVectorCudaManaged_Nonparam]", float, double) {
     SECTION("StateVectorCudaManaged<TestType> {std::complex<TestType>, "
             "std::size_t}") {
-        REQUIRE(std::is_constructible<StateVectorCudaManaged<TestType>,
-                                      std::complex<TestType> *,
-                                      std::size_t>::value);
+        REQUIRE(std::is_constructible_v<StateVectorCudaManaged<TestType>,
+                                        std::complex<TestType> *, std::size_t>);
     }
     SECTION("StateVectorCudaManaged<TestType> cross types") {
         if constexpr (!std::is_same_v<TestType, double>) {
             REQUIRE_FALSE(
-                std::is_constructible<StateVectorCudaManaged<TestType>,
-                                      std::complex<double> *,
-                                      std::size_t>::value);
-            REQUIRE_FALSE(std::is_constructible<StateVectorCudaManaged<double>,
-                                                std::complex<TestType> *,
-                                                std::size_t>::value);
+                std::is_constructible_v<StateVectorCudaManaged<TestType>,
+                                        std::complex<double> *, std::size_t>);
+            REQUIRE_FALSE(
+                std::is_constructible_v<StateVectorCudaManaged<double>,
+                                        std::complex<TestType> *, std::size_t>);
         } else if constexpr (!std::is_same_v<TestType, float>) {
             REQUIRE_FALSE(
-                std::is_constructible<StateVectorCudaManaged<TestType>,
-                                      std::complex<float> *,
-                                      std::size_t>::value);
-            REQUIRE_FALSE(std::is_constructible<StateVectorCudaManaged<float>,
-                                                std::complex<TestType> *,
-                                                std::size_t>::value);
+                std::is_constructible_v<StateVectorCudaManaged<TestType>,
+                                        std::complex<float> *, std::size_t>);
+            REQUIRE_FALSE(
+                std::is_constructible_v<StateVectorCudaManaged<float>,
+                                        std::complex<TestType> *, std::size_t>);
         }
     }
     SECTION("StateVectorCudaManaged<TestType> transfers") {
@@ -106,7 +104,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyHadamard",
                 sv.applyHadamard({index}, inverse);
                 CAPTURE(sv.getDataVector());
 
-                cp_t expected(1 / std::sqrt(2), 0);
+                cp_t expected(1 / std::numbers::sqrt2, 0);
                 CHECK(expected.real() == Approx(sv.getDataVector()[0].real()));
                 CHECK(expected.imag() == Approx(sv.getDataVector()[0].imag()));
 
@@ -124,7 +122,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyHadamard",
 
                 CHECK(sv.getDataVector()[0] == cp_t{1, 0});
                 sv.applyOperation("Hadamard", {index}, inverse);
-                cp_t expected(1.0 / std::sqrt(2), 0);
+                cp_t expected(1.0 / std::numbers::sqrt2, 0);
 
                 CHECK(expected.real() == Approx(sv.getDataVector()[0].real()));
                 CHECK(expected.imag() == Approx(sv.getDataVector()[0].imag()));
@@ -369,7 +367,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyT",
         sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                            {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
-        cp_t r(1.0 / (2.0 * std::sqrt(2)), 0);
+        cp_t r(1.0 / (2.0 * std::numbers::sqrt2), 0);
         cp_t i(1.0 / 4, 1.0 / 4);
 
         if (inverse) {
@@ -478,9 +476,9 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applySWAP",
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
                 StateVectorCudaManaged<TestType> sv01{init_state.data(),
@@ -501,8 +499,8 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applySWAP",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
@@ -524,11 +522,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applySWAP",
             SECTION("SWAP1,2 |+10> -> |+01>") {
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
@@ -553,9 +551,9 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applySWAP",
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
                 StateVectorCudaManaged<TestType> sv01{init_state.data(),
@@ -576,8 +574,8 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applySWAP",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
@@ -599,11 +597,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applySWAP",
             SECTION("SWAP1,2 |+10> -> |+01>") {
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
@@ -653,9 +651,9 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0, -1 / sqrt(2)),
+                    std::complex<TestType>(0, -1 / std::numbers::sqrt2),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>()};
@@ -670,11 +668,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0, -1.0 / sqrt(2)),
+                    std::complex<TestType>(0, -1.0 / std::numbers::sqrt2),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0, 1 / sqrt(2)),
+                    std::complex<TestType>(0, 1 / std::numbers::sqrt2),
                     cuUtil::ZERO<std::complex<TestType>>()};
                 StateVectorCudaManaged<TestType> sv10{init_state.data(),
                                                       init_state.size()};
@@ -687,12 +685,12 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0.0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0.0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0.0, 1.0 / sqrt(2))};
+                    std::complex<TestType>(0.0, 1.0 / std::numbers::sqrt2)};
                 StateVectorCudaManaged<TestType> sv02{init_state.data(),
                                                       init_state.size()};
                 sv02.applyCY({0, 2}, inverse);
@@ -704,11 +702,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0.0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0.0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0.0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0.0),
                     cuUtil::ZERO<std::complex<TestType>>()};
                 StateVectorCudaManaged<TestType> sv20{init_state.data(),
                                                       init_state.size()};
@@ -724,9 +722,9 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0, -1 / sqrt(2)),
+                    std::complex<TestType>(0, -1 / std::numbers::sqrt2),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>()};
@@ -741,11 +739,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0, -1.0 / sqrt(2)),
+                    std::complex<TestType>(0, -1.0 / std::numbers::sqrt2),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0, 1 / sqrt(2)),
+                    std::complex<TestType>(0, 1 / std::numbers::sqrt2),
                     cuUtil::ZERO<std::complex<TestType>>()};
                 StateVectorCudaManaged<TestType> sv10{init_state.data(),
                                                       init_state.size()};
@@ -758,12 +756,12 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0.0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0.0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(0.0, 1.0 / sqrt(2))};
+                    std::complex<TestType>(0.0, 1.0 / std::numbers::sqrt2)};
                 StateVectorCudaManaged<TestType> sv02{init_state.data(),
                                                       init_state.size()};
                 sv02.applyOperation("CY", {0, 2}, inverse);
@@ -775,11 +773,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCY",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0.0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0.0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0.0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0.0),
                     cuUtil::ZERO<std::complex<TestType>>()};
                 StateVectorCudaManaged<TestType> sv20{init_state.data(),
                                                       init_state.size()};
@@ -822,11 +820,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCZ",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(-1 / sqrt(2), 0),
+                    std::complex<TestType>(-1 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
                 StateVectorCudaManaged<TestType> sv01{init_state.data(),
@@ -881,11 +879,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCZ",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(-1 / sqrt(2), 0),
+                    std::complex<TestType>(-1 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
                 StateVectorCudaManaged<TestType> sv01{init_state.data(),
@@ -944,12 +942,12 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyToffoli",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0)};
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0)};
 
                 StateVectorCudaManaged<TestType> sv102{init_state.data(),
                                                        init_state.size()};
@@ -987,12 +985,12 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyToffoli",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0)};
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0)};
 
                 StateVectorCudaManaged<TestType> sv012{init_state.data(),
                                                        init_state.size()};
@@ -1030,10 +1028,10 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCSWAP",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>()};
 
@@ -1050,8 +1048,8 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCSWAP",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
@@ -1081,10 +1079,10 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyCSWAP",
                 std::vector<cp_t> expected{
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>(),
-                    std::complex<TestType>(1.0 / sqrt(2), 0),
+                    std::complex<TestType>(1.0 / std::numbers::sqrt2, 0),
                     cuUtil::ZERO<std::complex<TestType>>(),
                     cuUtil::ZERO<std::complex<TestType>>()};
                 StateVectorCudaManaged<TestType> sv012{init_state.data(),

@@ -161,7 +161,8 @@ class MPIManagerGPU final : public MPIManager {
         int keyInt = static_cast<int>(key);
         PL_MPI_IS_SUCCESS(
             MPI_Comm_split(this->getComm(), colorInt, keyInt, &newcomm));
-        return MPIManagerGPU(newcomm);
+        MPIManagerGPU split_manager(newcomm);
+        return split_manager;
     }
 };
 } // namespace Pennylane::LightningGPU::Util
