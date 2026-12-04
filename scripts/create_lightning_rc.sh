@@ -183,10 +183,12 @@ add_CHANGELOG_entry(){
     local changelog_entry=$1
     local PR_number=$2
 
-sed -i "/<h3>Internal changes ⚙️<\/h3>/a \\
+    # Only the first match, which is the section of the release in progress
+sed -i "0,/<h3>Internal changes ⚙️<\/h3>/{/<h3>Internal changes ⚙️<\/h3>/a \\
 \\
 - $changelog_entry\\
-  [(#${PR_number})](https://github.com/PennyLaneAI/pennylane-lightning/pull/${PR_number})" $CHANGELOG_FILE
+  [(#${PR_number})](https://github.com/PennyLaneAI/pennylane-lightning/pull/${PR_number})
+}" $CHANGELOG_FILE
 }
 
 # Release functions
