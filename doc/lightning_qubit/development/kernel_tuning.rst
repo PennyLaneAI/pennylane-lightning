@@ -77,8 +77,8 @@ default); with OpenMP disabled, or if the OpenMP headers are unavailable, the ga
 fall back to single-threaded execution regardless of ``LQ_ENABLE_KERNEL_OMP``.
 
 Once enabled, you can control the number of threads used at runtime by setting the
-``OMP_NUM_THREADS`` environment variable before starting your Python session, or if already
-running, before simulating your PennyLane programs.
+``OMP_NUM_THREADS`` environment variable before importing PennyLane. See
+:doc:`/dev/parallelism` for guidance on choosing the number of threads.
 
 For workloads that involve gradient computations with many observable measurements,
 OpenMP acceleration may reduce performance due to oversubscription of threads to CPU cores.

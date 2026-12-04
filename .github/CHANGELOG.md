@@ -47,6 +47,13 @@
 
 <h3>Documentation 📝</h3>
 
+- Added a "Multi-threading on CPUs" page explaining which Lightning workloads run in parallel,
+  how to set the number of threads, and which settings suit small circuits, large circuits and
+  gradients. The `lightning.qubit` device page now describes `batch_obs=True` correctly (it splits
+  Hamiltonians across threads and uses more memory, rather than saving memory), and its
+  `OMP_NUM_THREADS` examples no longer assign an integer to `os.environ`.
+  [(#1478)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1478)
+
 - Corrected the kernel tuning documentation to clarify that `LQ_ENABLE_KERNEL_OMP` is a
   compile-time CMake flag rather than a runtime environment variable.
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
