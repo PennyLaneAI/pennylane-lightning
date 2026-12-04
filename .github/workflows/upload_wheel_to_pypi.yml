@@ -5,6 +5,8 @@ permissions:
 on:
   release:
     types: [released]
+  # Pre-releases do not send the "released" event, so they are uploaded by running this workflow on their tag
+  workflow_dispatch:
 
 jobs:
   build-linux-aarch64-cuda:
@@ -75,6 +77,8 @@ jobs:
   upload:
     needs: [build-linux-aarch64-cuda, build-linux-x86_64, build-linux-x86_64-cuda, build-linux-aarch64, build-macos-arm64, build-windows-x86_64, build-linux-x86_64_rocm, build-noarch, build-sdist]
     name: Upload wheels to PyPI
+    # Only release tags are uploaded, never the wheels built from a branch
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     environment: release
     permissions:
