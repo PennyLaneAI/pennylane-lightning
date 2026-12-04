@@ -502,13 +502,6 @@ create_GitHub_release(){
 
     create_release_notes
 
-    # A pre-release must not replace the stable release as "Latest". It is still created as a
-    # regular release, since upload_wheel_to_pypi.yml only runs on the "released" event.
-    latest_flag="--latest"
-    if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
-        latest_flag="--latest=false"
-    fi
-
     # Create tag
     git tag -a "$(branch_name ${RELEASE_VERSION})" -m "Release ${RELEASE_VERSION}"
     if [ "$LOCAL_TEST" == "false" ]; then
@@ -518,9 +511,19 @@ create_GitHub_release(){
         --target $(branch_name ${BRANCH_VERSION} release) \
         --title "Release ${RELEASE_VERSION}" \
         --notes-file ${ROOT_DIR}/release_notes.md \
-        --draft ${latest_flag}
+        --draft --latest
     fi
     rm ${ROOT_DIR}/release_notes.md
+
+    # GitHub ignores the "Latest" flag on drafts and sets it by default when the draft is published.
+    # A pre-release must not replace the stable release as "Latest", but it is still published as a
+    # regular release, since upload_wheel_to_pypi.yml only runs on the "released" event.
+    latest_flag="--latest"
+    if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
+        latest_flag="--latest=false"
+    fi
+    echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it with:"
+    echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false ${latest_flag}"
 }
 
 download_release_artifacts_gh(){
