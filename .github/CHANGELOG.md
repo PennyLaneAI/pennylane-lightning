@@ -151,7 +151,7 @@
 <h3>Internal changes ⚙️</h3>
 
 - Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2. The nightly RC workflow
-  now builds the branch set in the `LIGHTNING_RC_BRANCH` repository variable.
+  now builds the newest `vX.Y.Z_rc` branch until its `vX.Y.Z_release` branch or `vX.Y.Z` tag exists.
   [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
 
 - Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with

@@ -263,7 +263,10 @@ create_docker_PR(){
     sed -i "s|lightning-version: v[^ ]*_rc|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
 
     git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
-    git commit -m "Update compat-docker-release.yml to use v${BRANCH_VERSION}_rc"
+    # Already up to date when an earlier pre-release of the same version updated it
+    if ! git diff --cached --quiet; then
+        git commit -m "Update compat-docker-release.yml to use v${BRANCH_VERSION}_rc"
+    fi
 
     add_CHANGELOG_entry "Test Docker images for v${RELEASE_VERSION} RC branch." "0000"
     git add $CHANGELOG_FILE
@@ -647,9 +650,6 @@ create_merge_PR(){
     if [ "$LOCAL_TEST" == "false" ]; then
         git push origin $(branch_name ${BRANCH_VERSION} "rc_merge")
     fi
-
-    echo "⚠️  Once the release is out, stop the nightly RC builds with:"
-    echo "    gh variable delete LIGHTNING_RC_BRANCH"
 }
 
 # --------------------------------------------------------------------------------------------------
@@ -758,8 +758,6 @@ if [ "$CREATE_RC" == "true" ]; then
     if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
         create_version_bump_PR
     fi
-    echo "⚠️  Set the LIGHTNING_RC_BRANCH repository variable so upload-nightly-rc-release.yml builds the RC branch:"
-    echo "    gh variable set LIGHTNING_RC_BRANCH --body $(branch_name ${BRANCH_VERSION} rc)"
     git checkout main
     git pull origin main
 fi

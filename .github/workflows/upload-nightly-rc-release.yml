@@ -37,16 +37,25 @@ jobs:
         python -m pip install --upgrade pip
         pip install --upgrade setuptools        
 
-    # Set the LIGHTNING_RC_BRANCH repository variable (e.g. v0.46.0_rc) during feature freeze
     - name: Check for rc branch
       id: check_rc
       env:
+        # Optional override, e.g. for a final release that reuses the branch of an earlier pre-release
         RC_BRANCH: ${{ vars.LIGHTNING_RC_BRANCH }}
       run: |
         if [ -z "$RC_BRANCH" ]; then
-          echo "LIGHTNING_RC_BRANCH is not set, skipping the RC build"
-          echo "branch_exists=false" >> $GITHUB_OUTPUT
-        elif git ls-remote --exit-code origin "refs/heads/$RC_BRANCH"; then
+          # Newest vX.Y.Z_rc branch, until the release script creates vX.Y.Z_release or vX.Y.Z is tagged.
+          # Pre-release tags are not checked, since vX.Y.ZbN tags may exist without an RC branch.
+          RC_BRANCH=$(git ls-remote --heads origin 'refs/heads/v*_rc' \
+            | sed 's|.*refs/heads/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+_rc$' \
+            | sort -V | tail -n 1 || true)
+          if [ -n "$RC_BRANCH" ] && { git ls-remote --exit-code --heads origin "refs/heads/${RC_BRANCH%_rc}_release" > /dev/null \
+              || git ls-remote --exit-code --tags origin "refs/tags/${RC_BRANCH%_rc}" > /dev/null; }; then
+            echo "${RC_BRANCH} is already released, skipping"
+            RC_BRANCH=""
+          fi
+        fi
+        if [ -n "$RC_BRANCH" ] && git ls-remote --exit-code origin "refs/heads/$RC_BRANCH"; then
           echo "branch_exists=true" >> $GITHUB_OUTPUT
           echo "rc_branch=$RC_BRANCH" >> $GITHUB_OUTPUT
           echo "Found rc branch: $RC_BRANCH"
