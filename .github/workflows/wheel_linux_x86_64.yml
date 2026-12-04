@@ -32,7 +32,7 @@ on:
         default: false
 
 concurrency:
-  group: wheel_linux_x86_64-${{ github.ref }}
+  group: wheel_linux_x86_64-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
