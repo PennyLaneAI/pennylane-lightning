@@ -5,7 +5,6 @@ permissions:
 on:
   release:
     types: [released]
-  # Pre-releases do not send the "released" event, so they are uploaded by running this workflow on their tag
   workflow_dispatch:
 
 jobs:
