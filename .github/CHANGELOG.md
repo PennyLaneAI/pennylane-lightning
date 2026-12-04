@@ -53,6 +53,11 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- The Linux and macOS wheels are built with their `CMAKE_ARGS` again, restoring Release builds and,
+  in the Linux Lightning-Qubit wheels, the OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`).
+  A line break in `CIBW_ENVIRONMENT` had made cibuildwheel drop every variable after `PIP_EXTRA_INDEX_URL`.
+  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+
 - The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
   TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
   [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
