@@ -710,6 +710,11 @@ if [ "$IS_TEST" == "false" ]; then
     LOCAL_TEST=false
 fi
 
+if ! [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
+    echo "Invalid release version '${RELEASE_VERSION}'. Use X.Y.Z or a pre-release such as X.Y.ZbN."
+    exit 1
+fi
+
 # The CI workflows look for vX.Y.Z_rc branches, so pre-releases keep the X.Y.Z branch names
 BRANCH_VERSION=$(echo "${RELEASE_VERSION}" | sed -E 's/(a|b|rc)[0-9]+$//')
 
