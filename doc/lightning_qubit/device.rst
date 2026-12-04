@@ -112,9 +112,9 @@ Supported operations and observables
 
 **Parallel adjoint differentiation support:**
 
-The ``lightning.qubit`` device directly supports the `adjoint differentiation method <https://pennylane.ai/qml/demos/tutorial_adjoint_diff.html>`__, and enables parallelization over the requested observables (Linux/MacOS support only).
+The ``lightning.qubit`` device directly supports the `adjoint differentiation method <https://pennylane.ai/qml/demos/tutorial_adjoint_diff.html>`__, and computes the gradients of several expectation values in parallel, one thread per observable. This requires OpenMP, which the Linux wheels include; to use it on macOS, see :ref:`lightning_qubit_macos_openmp`.
 
-To enable parallel differentiation over observables, ensure the ``OMP_NUM_THREADS`` environment variable is set before starting your Python session, or if already started, before importing packages:
+Set the number of threads with the ``OMP_NUM_THREADS`` environment variable before importing PennyLane, and keep it at or below the number of physical cores:
 
 .. code-block:: bash
 
@@ -126,28 +126,30 @@ To enable parallel differentiation over observables, ensure the ``OMP_NUM_THREAD
 
     # Option 2: Before importing packages
     import os
-    os.environ["OMP_NUM_THREADS"] = 4
+    os.environ["OMP_NUM_THREADS"] = "4"
     import pennylane2 as qp
 
-Assuming you request multiple expectation values from a QNode, this should automatically parallelize the computation over the requested number of threads. You should ensure that the number of threads does not exceed the available physical cores on your machine.
-
-If you are computing a large number of expectation values, or if you are using a large number of wires on your device, it may be best to limit the number of expectation value calculations to at-most ``OMP_NUM_THREADS`` concurrent executions. This will help save memory, at the cost of additional compute time. To enable this, initialize a ``lightning.qubit`` device with the ``batch_obs=True`` keyword argument, as:
+If the QNode returns several Hamiltonians with many terms, initialize the device with ``batch_obs=True`` to split each Hamiltonian into ``OMP_NUM_THREADS`` groups of terms that run in parallel. This uses more memory, one state vector copy per group, and has no effect if ``OMP_NUM_THREADS`` is unset:
 
 .. code-block:: python
 
     # Before importing packages
     import os
-    os.environ["OMP_NUM_THREADS"] = 4
+    os.environ["OMP_NUM_THREADS"] = "4"
     import pennylane2 as qp
     dev = qp.device("lightning.qubit", wires=2, batch_obs=True)
+
+For guidance on choosing the number of threads, see :doc:`/dev/parallelism`.
 
 
 **OpenMP acceleration of the gate kernels:**
 
 OpenMP acceleration of gate kernels across all kernel types (LM, AVX2, and AVX512) is enabled
-by default on Linux and MacOS wheels in Lightning-Qubit.
+by default on Linux wheels in Lightning-Qubit. The macOS wheels are built without OpenMP; to use it
+on macOS, build from source as described in :ref:`lightning_qubit_macos_openmp`.
 
-To learn more about this feature, check out the :doc:`/lightning_qubit/development/kernel_tuning` guide.
+To learn more about this feature, check out the :doc:`/lightning_qubit/development/kernel_tuning` guide,
+and see :doc:`/dev/parallelism` for when extra threads help.
 
 
 **Markov Chain Monte Carlo sampling support:**
