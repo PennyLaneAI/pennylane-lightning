@@ -30,7 +30,7 @@ set -e
 # Version flags:
 # -s/--stable_version: Current stable release (e.g., 0.45.0)
 # -r/--release_version: Version being released (e.g., 0.46.0, or a pre-release such as 0.46.0b3)
-# -n/--next_version: Next development version (e.g., 0.47.0)
+# -n/--next_version: Next development version (e.g., 0.47.0). Not used for pre-releases, since main keeps its version
 #
 # Branches are named after the X.Y.Z part of the release version (e.g., v0.46.0_rc for 0.46.0b3),
 # while the tag and the package version use the full release version (e.g., v0.46.0b3).
@@ -586,14 +586,25 @@ create_merge_PR(){
     fi
     git checkout -b $(branch_name ${BRANCH_VERSION} "rc_merge")
 
-    sed -i "/__version__/d" $PL_VERSION_FILE
-    if [ "$IS_TEST" == "true" ]; then
-        echo '__version__ = "'${NEXT_VERSION}'-alpha1-dev0"' >> $PL_VERSION_FILE
+    if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
+        merge_target="v${NEXT_VERSION}-dev"
+        sed -i "/__version__/d" $PL_VERSION_FILE
+        if [ "$IS_TEST" == "true" ]; then
+            echo '__version__ = "'${NEXT_VERSION}'-alpha1-dev0"' >> $PL_VERSION_FILE
+        else
+            echo '__version__ = "'${NEXT_VERSION}'-dev0"' >> $PL_VERSION_FILE
+        fi
+        git add $PL_VERSION_FILE
+        git commit -m "Bump version to ${NEXT_VERSION}-dev0"
     else
-        echo '__version__ = "'${NEXT_VERSION}'-dev0"' >> $PL_VERSION_FILE
+        # main kept its version and its development CHANGELOG section during the pre-release
+        merge_target="main"
+        git fetch origin main
+        git checkout origin/main -- $PL_VERSION_FILE
+        sed -i "s|^# Release ${RELEASE_VERSION}$|# Release ${BRANCH_VERSION}-dev (development release)|" $CHANGELOG_FILE
+        git add $PL_VERSION_FILE $CHANGELOG_FILE
+        git commit -m "Restore the main version and development CHANGELOG section"
     fi
-    git add $PL_VERSION_FILE
-    git commit -m "Bump version to ${NEXT_VERSION}-dev0"
 
     sed -i 's/set(CATALYST_GIT_TAG *"[^"]*" *CACHE STRING "GIT_TAG value to build Catalyst")/set(CATALYST_GIT_TAG "main" CACHE STRING "GIT_TAG value to build Catalyst")/' ${ROOT_DIR}/cmake/support_catalyst.cmake
     git add ${ROOT_DIR}/cmake/support_catalyst.cmake
@@ -620,7 +631,7 @@ create_merge_PR(){
         git push --set-upstream origin $(branch_name ${BRANCH_VERSION} "rc_merge")
 
         gh pr create $(use_dry_run) \
-        --title "Merge RC v${BRANCH_VERSION}_rc to v${NEXT_VERSION}-dev" \
+        --title "Merge RC v${BRANCH_VERSION}_rc to ${merge_target}" \
         --body "v${RELEASE_VERSION} RC merge branch. This PR was created by an automated script." \
         --head $(branch_name ${BRANCH_VERSION} "rc_merge") \
         --base main \
@@ -636,6 +647,9 @@ create_merge_PR(){
     if [ "$LOCAL_TEST" == "false" ]; then
         git push origin $(branch_name ${BRANCH_VERSION} "rc_merge")
     fi
+
+    echo "⚠️  Once the release is out, stop the nightly RC builds with:"
+    echo "    gh variable delete LIGHTNING_RC_BRANCH"
 }
 
 # --------------------------------------------------------------------------------------------------
@@ -740,7 +754,12 @@ if [ "$CREATE_RC" == "true" ]; then
     create_release_candidate_branch
     create_release_candidate_PR
     create_docker_PR
-    create_version_bump_PR
+    # Like PennyLane and Catalyst, main keeps its X.Y.Z-devN version during a pre-release
+    if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
+        create_version_bump_PR
+    fi
+    echo "⚠️  Set the LIGHTNING_RC_BRANCH repository variable so upload-nightly-rc-release.yml builds the RC branch:"
+    echo "    gh variable set LIGHTNING_RC_BRANCH --body $(branch_name ${BRANCH_VERSION} rc)"
     git checkout main
     git pull origin main
 fi

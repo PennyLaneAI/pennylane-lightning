@@ -135,7 +135,8 @@
 
 <h3>Internal changes ⚙️</h3>
 
-- Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2.
+- Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2. The nightly RC workflow
+  now builds the branch set in the `LIGHTNING_RC_BRANCH` repository variable.
   [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
 
 - The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
