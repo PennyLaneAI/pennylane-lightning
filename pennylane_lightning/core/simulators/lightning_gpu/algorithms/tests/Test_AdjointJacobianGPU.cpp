@@ -28,8 +28,8 @@ using namespace Pennylane::LightningGPU::Algorithms;
 TEMPLATE_TEST_CASE("AdjointJacobianGPU::AdjointJacobianGPU",
                    "[AdjointJacobianGPU]", float, double) {
     SECTION("AdjointJacobianGPU<TestType> {}") {
-        REQUIRE(std::is_constructible<
-                AdjointJacobian<StateVectorCudaManaged<TestType>>>::value);
+        REQUIRE(std::is_constructible_v<
+                AdjointJacobian<StateVectorCudaManaged<TestType>>>);
     }
 }
 

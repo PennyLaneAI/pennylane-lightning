@@ -70,8 +70,7 @@ void registerBackendSpecificMeasurements(PyClass &pyclass) {
 
     using ArrayComplexT = nb::ndarray<ComplexT, nb::c_contig>;
     using IndexT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
     using ArrayIndexT = nb::ndarray<IndexT, nb::c_contig>;
 
     pyclass.def(
@@ -202,7 +201,7 @@ void registerBackendSpecificObservables(nb::module_ &m) {
  * @param m Nanobind module
  */
 template <class StateVectorT>
-void registerBackendSpecificAlgorithms(nb::module_ &) {}
+void registerBackendSpecificAlgorithms(nb::module_ & /*unused*/) {}
 
 /**
  * @brief Register bindings for backend-specific info.
@@ -259,7 +258,7 @@ void updateStateVectorData(
     }
 
     // Get data pointer and size
-    const ComplexT *data_ptr = static_cast<const ComplexT *>(data.data());
+    const auto *data_ptr = static_cast<const ComplexT *>(data.data());
     std::size_t size = data.shape(0);
 
     // Update the state vector data

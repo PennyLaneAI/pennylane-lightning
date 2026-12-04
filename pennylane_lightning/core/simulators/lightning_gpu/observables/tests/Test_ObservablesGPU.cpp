@@ -197,7 +197,8 @@ TEMPLATE_PRODUCT_TEST_CASE("Observables::HermitianHasher", "[Observables]",
     auto ham_2 = HamiltonianT::create({0.8545, 0.3222}, {tp_obs1, tp_obs2});
 
     SECTION("HamiltonianGPU<TestType>::obsName") {
-        std::ostringstream res1, res2;
+        std::ostringstream res1;
+        std::ostringstream res2;
         res1 << "Hamiltonian: { 'coeffs' : [0.165, 0.13, 0.5423], "
                 "'observables' : [Hermitian"
              << MatrixHasher()(hermitian_h) << ", PauliX[2], PauliX[2]]}";

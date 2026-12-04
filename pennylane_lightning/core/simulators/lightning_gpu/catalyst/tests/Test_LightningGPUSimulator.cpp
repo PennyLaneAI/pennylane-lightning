@@ -46,10 +46,10 @@ GENERATE_DEVICE_FACTORY(LightningGPUSimulator,
  */
 TEST_CASE("LightningGPUSimulator::constructor", "[constructibility]") {
     SECTION("LightningGPUSimulator") {
-        REQUIRE(std::is_constructible<LGPUSimulator>::value);
+        REQUIRE(std::is_constructible_v<LGPUSimulator>);
     }
     SECTION("LightningGPUSimulator(string))") {
-        REQUIRE(std::is_constructible<LGPUSimulator, std::string>::value);
+        REQUIRE(std::is_constructible_v<LGPUSimulator, std::string>);
     }
 }
 

@@ -52,6 +52,14 @@ if(ENABLE_CLANG_TIDY)
     set(LIGHTNING_CLANG_TIDY ${CLANG_TIDY_BINARY};
                              -extra-arg=-std=c++20;
     )
+    # clang-tidy does not see the GCC builtin headers such as omp.h. -idirafter
+    # keeps clang's own builtin headers first.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=include
+                        OUTPUT_VARIABLE GCC_BUILTIN_INCLUDE_DIR
+                        OUTPUT_STRIP_TRAILING_WHITESPACE)
+        list(APPEND LIGHTNING_CLANG_TIDY -extra-arg=-idirafter${GCC_BUILTIN_INCLUDE_DIR})
+    endif()
 endif()
 
 # Sets CXX_CLANG_TIDY on the targets defined in `dir` and in its subdirectories

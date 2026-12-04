@@ -36,6 +36,7 @@
 #include "cuGateCache.hpp"
 #include "cuGates_host.hpp"
 #include "cuda_helpers.hpp"
+#include "initSV.hpp"
 
 #include "CPUMemoryModel.hpp"
 
@@ -54,30 +55,16 @@ using namespace Pennylane::LightningGPU;
 /// @endcond
 
 namespace Pennylane::LightningGPU {
-// declarations of external functions (defined in initSV.cu).
-extern void setStateVector_CUDA(cuComplex *sv, int &num_indices,
-                                cuComplex *value, int *indices,
-                                std::size_t thread_per_block,
-                                cudaStream_t stream_id);
-extern void setStateVector_CUDA(cuDoubleComplex *sv, long &num_indices,
-                                cuDoubleComplex *value, long *indices,
-                                std::size_t thread_per_block,
-                                cudaStream_t stream_id);
-
-extern void setBasisState_CUDA(cuComplex *sv, cuComplex &value,
-                               const std::size_t index, bool async,
-                               cudaStream_t stream_id);
-extern void setBasisState_CUDA(cuDoubleComplex *sv, cuDoubleComplex &value,
-                               const std::size_t index, bool async,
-                               cudaStream_t stream_id);
-
 /**
  * @brief Managed memory CUDA state-vector class using custateVec backed
  * gate-calls.
  *
  * @tparam Precision Floating-point precision type.
  */
+// Copy assignment is implicitly deleted (deleted in the base class) and moves
+// fall back to the copy constructor.
 template <class Precision = double>
+// NOLINTNEXTLINE(*-special-member-functions)
 class StateVectorCudaManaged
     : public StateVectorCudaBase<Precision, StateVectorCudaManaged<Precision>> {
   private:
@@ -92,7 +79,7 @@ class StateVectorCudaManaged
     using MemoryStorageT = Pennylane::Util::MemoryStorageLocation::Undefined;
 
     StateVectorCudaManaged() = delete;
-    StateVectorCudaManaged(std::size_t num_qubits)
+    explicit StateVectorCudaManaged(std::size_t num_qubits)
         : StateVectorCudaBase<Precision, StateVectorCudaManaged<Precision>>(
               num_qubits),
           handle_(make_shared_cusv_handle()),
@@ -122,7 +109,7 @@ class StateVectorCudaManaged
     }
 
     StateVectorCudaManaged(
-        const CFP_t *gpu_data, std::size_t length, DevTag<int> dev_tag,
+        const CFP_t *gpu_data, std::size_t length, const DevTag<int> &dev_tag,
         SharedCusvHandle handle_in = make_shared_cusv_handle(),
         SharedCublasCaller cublascaller_in = make_shared_cublas_caller(),
         SharedCusparseHandle cusparsehandle_in = make_shared_cusparse_handle())
@@ -153,7 +140,7 @@ class StateVectorCudaManaged
         BaseType::CopyGpuDataToGpuIn(other);
     }
 
-    ~StateVectorCudaManaged() = default;
+    ~StateVectorCudaManaged() override = default;
 
     /**
      * @brief the statevector data to the |0...0> state.
@@ -221,9 +208,8 @@ class StateVectorCudaManaged
                                      }) == wires.end(),
                         "Invalid wire index.");
 
-        using IndexT =
-            typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                      int32_t, int64_t>::type;
+        using IndexT = std::conditional_t<std::is_same_v<PrecisionT, float>,
+                                          int32_t, int64_t>;
 
         const bool is_wires_sorted_contiguous =
             std::is_sorted(wires.begin(), wires.end()) &&
@@ -243,7 +229,8 @@ class StateVectorCudaManaged
 
             // Calculate the indices of the state-vector to be set.
             // TODO: Could move to GPU calculation if the state size is large.
-#pragma omp parallel shared(state_size, num_qubits, indices, wires)
+#pragma omp parallel default(none)                                             \
+    shared(state_size, num_qubits, indices, wires)
             {
                 const std::size_t num_wires = wires.size();
                 auto local_wires = wires;
@@ -339,7 +326,8 @@ class StateVectorCudaManaged
                                             wires.end()};
         if (opName == "Identity") {
             return;
-        } else if (opName == "GlobalPhase") {
+        }
+        if (opName == "GlobalPhase") {
             PrecisionT param = adjoint ? -params[0] : params[0];
             CFP_t scale_factor{std::cos(param), -std::sin(param)};
             scaleC_CUDA<CFP_t, CFP_t, int>(
@@ -362,7 +350,7 @@ class StateVectorCudaManaged
                       upper_complex);
             applyDevicePermutationGate_({}, diagonal.data(), {}, wires, {},
                                         adjoint);
-        } else if (native_gates_.find(opName) != native_gates_.end()) {
+        } else if (native_gates_.contains(opName)) {
             applyParametricPauliGate_({opName}, ctrls, tgts, params.front(),
                                       adjoint);
         } else if (opName == "Rot" || opName == "CRot") {
@@ -474,7 +462,7 @@ class StateVectorCudaManaged
                 comp_wires.reserve(num_qubits);
 
                 for (std::size_t i = 0; i < num_qubits; ++i) {
-                    if (controlled_set.find(i) == controlled_set.end()) {
+                    if (!controlled_set.contains(i)) {
                         comp_wires.push_back(i);
                     }
                 }
@@ -539,7 +527,7 @@ class StateVectorCudaManaged
 
             applyDevicePermutationGate_({}, diagonal.data(), controlled_wires,
                                         tgt_wires, controlled_values, adjoint);
-        } else if (native_gates_.find(opName) != native_gates_.end()) {
+        } else if (native_gates_.contains(opName)) {
             applyParametricPauliGeneralGate_({opName}, ctrlsInt,
                                              ctrls_valuesInt, tgtsInt,
                                              params.front(), adjoint);
@@ -824,94 +812,89 @@ class StateVectorCudaManaged
     // Explicit gate calls for bindings
     //****************************************************************************//
     /* one-qubit gates */
-    inline void applyIdentity(const std::vector<std::size_t> &wires,
-                              bool adjoint) {
+    void applyIdentity(const std::vector<std::size_t> &wires, bool adjoint) {
         static_cast<void>(wires);
         static_cast<void>(adjoint);
     }
-    inline void applyPauliX(const std::vector<std::size_t> &wires,
-                            bool adjoint) {
+    void applyPauliX(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"PauliX"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyPauliY(const std::vector<std::size_t> &wires,
-                            bool adjoint) {
+    void applyPauliY(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"PauliY"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyPauliZ(const std::vector<std::size_t> &wires,
-                            bool adjoint) {
+    void applyPauliZ(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"PauliZ"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyHadamard(const std::vector<std::size_t> &wires,
-                              bool adjoint) {
+    void applyHadamard(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"Hadamard"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyS(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applyS(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"S"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applySX(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applySX(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"SX"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyT(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applyT(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"T"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyRX(const std::vector<std::size_t> &wires, bool adjoint,
-                        Precision param) {
+    void applyRX(const std::vector<std::size_t> &wires, bool adjoint,
+                 Precision param) {
         static const std::vector<std::string> name{{"RX"}};
         applyParametricPauliGate_(name, {wires.begin(), wires.end() - 1},
                                   {wires.back()}, param, adjoint);
     }
-    inline void applyRY(const std::vector<std::size_t> &wires, bool adjoint,
-                        Precision param) {
+    void applyRY(const std::vector<std::size_t> &wires, bool adjoint,
+                 Precision param) {
         static const std::vector<std::string> name{{"RY"}};
         applyParametricPauliGate_(name, {wires.begin(), wires.end() - 1},
                                   {wires.back()}, param, adjoint);
     }
-    inline void applyRZ(const std::vector<std::size_t> &wires, bool adjoint,
-                        Precision param) {
+    void applyRZ(const std::vector<std::size_t> &wires, bool adjoint,
+                 Precision param) {
         static const std::vector<std::string> name{{"RZ"}};
         applyParametricPauliGate_(name, {wires.begin(), wires.end() - 1},
                                   {wires.back()}, param, adjoint);
     }
-    inline void applyRot(const std::vector<std::size_t> &wires, bool adjoint,
-                         Precision param0, Precision param1, Precision param2) {
+    void applyRot(const std::vector<std::size_t> &wires, bool adjoint,
+                  Precision param0, Precision param1, Precision param2) {
         const std::string opName = "Rot";
         const std::vector<Precision> params = {param0, param1, param2};
         applyOperation(opName, wires, adjoint, params);
     }
-    inline void applyRot(const std::vector<std::size_t> &wires, bool adjoint,
-                         const std::vector<Precision> &params) {
+    void applyRot(const std::vector<std::size_t> &wires, bool adjoint,
+                  const std::vector<Precision> &params) {
         applyRot(wires, adjoint, params[0], params[1], params[2]);
     }
-    inline void applyPhaseShift(const std::vector<std::size_t> &wires,
-                                bool adjoint, Precision param) {
+    void applyPhaseShift(const std::vector<std::size_t> &wires, bool adjoint,
+                         Precision param) {
         static const std::string name{"PhaseShift"};
         const auto gate_key = std::make_pair(name, param);
         if (!gate_cache_.gateExists(gate_key)) {
@@ -924,50 +907,50 @@ class StateVectorCudaManaged
     }
 
     /* two-qubit gates */
-    inline void applyCNOT(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applyCNOT(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"CNOT"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyCY(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applyCY(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"CY"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyCZ(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applyCZ(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"CZ"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applySWAP(const std::vector<std::size_t> &wires, bool adjoint) {
+    void applySWAP(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"SWAP"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param), {},
                                wires, adjoint);
     }
-    inline void applyIsingXX(const std::vector<std::size_t> &wires,
-                             bool adjoint, Precision param) {
+    void applyIsingXX(const std::vector<std::size_t> &wires, bool adjoint,
+                      Precision param) {
         static const std::vector<std::string> names(wires.size(), {"RX"});
         applyParametricPauliGate_(names, {}, wires, param, adjoint);
     }
-    inline void applyIsingYY(const std::vector<std::size_t> &wires,
-                             bool adjoint, Precision param) {
+    void applyIsingYY(const std::vector<std::size_t> &wires, bool adjoint,
+                      Precision param) {
         static const std::vector<std::string> names(wires.size(), {"RY"});
         applyParametricPauliGate_(names, {}, wires, param, adjoint);
     }
-    inline void applyIsingZZ(const std::vector<std::size_t> &wires,
-                             bool adjoint, Precision param) {
+    void applyIsingZZ(const std::vector<std::size_t> &wires, bool adjoint,
+                      Precision param) {
         static const std::vector<std::string> names(wires.size(), {"RZ"});
         applyParametricPauliGate_(names, {}, wires, param, adjoint);
     }
-    inline void applyIsingXY(const std::vector<std::size_t> &wires,
-                             bool adjoint, Precision param) {
+    void applyIsingXY(const std::vector<std::size_t> &wires, bool adjoint,
+                      Precision param) {
         static const std::string name{"IsingXY"};
         const auto gate_key = std::make_pair(name, param);
         if (!gate_cache_.gateExists(gate_key)) {
@@ -976,36 +959,35 @@ class StateVectorCudaManaged
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(gate_key), {},
                                wires, adjoint);
     }
-    inline void applyCRot(const std::vector<std::size_t> &wires, bool adjoint,
-                          const std::vector<Precision> &params) {
+    void applyCRot(const std::vector<std::size_t> &wires, bool adjoint,
+                   const std::vector<Precision> &params) {
         applyCRot(wires, adjoint, params[0], params[1], params[2]);
     }
-    inline void applyCRot(const std::vector<std::size_t> &wires, bool adjoint,
-                          Precision param0, Precision param1,
-                          Precision param2) {
+    void applyCRot(const std::vector<std::size_t> &wires, bool adjoint,
+                   Precision param0, Precision param1, Precision param2) {
         const std::string opName = "CRot";
         const std::vector<Precision> params = {param0, param1, param2};
         applyOperation(opName, wires, adjoint, params);
     }
 
-    inline void applyCRX(const std::vector<std::size_t> &wires, bool adjoint,
-                         Precision param) {
+    void applyCRX(const std::vector<std::size_t> &wires, bool adjoint,
+                  Precision param) {
         applyRX(wires, adjoint, param);
     }
-    inline void applyCRY(const std::vector<std::size_t> &wires, bool adjoint,
-                         Precision param) {
+    void applyCRY(const std::vector<std::size_t> &wires, bool adjoint,
+                  Precision param) {
         applyRY(wires, adjoint, param);
     }
-    inline void applyCRZ(const std::vector<std::size_t> &wires, bool adjoint,
-                         Precision param) {
+    void applyCRZ(const std::vector<std::size_t> &wires, bool adjoint,
+                  Precision param) {
         applyRZ(wires, adjoint, param);
     }
-    inline void applyControlledPhaseShift(const std::vector<std::size_t> &wires,
-                                          bool adjoint, Precision param) {
+    void applyControlledPhaseShift(const std::vector<std::size_t> &wires,
+                                   bool adjoint, Precision param) {
         applyPhaseShift(wires, adjoint, param);
     }
-    inline void applySingleExcitation(const std::vector<std::size_t> &wires,
-                                      bool adjoint, Precision param) {
+    void applySingleExcitation(const std::vector<std::size_t> &wires,
+                               bool adjoint, Precision param) {
         static const std::string name{"SingleExcitation"};
         const auto gate_key = std::make_pair(name, param);
         if (!gate_cache_.gateExists(gate_key)) {
@@ -1015,9 +997,8 @@ class StateVectorCudaManaged
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(gate_key), {},
                                wires, adjoint);
     }
-    inline void
-    applySingleExcitationMinus(const std::vector<std::size_t> &wires,
-                               bool adjoint, Precision param) {
+    void applySingleExcitationMinus(const std::vector<std::size_t> &wires,
+                                    bool adjoint, Precision param) {
         static const std::string name{"SingleExcitationMinus"};
         const auto gate_key = std::make_pair(name, param);
         if (!gate_cache_.gateExists(gate_key)) {
@@ -1027,8 +1008,8 @@ class StateVectorCudaManaged
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(gate_key), {},
                                wires, adjoint);
     }
-    inline void applySingleExcitationPlus(const std::vector<std::size_t> &wires,
-                                          bool adjoint, Precision param) {
+    void applySingleExcitationPlus(const std::vector<std::size_t> &wires,
+                                   bool adjoint, Precision param) {
         static const std::string name{"SingleExcitationPlus"};
         const auto gate_key = std::make_pair(name, param);
         if (!gate_cache_.gateExists(gate_key)) {
@@ -1038,8 +1019,8 @@ class StateVectorCudaManaged
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(gate_key), {},
                                wires, adjoint);
     }
-    inline void applyPSWAP(const std::vector<std::size_t> &wires, bool adjoint,
-                           Precision param) {
+    void applyPSWAP(const std::vector<std::size_t> &wires, bool adjoint,
+                    Precision param) {
         static const std::string name{"PSWAP"};
         const auto gate_key = std::make_pair(name, param);
         if (!gate_cache_.gateExists(gate_key)) {
@@ -1050,16 +1031,14 @@ class StateVectorCudaManaged
     }
 
     /* three-qubit gates */
-    inline void applyToffoli(const std::vector<std::size_t> &wires,
-                             bool adjoint) {
+    void applyToffoli(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"Toffoli"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
                                {wires.begin(), wires.end() - 1}, {wires.back()},
                                adjoint);
     }
-    inline void applyCSWAP(const std::vector<std::size_t> &wires,
-                           bool adjoint) {
+    void applyCSWAP(const std::vector<std::size_t> &wires, bool adjoint) {
         static const std::string name{"SWAP"};
         static const Precision param = 0.0;
         applyDeviceMatrixGate_(gate_cache_.get_gate_device_ptr(name, param),
@@ -1068,26 +1047,25 @@ class StateVectorCudaManaged
     }
 
     /* four-qubit gates */
-    inline void applyDoubleExcitation(const std::vector<std::size_t> &wires,
-                                      bool adjoint, Precision param) {
+    void applyDoubleExcitation(const std::vector<std::size_t> &wires,
+                               bool adjoint, Precision param) {
         auto &&mat = cuGates::getDoubleExcitation<CFP_t>(param);
         applyDeviceMatrixGate_(mat.data(), {}, wires, adjoint);
     }
-    inline void
-    applyDoubleExcitationMinus(const std::vector<std::size_t> &wires,
-                               bool adjoint, Precision param) {
+    void applyDoubleExcitationMinus(const std::vector<std::size_t> &wires,
+                                    bool adjoint, Precision param) {
         auto &&mat = cuGates::getDoubleExcitationMinus<CFP_t>(param);
         applyDeviceMatrixGate_(mat.data(), {}, wires, adjoint);
     }
-    inline void applyDoubleExcitationPlus(const std::vector<std::size_t> &wires,
-                                          bool adjoint, Precision param) {
+    void applyDoubleExcitationPlus(const std::vector<std::size_t> &wires,
+                                   bool adjoint, Precision param) {
         auto &&mat = cuGates::getDoubleExcitationPlus<CFP_t>(param);
         applyDeviceMatrixGate_(mat.data(), {}, wires, adjoint);
     }
 
     /* Multi-qubit gates */
-    inline void applyMultiRZ(const std::vector<std::size_t> &wires,
-                             bool adjoint, Precision param) {
+    void applyMultiRZ(const std::vector<std::size_t> &wires, bool adjoint,
+                      Precision param) {
         const std::vector<std::string> names(wires.size(), {"RZ"});
         applyParametricPauliGate_(names, {}, wires, param, adjoint);
     }
@@ -1100,7 +1078,7 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorGlobalPhase(
+    PrecisionT applyGeneratorGlobalPhase(
         [[maybe_unused]] const std::vector<std::size_t> &wires,
         [[maybe_unused]] bool adj = false) {
         return static_cast<PrecisionT>(-1.0);
@@ -1113,8 +1091,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorRX(const std::vector<std::size_t> &wires,
-                                       bool adj = false) {
+    PrecisionT applyGeneratorRX(const std::vector<std::size_t> &wires,
+                                bool adj = false) {
         applyPauliX(wires, adj);
         return -static_cast<PrecisionT>(0.5);
     }
@@ -1125,8 +1103,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorRY(const std::vector<std::size_t> &wires,
-                                       bool adj = false) {
+    PrecisionT applyGeneratorRY(const std::vector<std::size_t> &wires,
+                                bool adj = false) {
         applyPauliY(wires, adj);
         return -static_cast<PrecisionT>(0.5);
     }
@@ -1137,14 +1115,14 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorRZ(const std::vector<std::size_t> &wires,
-                                       bool adj = false) {
+    PrecisionT applyGeneratorRZ(const std::vector<std::size_t> &wires,
+                                bool adj = false) {
         applyPauliZ(wires, adj);
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT
-    applyGeneratorIsingXX(const std::vector<std::size_t> &wires, bool adjoint) {
+    PrecisionT applyGeneratorIsingXX(const std::vector<std::size_t> &wires,
+                                     bool adjoint) {
         static const std::string name{"GeneratorIsingXX"};
         static const Precision param = 0.0;
         const auto gate_key = std::make_pair(name, param);
@@ -1156,8 +1134,8 @@ class StateVectorCudaManaged
                                wires, adjoint);
         return -static_cast<PrecisionT>(0.5);
     }
-    inline PrecisionT
-    applyGeneratorIsingYY(const std::vector<std::size_t> &wires, bool adjoint) {
+    PrecisionT applyGeneratorIsingYY(const std::vector<std::size_t> &wires,
+                                     bool adjoint) {
         static const std::string name{"GeneratorIsingYY"};
         static const Precision param = 0.0;
         const auto gate_key = std::make_pair(name, param);
@@ -1169,8 +1147,8 @@ class StateVectorCudaManaged
                                wires, adjoint);
         return -static_cast<PrecisionT>(0.5);
     }
-    inline PrecisionT
-    applyGeneratorIsingZZ(const std::vector<std::size_t> &wires, bool adjoint) {
+    PrecisionT applyGeneratorIsingZZ(const std::vector<std::size_t> &wires,
+                                     bool adjoint) {
         static const std::string name{"GeneratorIsingZZ"};
         static const Precision param = 0.0;
         const auto gate_key = std::make_pair(name, param);
@@ -1183,8 +1161,8 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT
-    applyGeneratorIsingXY(const std::vector<std::size_t> &wires, bool adjoint) {
+    PrecisionT applyGeneratorIsingXY(const std::vector<std::size_t> &wires,
+                                     bool adjoint) {
         static const std::string name{"GeneratorIsingXY"};
         static const Precision param = 0.0;
         const auto gate_key = std::make_pair(name, param);
@@ -1203,9 +1181,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT
-    applyGeneratorPhaseShift(const std::vector<std::size_t> &wires,
-                             bool adj = false) {
+    PrecisionT applyGeneratorPhaseShift(const std::vector<std::size_t> &wires,
+                                        bool adj = false) {
         applyOperation("P_11", wires, adj, {0.0}, cuGates::getP11_CU<CFP_t>());
         return static_cast<PrecisionT>(1.0);
     }
@@ -1217,8 +1194,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorCRX(const std::vector<std::size_t> &wires,
-                                        bool adj = false) {
+    PrecisionT applyGeneratorCRX(const std::vector<std::size_t> &wires,
+                                 bool adj = false) {
         applyOperation("P_11", {wires.front()}, adj, {0.0},
                        cuGates::getP11_CU<CFP_t>());
         applyPauliX(std::vector<std::size_t>{wires.back()}, adj);
@@ -1232,8 +1209,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorCRY(const std::vector<std::size_t> &wires,
-                                        bool adj = false) {
+    PrecisionT applyGeneratorCRY(const std::vector<std::size_t> &wires,
+                                 bool adj = false) {
         applyOperation("P_11", {wires.front()}, adj, {0.0},
                        cuGates::getP11_CU<CFP_t>());
         applyPauliY(std::vector<std::size_t>{wires.back()}, adj);
@@ -1247,8 +1224,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorCRZ(const std::vector<std::size_t> &wires,
-                                        bool adj = false) {
+    PrecisionT applyGeneratorCRZ(const std::vector<std::size_t> &wires,
+                                 bool adj = false) {
         applyOperation("P_11", {wires.front()}, adj, {0.0},
                        cuGates::getP11_CU<CFP_t>());
         applyPauliZ(std::vector<std::size_t>{wires.back()}, adj);
@@ -1262,7 +1239,7 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT
+    PrecisionT
     applyGeneratorControlledPhaseShift(const std::vector<std::size_t> &wires,
                                        bool adj = false) {
         applyOperation("P_1111", {wires}, adj, {0.0},
@@ -1270,7 +1247,7 @@ class StateVectorCudaManaged
         return static_cast<PrecisionT>(1.0);
     }
 
-    inline PrecisionT
+    PrecisionT
     applyGeneratorSingleExcitation(const std::vector<std::size_t> &wires,
                                    bool adjoint) {
         static const std::string name{"GeneratorSingleExcitation"};
@@ -1284,7 +1261,7 @@ class StateVectorCudaManaged
                                wires, adjoint);
         return -static_cast<PrecisionT>(0.5);
     }
-    inline PrecisionT
+    PrecisionT
     applyGeneratorSingleExcitationMinus(const std::vector<std::size_t> &wires,
                                         bool adjoint) {
         static const std::string name{"GeneratorSingleExcitationMinus"};
@@ -1298,7 +1275,7 @@ class StateVectorCudaManaged
                                wires, adjoint);
         return -static_cast<PrecisionT>(0.5);
     }
-    inline PrecisionT
+    PrecisionT
     applyGeneratorSingleExcitationPlus(const std::vector<std::size_t> &wires,
                                        bool adjoint) {
         static const std::string name{"GeneratorSingleExcitationPlus"};
@@ -1313,7 +1290,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT
+    PrecisionT
     applyGeneratorDoubleExcitation(const std::vector<std::size_t> &wires,
                                    bool adjoint) {
         static const std::string name{"GeneratorDoubleExcitation"};
@@ -1327,7 +1304,7 @@ class StateVectorCudaManaged
                                wires, adjoint);
         return -static_cast<PrecisionT>(0.5);
     }
-    inline PrecisionT
+    PrecisionT
     applyGeneratorDoubleExcitationMinus(const std::vector<std::size_t> &wires,
                                         bool adjoint) {
         static const std::string name{"GeneratorDoubleExcitationMinus"};
@@ -1341,7 +1318,7 @@ class StateVectorCudaManaged
                                wires, adjoint);
         return -static_cast<PrecisionT>(0.5);
     }
-    inline PrecisionT
+    PrecisionT
     applyGeneratorDoubleExcitationPlus(const std::vector<std::size_t> &wires,
                                        bool adjoint) {
         static const std::string name{"GeneratorDoubleExcitationPlus"};
@@ -1356,8 +1333,8 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT
-    applyGeneratorMultiRZ(const std::vector<std::size_t> &wires, bool adjoint) {
+    PrecisionT applyGeneratorMultiRZ(const std::vector<std::size_t> &wires,
+                                     bool adjoint) {
         static const std::string name{"PauliZ"};
         static const Precision param = 0.0;
         for (const auto &w : wires) {
@@ -1373,8 +1350,8 @@ class StateVectorCudaManaged
      * @param wires Wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT applyGeneratorPSWAP(const std::vector<std::size_t> &wires,
-                                          bool adj = false) {
+    PrecisionT applyGeneratorPSWAP(const std::vector<std::size_t> &wires,
+                                   bool adj = false) {
         static const std::string name{"GeneratorPSWAP"};
         static const Precision param = 0.0;
         const auto gate_key = std::make_pair(name, param);
@@ -1396,7 +1373,7 @@ class StateVectorCudaManaged
      * @param wires Target wires to apply operation.
      * @param adj Takes adjoint of operation if true. Defaults to false.
      */
-    inline PrecisionT
+    PrecisionT
     applyControlledGeneratorRX(const std::vector<std::size_t> &controlled_wires,
                                const std::vector<bool> &controlled_values,
                                const std::vector<std::size_t> &wires,
@@ -1429,7 +1406,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT
+    PrecisionT
     applyControlledGeneratorRY(const std::vector<std::size_t> &controlled_wires,
                                const std::vector<bool> &controlled_values,
                                const std::vector<std::size_t> &wires,
@@ -1461,7 +1438,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT
+    PrecisionT
     applyControlledGeneratorRZ(const std::vector<std::size_t> &controlled_wires,
                                const std::vector<bool> &controlled_values,
                                const std::vector<std::size_t> &wires,
@@ -1488,7 +1465,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorIsingXX(
+    PrecisionT applyControlledGeneratorIsingXX(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1523,7 +1500,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorIsingXY(
+    PrecisionT applyControlledGeneratorIsingXY(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1555,7 +1532,7 @@ class StateVectorCudaManaged
         return static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorIsingYY(
+    PrecisionT applyControlledGeneratorIsingYY(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1590,7 +1567,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorIsingZZ(
+    PrecisionT applyControlledGeneratorIsingZZ(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1619,7 +1596,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorSingleExcitation(
+    PrecisionT applyControlledGeneratorSingleExcitation(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1651,7 +1628,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorSingleExcitationMinus(
+    PrecisionT applyControlledGeneratorSingleExcitationMinus(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1685,7 +1662,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorSingleExcitationPlus(
+    PrecisionT applyControlledGeneratorSingleExcitationPlus(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1719,7 +1696,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorDoubleExcitation(
+    PrecisionT applyControlledGeneratorDoubleExcitation(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1751,7 +1728,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorDoubleExcitationMinus(
+    PrecisionT applyControlledGeneratorDoubleExcitationMinus(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1797,7 +1774,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorDoubleExcitationPlus(
+    PrecisionT applyControlledGeneratorDoubleExcitationPlus(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1843,7 +1820,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(0.5);
     }
 
-    inline PrecisionT applyControlledGeneratorPhaseShift(
+    PrecisionT applyControlledGeneratorPhaseShift(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1869,7 +1846,7 @@ class StateVectorCudaManaged
         return static_cast<PrecisionT>(1.0);
     }
 
-    inline PrecisionT applyControlledGeneratorGlobalPhase(
+    PrecisionT applyControlledGeneratorGlobalPhase(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1898,7 +1875,7 @@ class StateVectorCudaManaged
         return -static_cast<PrecisionT>(1.0);
     }
 
-    inline PrecisionT applyControlledGeneratorPSWAP(
+    PrecisionT applyControlledGeneratorPSWAP(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1930,7 +1907,7 @@ class StateVectorCudaManaged
         return static_cast<PrecisionT>(1.0);
     }
 
-    inline PrecisionT applyControlledGeneratorMultiRZ(
+    PrecisionT applyControlledGeneratorMultiRZ(
         const std::vector<std::size_t> &controlled_wires,
         const std::vector<bool> &controlled_values,
         const std::vector<std::size_t> &wires, bool adj = false) {
@@ -1974,8 +1951,9 @@ class StateVectorCudaManaged
      * @return cusparseHandle_t returns the cuSPARSE handle.
      */
     auto getCusparseHandle() const -> cusparseHandle_t {
-        if (!cusparsehandle_)
+        if (!cusparsehandle_) {
             cusparsehandle_ = make_shared_cusparse_handle();
+        }
         return cusparsehandle_.get();
     }
 
@@ -2392,7 +2370,7 @@ class StateVectorCudaManaged
      * @param indices Given indices to transform.
      */
     template <typename IndexType>
-    inline auto NormalizeIndices(std::vector<IndexType> indices)
+    auto NormalizeIndices(std::vector<IndexType> indices)
         -> std::vector<IndexType> {
         std::vector<IndexType> t_indices(std::move(indices));
         std::transform(t_indices.begin(), t_indices.end(), t_indices.begin(),
@@ -2495,8 +2473,8 @@ class StateVectorCudaManaged
      * @param use_adjoint Take adjoint of operation.
      */
     void applyParametricPauliGate_(const std::vector<std::string> &pauli_words,
-                                   std::vector<std::size_t> ctrls,
-                                   std::vector<std::size_t> tgts,
+                                   const std::vector<std::size_t> &ctrls,
+                                   const std::vector<std::size_t> &tgts,
                                    Precision param, bool use_adjoint = false) {
         // Transform indices between PL & cuQuantum ordering
         auto ctrlsInt = NormalizeCastIndices<std::size_t, int>(
@@ -2523,8 +2501,9 @@ class StateVectorCudaManaged
     void applyParametricPauliGeneralGate_(
         const std::vector<std::string> &pauli_words,
         const std::vector<int> &ctrlsInt,
-        const std::vector<int> &ctrls_valuesInt, const std::vector<int> tgtsInt,
-        Precision param, bool use_adjoint = false) {
+        const std::vector<int> &ctrls_valuesInt,
+        const std::vector<int> &tgtsInt, Precision param,
+        bool use_adjoint = false) {
         int nIndexBits = BaseType::getNumQubits();
 
         cudaDataType_t data_type;
@@ -2667,8 +2646,9 @@ class StateVectorCudaManaged
         PL_CUDA_IS_SUCCESS(cudaStreamSynchronize(
             BaseType::getDataBuffer().getDevTag().getStreamID()));
         // LCOV_EXCL_START
-        if (extraWorkspaceSizeInBytes)
+        if (extraWorkspaceSizeInBytes > 0) {
             PL_CUDA_IS_SUCCESS(cudaFree(extraWorkspace));
+        }
         // LCOV_EXCL_STOP
     }
 
@@ -2696,15 +2676,12 @@ class StateVectorCudaManaged
         int nIndexBits = BaseType::getNumQubits();
 
         cudaDataType_t data_type;
-        custatevecComputeType_t compute_type;
 
         if constexpr (std::is_same_v<CFP_t, cuDoubleComplex> ||
                       std::is_same_v<CFP_t, double2>) {
             data_type = CUDA_C_64F;
-            compute_type = CUSTATEVEC_COMPUTE_64F;
         } else {
             data_type = CUDA_C_32F;
-            compute_type = CUSTATEVEC_COMPUTE_32F;
         }
 
         auto ctrlsInt = NormalizeCastIndices<std::size_t, int>(
@@ -2767,8 +2744,9 @@ class StateVectorCudaManaged
         PL_CUDA_IS_SUCCESS(cudaStreamSynchronize(
             BaseType::getDataBuffer().getDevTag().getStreamID()));
         // LCOV_EXCL_START
-        if (extraWorkspaceSizeInBytes)
+        if (extraWorkspaceSizeInBytes > 0) {
             PL_CUDA_IS_SUCCESS(cudaFree(extraWorkspace));
+        }
         // LCOV_EXCL_STOP
     }
 };

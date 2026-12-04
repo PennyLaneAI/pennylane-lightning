@@ -1695,10 +1695,10 @@ template <class PrecisionT> class DynamicGateDataAccess {
     DynamicGateDataAccess(DynamicGateDataAccess &&) = delete;
     DynamicGateDataAccess(const DynamicGateDataAccess &) = delete;
     DynamicGateDataAccess &operator=(const DynamicGateDataAccess &) = delete;
+    DynamicGateDataAccess &operator=(DynamicGateDataAccess &&) = delete;
 
     ~DynamicGateDataAccess() = default;
 
-  public:
     static DynamicGateDataAccess &getInstance() {
         static DynamicGateDataAccess instance;
         return instance;
@@ -1711,12 +1711,11 @@ template <class PrecisionT> class DynamicGateDataAccess {
         if (nonparametric_gates_.find(gate_name) !=
             nonparametric_gates_.end()) {
             return nonparametric_gates_.at(gate_name)();
-        } else if (parametric_gates_.find(gate_name) !=
-                   parametric_gates_.end()) {
-            return parametric_gates_.at(gate_name)(params);
-        } else {
-            throw std::invalid_argument("Unsupported gate: " + gate_name + ".");
         }
+        if (parametric_gates_.find(gate_name) != parametric_gates_.end()) {
+            return parametric_gates_.at(gate_name)(params);
+        }
+        throw std::invalid_argument("Unsupported gate: " + gate_name + ".");
     }
 
   private:

@@ -12,7 +12,6 @@ on:
       - cmake/**
       - pyproject.toml
       - pennylane_lightning/core/**
-      - '!pennylane_lightning/core/simulators/lightning_gpu/**'
   push:
     branches:
       - main
@@ -63,4 +62,58 @@ jobs:
             -DPL_BACKEND=${{ matrix.pl_backend }} \
             -DCMAKE_CXX_COMPILER="$(which g++-$GCC_VERSION)" \
             -DCMAKE_C_COMPILER="$(which gcc-$GCC_VERSION)"
+          cmake --build ./Build
+
+  tidy-cpp-gpu:
+    if: github.event.pull_request.draft == false
+    name: Tidy (C++, lightning_gpu)
+    runs-on: ubuntu-24.04
+    env:
+      CUDA_VERSION_MAJ: 12
+      CUDA_VERSION_MIN: 9
+      CUDA_ARCH: 86
+
+    steps:
+      - name: Checkout PennyLane-Lightning
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Compiling only needs the CUDA toolkit and cuStateVec, not a GPU.
+      - name: Install dependencies
+        run: |
+          CUDA_PKG_VERSION=${CUDA_VERSION_MAJ}-${CUDA_VERSION_MIN}
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt update
+          sudo apt -y install cmake gcc-$GCC_VERSION g++-$GCC_VERSION ninja-build libomp-14-dev \
+            openmpi-bin libopenmpi-dev \
+            cuda-nvcc-$CUDA_PKG_VERSION cuda-cudart-dev-$CUDA_PKG_VERSION cuda-cccl-$CUDA_PKG_VERSION \
+            cuda-driver-dev-$CUDA_PKG_VERSION libcublas-dev-$CUDA_PKG_VERSION libcusparse-dev-$CUDA_PKG_VERSION
+          python -m pip install --group dev custatevec-cu$CUDA_VERSION_MAJ
+        env:
+          DEBIAN_FRONTEND: noninteractive
+
+      # -Wno-error=array-bounds: GCC 13 reports a false positive inside the
+      # nanobind type casters of the Lightning-GPU bindings.
+      - name: Run clang-tidy compilation
+        run: |
+          cmake -BBuild -G Ninja . \
+            -DENABLE_CLANG_TIDY=ON \
+            -DCLANG_TIDY_BINARY=$(dirname $(which python))/clang-tidy \
+            -DBUILD_TESTS=ON \
+            -DENABLE_WARNINGS=ON \
+            -DENABLE_MPI=ON \
+            -DSCIPY_OPENBLAS=$(python -c "import scipy_openblas32; print(scipy_openblas32.get_lib_dir())") \
+            -DCUQUANTUM_SDK=$(python -c "import site; print(f'{site.getsitepackages()[0]}/cuquantum')") \
+            -DPL_BACKEND=lightning_gpu \
+            -DCMAKE_CXX_COMPILER="$(which g++-$GCC_VERSION)" \
+            -DCMAKE_C_COMPILER="$(which gcc-$GCC_VERSION)" \
+            -DCMAKE_CUDA_COMPILER=/usr/local/cuda-${CUDA_VERSION_MAJ}.${CUDA_VERSION_MIN}/bin/nvcc \
+            -DCMAKE_CUDA_HOST_COMPILER="$(which gcc-$GCC_VERSION)" \
+            -DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCH \
+            -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
           cmake --build ./Build

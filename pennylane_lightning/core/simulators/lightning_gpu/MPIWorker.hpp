@@ -31,10 +31,9 @@ namespace {
 namespace cuUtil = Pennylane::LightningGPU::Util;
 using namespace Pennylane::LightningGPU;
 
-using SharedLocalStream =
-    std::shared_ptr<std::remove_pointer<cudaStream_t>::type>;
-using SharedMPIWorker = std::shared_ptr<
-    std::remove_pointer<custatevecSVSwapWorkerDescriptor_t>::type>;
+using SharedLocalStream = std::shared_ptr<std::remove_pointer_t<cudaStream_t>>;
+using SharedMPIWorker =
+    std::shared_ptr<std::remove_pointer_t<custatevecSVSwapWorkerDescriptor_t>>;
 
 inline std::size_t mebibyteToBytes(const std::size_t mebibytes) {
     return mebibytes * std::size_t{1024 * 1024};
@@ -61,8 +60,8 @@ struct MPIWorkerDeleter {
                     custatevecHandle_t handle,
                     custatevecCommunicatorDescriptor_t communicator,
                     void *d_extraWorkspace, void *d_transferWorkspace,
-                    std::vector<void *> d_subSVsP2P,
-                    std::vector<cudaEvent_t> remoteEvents,
+                    const std::vector<void *> &d_subSVsP2P,
+                    const std::vector<cudaEvent_t> &remoteEvents,
                     cudaEvent_t localEvent) const {
         PL_CUSTATEVEC_IS_SUCCESS(
             custatevecSVSwapWorkerDestroy(handle, svSegSwapWorker));
@@ -73,7 +72,7 @@ struct MPIWorkerDeleter {
         // LCOV_EXCL_START
         for (auto *d_subSV : d_subSVsP2P)
             PL_CUDA_IS_SUCCESS(cudaIpcCloseMemHandle(d_subSV));
-        for (auto event : remoteEvents)
+        for (auto *event : remoteEvents)
             PL_CUDA_IS_SUCCESS(cudaEventDestroy(event));
         // LCOV_EXCL_STOP
         PL_CUDA_IS_SUCCESS(cudaEventDestroy(localEvent));
@@ -111,7 +110,7 @@ make_shared_mpi_worker(custatevecHandle_t handle, MPIManagerGPU &mpi_manager,
     int nDevices_int = 0;
     PL_CUDA_IS_SUCCESS(cudaGetDeviceCount(&nDevices_int));
 
-    std::size_t nDevices = static_cast<std::size_t>(nDevices_int);
+    auto nDevices = static_cast<std::size_t>(nDevices_int);
 
     // Ensure the number of P2P devices is calculated based on the number of MPI
     // processes within the node
@@ -280,9 +279,9 @@ make_shared_mpi_worker(custatevecHandle_t handle, MPIManagerGPU &mpi_manager,
         std::size_t p2pSubSVIndexEnd = p2pSubSVIndexBegin + nSubSVsP2P;
         for (std::size_t p2pSubSVIndex = p2pSubSVIndexBegin;
              p2pSubSVIndex < p2pSubSVIndexEnd; p2pSubSVIndex++) {
-            if (static_cast<std::size_t>(mpi_manager.getRank()) ==
-                p2pSubSVIndex)
+            if (mpi_manager.getRank() == p2pSubSVIndex) {
                 continue; // don't need local sub state vector pointer
+            }
             void *d_subSVP2P = nullptr;
             const auto &dstMemHandle = ipcMemHandles[p2pSubSVIndex];
             PL_CUDA_IS_SUCCESS(cudaIpcOpenMemHandle(
@@ -307,8 +306,12 @@ make_shared_mpi_worker(custatevecHandle_t handle, MPIManagerGPU &mpi_manager,
     // LCOV_EXCL_START
 
     return {svSegSwapWorker,
-            std::bind(MPIWorkerDeleter(), std::placeholders::_1, handle,
-                      communicator, d_extraWorkspace, d_transferWorkspace,
-                      d_subSVsP2P, remoteEvents, localEvent)};
+            [handle, communicator, d_extraWorkspace, d_transferWorkspace,
+             d_subSVsP2P, remoteEvents,
+             localEvent](custatevecSVSwapWorkerDescriptor_t worker) {
+                MPIWorkerDeleter()(worker, handle, communicator,
+                                   d_extraWorkspace, d_transferWorkspace,
+                                   d_subSVsP2P, remoteEvents, localEvent);
+            }};
 }
 } // namespace Pennylane::LightningGPU::MPI

@@ -16,6 +16,7 @@
 #include <complex>
 #include <iostream>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <random>
 #include <type_traits>
@@ -193,7 +194,7 @@ TEMPLATE_TEST_CASE("LightningGPU::applyRZ", "[LightningGPU_Param]", float,
     sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                        {{0}, {1}, {2}}, {{false}, {false}, {false}});
     const std::vector<TestType> angles{0.2, 0.7, 2.9};
-    const cp_t coef(1.0 / (2 * std::sqrt(2)), 0);
+    const cp_t coef(1.0 / (2 * std::numbers::sqrt2), 0);
 
     std::vector<std::vector<cp_t>> rz_data;
     rz_data.reserve(angles.size());
@@ -255,7 +256,7 @@ TEMPLATE_TEST_CASE("LightningGPU::applyPhaseShift", "[LightningGPU_Param]",
                        {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
     const std::vector<TestType> angles{0.3, 0.8, 2.4};
-    const cp_t coef(1.0 / (2 * std::sqrt(2)), 0);
+    const cp_t coef(1.0 / (2 * std::numbers::sqrt2), 0);
 
     std::vector<std::vector<cp_t>> ps_data;
     ps_data.reserve(angles.size());
@@ -317,7 +318,7 @@ TEMPLATE_TEST_CASE("LightningGPU::applyControlledPhaseShift",
                        {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
     const std::vector<TestType> angles{0.3, 2.4};
-    const cp_t coef(1.0 / (2 * std::sqrt(2)), 0);
+    const cp_t coef(1.0 / (2 * std::numbers::sqrt2), 0);
 
     std::vector<std::vector<cp_t>> ps_data;
     ps_data.reserve(angles.size());
@@ -2152,7 +2153,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::applyControlledGlobalPhase",
     StateVectorCudaManaged<TestType> sv(
         reinterpret_cast<ComplexT *>(sv_data.data()), sv_data.size());
     std::vector<std::size_t> ctrls = {0, 1};
-    std::vector<bool> ctrl_vals = {0, 1};
+    std::vector<bool> ctrl_vals = {false, true};
     std::vector<std::size_t> tgts = {2};
     const TestType param = -M_PI_2;
     sv.applyOperation("GlobalPhase", ctrls, ctrl_vals, tgts, inverse, {param});

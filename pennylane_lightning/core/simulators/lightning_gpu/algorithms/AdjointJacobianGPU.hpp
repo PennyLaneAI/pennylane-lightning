@@ -74,13 +74,12 @@ class AdjointJacobian final
      * @param host_buffer_jac_single_param a workspace buffer on the host of
      * size num_observables elements. Data will be ignored and overwritten.
      */
-    inline void
-    updateJacobian(const std::vector<StateVectorT> &sv1s,
-                   const StateVectorT &sv2, std::span<PrecisionT> &jac,
-                   PrecisionT scaling_coeff, std::size_t num_observables,
-                   std::size_t param_index, std::size_t tp_size,
-                   DataBuffer<CFP_t, int> &device_buffer_jac_single_param,
-                   std::vector<CFP_t> &host_buffer_jac_single_param) {
+    void updateJacobian(const std::vector<StateVectorT> &sv1s,
+                        const StateVectorT &sv2, std::span<PrecisionT> &jac,
+                        PrecisionT scaling_coeff, std::size_t num_observables,
+                        std::size_t param_index, std::size_t tp_size,
+                        DataBuffer<CFP_t, int> &device_buffer_jac_single_param,
+                        std::vector<CFP_t> &host_buffer_jac_single_param) {
         host_buffer_jac_single_param.clear();
         for (std::size_t obs_idx = 0; obs_idx < num_observables; obs_idx++) {
             const StateVectorT &sv1 = sv1s[obs_idx];
@@ -125,7 +124,8 @@ class AdjointJacobian final
                               bool apply_operations = false) {
         // Create a pool of available GPU devices
         DevicePool<int> dp;
-        const auto num_gpus = dp.getTotalDevices();
+        const auto num_gpus =
+            Pennylane::LightningGPU::DevicePool<int>::getTotalDevices();
         const auto num_chunks = num_gpus;
 
         const auto &obs = jd.getObservables();
@@ -161,7 +161,7 @@ class AdjointJacobian final
                     omp_set_num_threads(1);
                     // Grab a GPU index, and set a device tag
                     const auto id = dp.acquireDevice();
-                    DevTag<int> dt_local(id, 0);
+                    DevTag<int> dt_local(id, nullptr);
                     dt_local.refresh();
 
                     // Create a sv copy on this thread and device; may not be
@@ -206,8 +206,8 @@ class AdjointJacobian final
                           jac.begin() + first * tp_size);
             }
         }
-        for (std::size_t t = 0; t < threads.size(); t++) {
-            threads[t].join();
+        for (auto &thread : threads) {
+            thread.join();
         }
     }
 
@@ -240,7 +240,7 @@ class AdjointJacobian final
                          const JacobianData<StateVectorT> &jd,
                          const StateVectorT &ref_data,
                          bool apply_operations = false,
-                         DevTag<int> dev_tag = {0, 0}) {
+                         const DevTag<int> &dev_tag = {0, nullptr}) {
         if (!jd.hasTrainableParams()) {
             return;
         }
@@ -268,7 +268,7 @@ class AdjointJacobian final
         auto tp_it = trainableParams.rbegin();
         const auto tp_rend = trainableParams.rend();
 
-        DevTag<int> dt_local(std::move(dev_tag));
+        DevTag<int> dt_local(dev_tag);
         dt_local.refresh();
         // Create $U_{1:p}\vert \lambda \rangle$
         SharedCusvHandle cusvhandle = make_shared_cusv_handle();
@@ -284,6 +284,7 @@ class AdjointJacobian final
 
         // Create observable-applied state-vectors
         std::vector<StateVectorT> H_lambda;
+        H_lambda.reserve(num_observables);
         for (std::size_t n = 0; n < num_observables; n++) {
             H_lambda.emplace_back(lambda.getNumQubits(), dt_local, true,
                                   cusvhandle, cublascaller, cusparsehandle);
