@@ -150,7 +150,8 @@ test_pennylane_version(){
     while IFS= read -r line; do
         backend=$(echo "$line" | awk '{print $2}')
         if [[ " ${backends[*]} " == *" $backend "* ]]; then
-            if [[ "$line" == *"$RELEASE_VERSION"* ]]; then
+            # The RC branch is versioned X.Y.Z-rcN, which pip reports as X.Y.ZrcN
+            if [[ "$line" == *"-${BRANCH_VERSION}rc"* ]]; then
                 echo "✅  Correct version for backend: $backend"
             else
                 echo "❌  Wrong version for backend: $backend"
@@ -501,6 +502,13 @@ create_GitHub_release(){
 
     create_release_notes
 
+    # A pre-release must not replace the stable release as "Latest". It is still created as a
+    # regular release, since upload_wheel_to_pypi.yml only runs on the "released" event.
+    latest_flag="--latest"
+    if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
+        latest_flag="--latest=false"
+    fi
+
     # Create tag
     git tag -a "$(branch_name ${RELEASE_VERSION})" -m "Release ${RELEASE_VERSION}"
     if [ "$LOCAL_TEST" == "false" ]; then
@@ -510,7 +518,7 @@ create_GitHub_release(){
         --target $(branch_name ${BRANCH_VERSION} release) \
         --title "Release ${RELEASE_VERSION}" \
         --notes-file ${ROOT_DIR}/release_notes.md \
-        --draft --latest
+        --draft ${latest_flag}
     fi
     rm ${ROOT_DIR}/release_notes.md
 }
