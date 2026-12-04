@@ -51,12 +51,18 @@
   compile-time CMake flag rather than a runtime environment variable.
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
+- The documentation now states that the macOS wheels are built without OpenMP, since a bundled `libomp`
+  conflicts with the one in PyTorch's macOS wheels, and explains how to build from source with OpenMP.
+  The macOS wheel workflow now disables OpenMP explicitly instead of passing `LQ_ENABLE_KERNEL_OMP=ON`,
+  which had no effect there.
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
+
 <h3>Bug fixes 🐛</h3>
 
 - The Linux and macOS wheels are built with their `CMAKE_ARGS` again, restoring Release builds and,
   in the Linux Lightning-Qubit wheels, the OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`).
   A line break in `CIBW_ENVIRONMENT` had made cibuildwheel drop every variable after `PIP_EXTRA_INDEX_URL`.
-  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
 
 - The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
   TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
@@ -139,6 +145,10 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
+
+- Added a GPU check before the build and GPU diagnostics on failure to the ARM CUDA wheel workflow,
+  to diagnose intermittent CUDA initialization failures on the ARM GPU runners.
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
 
 - The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
   GitHub now blocks by default in public repositories. Pull requests from forks are skipped and need

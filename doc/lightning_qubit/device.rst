@@ -145,7 +145,8 @@ If you are computing a large number of expectation values, or if you are using a
 **OpenMP acceleration of the gate kernels:**
 
 OpenMP acceleration of gate kernels across all kernel types (LM, AVX2, and AVX512) is enabled
-by default on Linux and MacOS wheels in Lightning-Qubit.
+by default on Linux wheels in Lightning-Qubit. The macOS wheels are built without OpenMP; to use it
+on macOS, build from source as described in :ref:`lightning_qubit_macos_openmp`.
 
 To learn more about this feature, check out the :doc:`/lightning_qubit/development/kernel_tuning` guide.
 

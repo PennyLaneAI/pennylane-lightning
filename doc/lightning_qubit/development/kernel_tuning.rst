@@ -67,7 +67,9 @@ OpenMP threaded kernels
 -----------------------
 
 OpenMP acceleration of gate kernels across all kernel types (LM, AVX2, and AVX512) is enabled
-in the Linux and macOS wheels of Lightning-Qubit.
+in the Linux wheels of Lightning-Qubit. The macOS wheels are built without OpenMP, because a
+bundled ``libomp`` conflicts with other packages that bundle their own, such as PyTorch; see
+:ref:`lightning_qubit_macos_openmp` to build with OpenMP on macOS.
 
 When building from source it is disabled by default, and can be enabled by compiling with
 the CMake flag ``-DLQ_ENABLE_KERNEL_OMP=ON``. This requires ``-DENABLE_OPENMP=ON`` (the

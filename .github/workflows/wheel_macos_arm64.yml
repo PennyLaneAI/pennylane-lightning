@@ -91,10 +91,16 @@ jobs:
           CIBW_BEFORE_BUILD: |
             python -m pip install ninja cmake setuptools
 
+          # The macOS wheels are built without OpenMP. Shipping it would mean bundling libomp.dylib
+          # in the wheel, and two libomp copies in one process (e.g. ours and the one PyTorch's
+          # macOS wheels bundle) abort with "OMP: Error #15" once both run parallel regions;
+          # KMP_DUPLICATE_LIB_OK=TRUE is not a safe workaround. -DENABLE_OPENMP=OFF stops setup.py
+          # from picking up a Homebrew libomp on the runner. Users who want OpenMP on macOS can
+          # build from source (see doc/lightning_qubit/installation.rst).
           # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
           CIBW_ENVIRONMENT: |
             PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/" \
-            CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_CXX_COMPILER_TARGET=arm64-apple-macos11 -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_CXX_COMPILER_TARGET=arm64-apple-macos11 -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_BUILD_TYPE=Release' }}"
+            CMAKE_ARGS="-DCMAKE_CXX_COMPILER_TARGET=arm64-apple-macos11 -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_BUILD_TYPE=Release -DENABLE_OPENMP=OFF"
 
           CIBW_BEFORE_TEST: |
             python -m pip install --group tests
