@@ -67,7 +67,9 @@ OpenMP threaded kernels
 -----------------------
 
 OpenMP acceleration of gate kernels across all kernel types (LM, AVX2, and AVX512) is enabled
-in the Linux and macOS wheels of Lightning-Qubit.
+in the Linux wheels of Lightning-Qubit. The macOS wheels are built without OpenMP, because a
+bundled ``libomp`` conflicts with other packages that bundle their own, such as PyTorch; see
+:ref:`lightning_qubit_macos_openmp` to build with OpenMP on macOS.
 
 When building from source it is disabled by default, and can be enabled by compiling with
 the CMake flag ``-DLQ_ENABLE_KERNEL_OMP=ON``. This requires ``-DENABLE_OPENMP=ON`` (the
@@ -75,8 +77,8 @@ default); with OpenMP disabled, or if the OpenMP headers are unavailable, the ga
 fall back to single-threaded execution regardless of ``LQ_ENABLE_KERNEL_OMP``.
 
 Once enabled, you can control the number of threads used at runtime by setting the
-``OMP_NUM_THREADS`` environment variable before starting your Python session, or if already
-running, before simulating your PennyLane programs.
+``OMP_NUM_THREADS`` environment variable before importing PennyLane. See
+:doc:`/dev/parallelism` for guidance on choosing the number of threads.
 
 For workloads that involve gradient computations with many observable measurements,
 OpenMP acceleration may reduce performance due to oversubscription of threads to CPU cores.

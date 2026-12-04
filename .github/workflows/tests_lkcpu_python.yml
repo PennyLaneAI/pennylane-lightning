@@ -29,6 +29,9 @@ on:
       - main
 
 env:
+  DEVICE_TEST_COMMAND: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && 'pl2-device-test' || 'pl-device-test' }}
+  # Resolve pennylane2 dev builds from TestPyPI for non-Classic Lightning runs.
+  PENNYLANE2_PIP_ARGS: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && '--extra-index-url=https://test.pypi.org/simple/' || '' }}
   TORCH_VERSION: 2.9.0
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
@@ -234,7 +237,7 @@ jobs:
           python -m pip install openfermionpyscf "numpy<2.4"
           if [ '${{ inputs.lightning-version }}' != 'stable' ]; then
             python scripts/configure_pyproject_toml.py
-            SKIP_COMPILATION=True python -m pip install . -vv
+            SKIP_COMPILATION=True python -m pip install $PENNYLANE2_PIP_ARGS . -vv
           fi
           python -m pip install ${{ github.workspace }}/$WHEEL_NAME --no-deps
 
@@ -250,7 +253,7 @@ jobs:
         run: |
           cd pennylane
           git checkout main
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Switch to release build of PennyLane
         if: inputs.pennylane-version == 'release'
@@ -278,8 +281,8 @@ jobs:
           # Temporarily rename source files here to ensure pytest collect source coverage from wheel package
           # Rename as we want to restore them for editable install test
           mv pennylane_lightning/ pennylane_lightning_src/
-          pl-device-test --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
-          pl-device-test --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
 
       - name: Run PennyLane-Lightning unit tests
         run: |
@@ -295,10 +298,10 @@ jobs:
           # Rename source files back to test editable installation
           mv pennylane_lightning_src/ pennylane_lightning/
           python scripts/configure_pyproject_toml.py
-          SKIP_COMPILATION=True python -m pip install -e . --config-settings editable_mode=compat
+          SKIP_COMPILATION=True python -m pip install $PENNYLANE2_PIP_ARGS -e . --config-settings editable_mode=compat
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
           PL_BACKEND=${DEVICENAME} python scripts/configure_pyproject_toml.py
-          CMAKE_ARGS="-DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst" python -m pip install -e . --config-settings editable_mode=compat -vv
+          CMAKE_ARGS="-DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst" python -m pip install $PENNYLANE2_PIP_ARGS -e . --config-settings editable_mode=compat -vv
           PL_DEVICE=${DEVICENAME} python -m pytest tests/test_device.py $COVERAGE_FLAGS --cov-append
 
       - name: Upload test durations

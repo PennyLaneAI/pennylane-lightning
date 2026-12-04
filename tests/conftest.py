@@ -21,13 +21,16 @@ import os
 from functools import reduce
 from typing import Sequence
 
+import jax
 import numpy as np
-import pennylane as qp
+import pennylane2 as qp
 import pytest
-from pennylane.exceptions import DeviceError
+from pennylane2.exceptions import DeviceError
 from scipy.sparse import csr_matrix, random_array
 
 import pennylane_lightning
+
+jax.config.update("jax_enable_x64", True)
 
 # defaults
 TOL = 1e-6

@@ -17,7 +17,8 @@ Unit tests for the adjoint Jacobian and VJP methods.
 
 import math
 
-import pennylane as qp
+import numpy as np
+import pennylane2 as qp
 import pytest
 from conftest import (  # tested device
     LightningAdjointJacobian,
@@ -25,9 +26,8 @@ from conftest import (  # tested device
     LightningStateVector,
     device_name,
 )
-from pennylane import numpy as np
-from pennylane.exceptions import QuantumFunctionError
-from pennylane.tape import QuantumScript
+from pennylane2.exceptions import QuantumFunctionError
+from pennylane2.tape import QuantumScript
 from scipy.stats import unitary_group
 
 if not LightningDevice._CPP_BINARY_AVAILABLE:
@@ -157,7 +157,7 @@ class TestAdjointJacobian:
         par = np.array(par)
 
         init_state = np.zeros(2**n_qubits)
-        init_state[-2::] = np.array([1.0 / np.sqrt(2), 1.0 / np.sqrt(2)], requires_grad=False)
+        init_state[-2::] = np.array([1.0 / np.sqrt(2), 1.0 / np.sqrt(2)])
 
         phase_shift = qp.PhaseShift(par, wires=n_qubits - 1)
         if n_qubits > 1:
@@ -460,7 +460,7 @@ class TestVectorJacobianProduct:
     def test_hermitian_expectation(self, tol, lightning_sv):
         statevector = lightning_sv(num_wires=2)
 
-        obs = np.array([[1, 0], [0, -1]], dtype=statevector.dtype, requires_grad=False)
+        obs = np.array([[1, 0], [0, -1]], dtype=statevector.dtype)
         dy = np.array([0.8])
 
         for x in np.linspace(-2 * math.pi, 2 * math.pi, 7):
@@ -476,7 +476,7 @@ class TestVectorJacobianProduct:
     def test_hermitian_tensor_expectation(self, tol, lightning_sv):
         statevector = lightning_sv(num_wires=2)
 
-        obs = np.array([[1, 0], [0, -1]], dtype=statevector.dtype, requires_grad=False)
+        obs = np.array([[1, 0], [0, -1]], dtype=statevector.dtype)
         dy = np.array([0.8])
 
         for x in np.linspace(-2 * math.pi, 2 * math.pi, 7):

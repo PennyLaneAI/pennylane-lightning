@@ -17,8 +17,9 @@ Unit tests for expval on :mod:`pennylane_lightning` MPI-enabled devices.
 
 # pylint: disable=protected-access,too-few-public-methods,unused-import,missing-function-docstring,too-many-arguments,too-many-positional-arguments,c-extension-no-member
 
+import jax.numpy as jnp
 import numpy as np
-import pennylane as qp
+import pennylane2 as qp
 import pytest
 from conftest import PHI, THETA, VARPHI, device_name
 from mpi4py import MPI
@@ -240,7 +241,7 @@ class TestExpOperatorArithmetic:
             qp.RX(x, wires=0)
             return qp.expval(qp.s_prod(0.5, qp.PauliZ(0)))
 
-        x = qp.numpy.array(0.123, requires_grad=True)
+        x = jnp.array(0.123)
         res = circuit(x)
         assert qp.math.allclose(res, 0.5 * np.cos(x))
 
@@ -260,7 +261,7 @@ class TestExpOperatorArithmetic:
             qp.PauliZ(1)
             return qp.expval(qp.prod(qp.PauliZ(0), qp.PauliX(1)))
 
-        x = qp.numpy.array(0.123, requires_grad=True)
+        x = jnp.array(0.123)
         res = circuit(x)
         assert qp.math.allclose(res, -np.cos(x))
 
@@ -279,12 +280,12 @@ class TestExpOperatorArithmetic:
             qp.RY(y, wires=1)
             return qp.expval(qp.sum(qp.PauliZ(0), qp.PauliX(1)))
 
-        x = qp.numpy.array(-3.21, requires_grad=True)
-        y = qp.numpy.array(2.34, requires_grad=True)
+        x = jnp.array(-3.21)
+        y = jnp.array(2.34)
         res = circuit(x, y)
         assert qp.math.allclose(res, np.cos(x) + np.sin(y))
 
-        g = qp.grad(circuit)(x, y)
+        g = qp.grad(circuit, argnums=(0, 1))(x, y)
         expected = (-np.sin(x), np.cos(y))
         assert qp.math.allclose(g, expected)
 
@@ -304,14 +305,14 @@ class TestExpOperatorArithmetic:
             qp.RY(y, wires=1)
             return qp.expval(obs)
 
-        x = qp.numpy.array(0.654, requires_grad=True)
-        y = qp.numpy.array(-0.634, requires_grad=True)
+        x = jnp.array(0.654)
+        y = jnp.array(-0.634)
 
         res = circuit(x, y)
         expected = 2.3 * np.cos(x) + 0.5 * np.sin(x) * np.cos(y)
         assert qp.math.allclose(res, expected)
 
-        g = qp.grad(circuit)(x, y)
+        g = qp.grad(circuit, argnums=(0, 1))(x, y)
         expected = (
             -2.3 * np.sin(x) + 0.5 * np.cos(y) * np.cos(x),
             -0.5 * np.sin(x) * np.sin(y),

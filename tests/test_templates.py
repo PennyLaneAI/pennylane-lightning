@@ -17,10 +17,10 @@ Test the correctness of templates with Lightning devices.
 
 import functools
 
-import pennylane as qp
+import numpy as np
+import pennylane2 as qp
 import pytest
 from conftest import LightningDevice, device_name, get_random_normalized_state
-from pennylane import numpy as np
 
 # pylint: disable=missing-function-docstring, too-few-public-methods
 
@@ -445,7 +445,6 @@ class TestUCCSD:
                 [0.98729513, 1.63059094, 0.0],
                 [1.87262415, -0.00815842, 0.0],
             ],
-            requires_grad=False,
         )
         electrons = 2
         charge = 1
@@ -490,7 +489,6 @@ class TestkUpCCGSD:
                 [0.98729513, 1.63059094, 0.0],
                 [1.87262415, -0.00815842, 0.0],
             ],
-            requires_grad=False,
         )
         electrons = 2
         charge = 1

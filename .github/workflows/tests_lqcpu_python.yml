@@ -21,6 +21,9 @@ on:
       - main
 
 env:
+  DEVICE_TEST_COMMAND: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && 'pl2-device-test' || 'pl-device-test' }}
+  # Resolve pennylane2 dev builds from TestPyPI for non-Classic Lightning runs.
+  PENNYLANE2_PIP_ARGS: ${{ inputs.lightning-version != 'stable' && inputs.lightning-version != 'release' && '--extra-index-url=https://test.pypi.org/simple/' || '' }}
   TORCH_VERSION: 2.9.0
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
@@ -181,7 +184,8 @@ jobs:
           python -m pip install --group tests
           # pyscf is not compatible with numpy 2.4 yet
           python -m pip install openfermionpyscf "numpy<2.4" semantic-version
-          python -m pip install ${{ github.workspace }}/$WHEEL_NAME --no-deps --force-reinstall
+          # Resolve PennyLane2 here while it is temporarily absent from the test group.
+          python -m pip install $PENNYLANE2_PIP_ARGS ${{ github.workspace }}/$WHEEL_NAME
 
       - name: Checkout PennyLane for release or latest build
         if: inputs.pennylane-version == 'release' || inputs.pennylane-version == 'latest'
@@ -195,7 +199,7 @@ jobs:
         run: |
           cd pennylane
           git checkout main
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Switch to release build of PennyLane
         if: inputs.pennylane-version == 'release'
@@ -233,8 +237,8 @@ jobs:
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
           # Remove source files here to ensure pytest collect source coverage from wheel package
           rm -r pennylane_lightning
-          pl-device-test --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
-          pl-device-test --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
 
       - name: Python packages
         run: pip freeze

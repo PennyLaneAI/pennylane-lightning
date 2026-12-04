@@ -28,32 +28,29 @@ from typing import Callable, List, Optional, Sequence, Tuple, Union
 from warnings import warn
 
 import numpy as np
-import pennylane as qp
+import pennylane2 as qp
 from numpy.random import BitGenerator, Generator, SeedSequence
 from numpy.typing import ArrayLike
-from pennylane.devices import Device, ExecutionConfig, MCMConfig
-from pennylane.devices.capabilities import DeviceCapabilities
-from pennylane.devices.modifiers import simulator_tracking, single_tape_support
-from pennylane.devices.preprocess import (
+from pennylane2.devices import Device, ExecutionConfig, MCMConfig
+from pennylane2.devices.capabilities import DeviceCapabilities
+from pennylane2.devices.modifiers import simulator_tracking, single_tape_support
+from pennylane2.devices.preprocess import (
     decompose,
     no_sampling,
     validate_adjoint_trainable_params,
     validate_measurements,
     validate_observables,
 )
-from pennylane.exceptions import DecompositionUndefinedError, DeviceError
-from pennylane.measurements.expval import ExpectationMP
-from pennylane.measurements.measurements import MeasurementProcess
-from pennylane.operation import Operator
-from pennylane.ops import Conditional, MidMeasure, PauliRot
-from pennylane.tape import QuantumScript
-from pennylane.typing import Result, ResultBatch
+from pennylane2.exceptions import DecompositionUndefinedError, DeviceError
+from pennylane2.measurements.expval import ExpectationMP
+from pennylane2.measurements.measurements import MeasurementProcess
+from pennylane2.operation import Operator
+from pennylane2.ops import Conditional, MidMeasure, PauliRot
+from pennylane2.tape import QuantumScript
+from pennylane2.typing import Result, ResultBatch
 
 from pennylane_lightning.core import __version__
 from pennylane_lightning.lightning_base._measurements import LightningBaseMeasurements
-from pennylane_lightning.lightning_base._mid_circuit_measure_tree_traversal import (
-    mcm_tree_traversal,
-)
 
 Result_or_ResultBatch = Union[Result, ResultBatch]
 QuantumScriptBatch = Sequence[QuantumScript]
@@ -217,12 +214,6 @@ class LightningBase(Device):
         if any(isinstance(op, MidMeasure) for op in circuit.operations):
             # If mcm_method is not specified and the circuit does not have shots, default to "deferred".
             # It is not listed here because all mid-circuit measurements are replaced with additional wires.
-
-            if mcm_method == "tree-traversal":
-                # Using the tree traversal MCM method.
-                return mcm_tree_traversal(
-                    circuit, state, self.LightningMeasurements, postselect_mode
-                )
 
             if mcm_method == "one-shot" or (mcm_method is None and circuit.shots):
                 # Using the one-shot MCM method.
@@ -615,9 +606,9 @@ def resolve_mcm_method(mcm_config: MCMConfig, tape: QuantumScript | None, device
     """Resolve the mcm config for the Lightning device."""
 
     mcm_supported_methods = (
-        ("device", "deferred", "tree-traversal", "one-shot", None)
+        ("deferred", "one-shot", None)
         if not qp.capture.enabled()
-        else ("device", "deferred", "single-branch-statistics", None)
+        else ("deferred", "single-branch-statistics", None)
     )
 
     if (mcm_method := mcm_config.mcm_method) not in mcm_supported_methods:
@@ -626,8 +617,6 @@ def resolve_mcm_method(mcm_config: MCMConfig, tape: QuantumScript | None, device
     final_mcm_method = mcm_config.mcm_method
     if mcm_config.mcm_method is None:
         final_mcm_method = "one-shot" if getattr(tape, "shots", None) else "deferred"
-    elif mcm_config.mcm_method == "device":
-        final_mcm_method = "tree-traversal"
 
     # TODO: Update this condition when postselection is natively supported in Lightning [sc-82462]
     if mcm_config.postselect_mode == "fill-shots" and final_mcm_method != "deferred":
