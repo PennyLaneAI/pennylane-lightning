@@ -16,30 +16,30 @@ set -e
 # Run them in sequence:
 #
 # 1. Create Release Candidate (creates branches and PRs):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b1 -n 0.47.0 --create_rc
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --create_rc
 #
 # 2. Test Lightning Installation (validates RC build):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b1 -n 0.47.0 --lightning_test
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --lightning_test
 #
 # 3. Create Release (creates GitHub release):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b1 -n 0.47.0 --release
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --release
 #
 # 4. Handle Release Assets (upload wheels and source distributions):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b1 -n 0.47.0 --release_assets
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --release_assets
 #
 # Version flags:
 # -s/--stable_version: Current stable release (e.g., 0.45.0)
-# -r/--release_version: Version being released (e.g., 0.46.0, or a pre-release such as 0.46.0b1)
+# -r/--release_version: Version being released (e.g., 0.46.0, or a pre-release such as 0.46.0b3)
 # -n/--next_version: Next development version (e.g., 0.47.0)
 #
-# Branches are named after the X.Y.Z part of the release version (e.g., v0.46.0_rc for 0.46.0b1),
-# while the tag and the package version use the full release version (e.g., v0.46.0b1).
+# Branches are named after the X.Y.Z part of the release version (e.g., v0.46.0_rc for 0.46.0b3),
+# while the tag and the package version use the full release version (e.g., v0.46.0b3).
 #
 # Use the --help option to see all available options.
 
 # Set version numbers
 STABLE_VERSION=0.45.0     # Current stable version | https://github.com/PennyLaneAI/pennylane-lightning/releases
-RELEASE_VERSION=0.46.0b1  # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
+RELEASE_VERSION=0.46.0b3  # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
 NEXT_VERSION=0.47.0       # Next version to be developed | RELEASE_VERSION + 1
 
 IS_TEST=true
@@ -214,9 +214,9 @@ create_release_candidate_branch() {
     sed -i "/__version__/d" $PL_VERSION_FILE
     if [ "$IS_TEST" == "true" ]; then
         dev_number=$(git show main:${PL_VERSION_FILE#${ROOT_DIR}/} | grep "version" | grep -oP 'dev\K[0-9]+')
-        echo '__version__ = "'${TEST_RC_VERSION}${dev_number}'"' >> $PL_VERSION_FILE
+        echo '__version__ = "'${BRANCH_VERSION}'-rc0-dev'${dev_number}'"' >> $PL_VERSION_FILE
     else
-        echo '__version__ = "'${RC_VERSION}'"' >> $PL_VERSION_FILE
+        echo '__version__ = "'${BRANCH_VERSION}'-rc0"' >> $PL_VERSION_FILE
     fi
     sed -i "s|Release ${BRANCH_VERSION}-dev (development release)|Release ${RELEASE_VERSION}|g" $CHANGELOG_FILE
 
@@ -694,19 +694,9 @@ fi
 # The CI workflows look for vX.Y.Z_rc branches, so pre-releases keep the X.Y.Z branch names
 BRANCH_VERSION=$(echo "${RELEASE_VERSION}" | sed -E 's/(a|b|rc)[0-9]+$//')
 
-if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
-    RC_VERSION="${RELEASE_VERSION}-rc0"
-    TEST_RC_VERSION="${RELEASE_VERSION}-rc0-dev"
-else
-    # RC builds of a pre-release must sort below it: 0.46.0b1.devN < 0.46.0b1 < 0.46.0rc0
-    RC_VERSION="${RELEASE_VERSION}-dev0"
-    TEST_RC_VERSION="${RELEASE_VERSION}-dev"
-fi
-
 echo "STABLE_VERSION: $STABLE_VERSION"
 echo "RELEASE_VERSION: $RELEASE_VERSION"
 echo "BRANCH_VERSION: $BRANCH_VERSION"
-echo "RC_VERSION: $RC_VERSION"
 echo "NEXT_VERSION: $NEXT_VERSION"
 echo "IS_TEST: $IS_TEST"
 echo "CREATE_RC: $CREATE_RC"
@@ -714,6 +704,13 @@ echo "LIGHTNING_TEST: $LIGHTNING_TEST"
 echo "RELEASE_ACTION: $RELEASE_ACTION"
 echo "RELEASE_ASSETS: $RELEASE_ASSETS"
 
+# Abort before any branch is pushed if the release tag is already taken
+if [ "$CREATE_RC" == "true" ] || [ "$RELEASE_ACTION" == "true" ]; then
+    if git ls-remote --exit-code --tags origin "refs/tags/$(branch_name ${RELEASE_VERSION})" > /dev/null; then
+        echo "Tag $(branch_name ${RELEASE_VERSION}) already exists on origin. Choose another release version."
+        exit 1
+    fi
+fi
 
 if [ "$CREATE_RC" == "true" ]; then
     create_release_candidate_branch
