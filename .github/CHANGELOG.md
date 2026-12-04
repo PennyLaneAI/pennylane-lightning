@@ -52,7 +52,7 @@
   gradients. The `lightning.qubit` device page now describes `batch_obs=True` correctly (it splits
   Hamiltonians across threads and uses more memory, rather than saving memory), and its
   `OMP_NUM_THREADS` examples no longer assign an integer to `os.environ`.
-  [(#XXXX)](https://github.com/PennyLaneAI/pennylane-lightning/pull/XXXX)
+  [(#1478)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1478)
 
 - Corrected the kernel tuning documentation to clarify that `LQ_ENABLE_KERNEL_OMP` is a
   compile-time CMake flag rather than a runtime environment variable.
