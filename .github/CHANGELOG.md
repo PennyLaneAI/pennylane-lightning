@@ -150,6 +150,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- GPU Python CI now runs Lightning tests with four pytest workers and combines validation and
+  testing in one runner allocation. Gate-test parameters are sorted for consistent collection.
+  [(#1479)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1479)
+
 - Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
   PennyLane's differentiation APIs and NumPy for forward data, preparing for
   PennyLane's Autograd interface and `qp.numpy` removal.

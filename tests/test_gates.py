@@ -55,7 +55,7 @@ def _get_ld_operations():
     return operations
 
 
-ld_operations = _get_ld_operations()
+ld_operations = sorted(_get_ld_operations())
 
 
 @pytest.fixture
