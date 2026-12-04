@@ -166,7 +166,7 @@ jobs:
           cd pennylane
           git fetch --all
           git checkout $(git branch -a --list "origin/v2.*rc*" | sort -V | tail -1)
-          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Install Stable PennyLane
         if: inputs.pennylane-version == 'stable'
