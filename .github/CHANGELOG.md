@@ -135,6 +135,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- The test workflows now use PennyLane2 when testing the release candidate branches.
+  [(#1476)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1476)
+
 - The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
   GitHub now blocks by default in public repositories. Pull requests from forks are skipped and need
   their version updated manually.
