@@ -31,6 +31,7 @@ PennyLane-Lightning high performance simulators include the following backends:
     It notably implements a distributed state-vector simulator based on `MPI <https://www.mpi-forum.org/docs/>`_.
 
 If you're not sure which simulator to use, check out our `PennyLane performance <https://pennylane.ai/performance>`_ page.
+To understand parallelism improvement over multiple cores, see :doc:`dev/parallelism`.
 
 Devices
 *******
@@ -46,12 +47,12 @@ The Lightning ecosystem provides the following devices:
     :name: 'lightning.kokkos'
     :description: A heterogeneous backend state-vector simulator with Kokkos library support.
     :link: lightning_kokkos/device.html
-    
+
 .. title-card::
     :name: 'lightning.amdgpu'
     :description: A heterogeneous backend state-vector simulator based on Lightning-Kokkos specifically for AMD GPUs.
     :link: lightning_amdgpu/device.html
-    
+
 .. title-card::
     :name: 'lightning.gpu'
     :description: A heterogeneous backend state-vector simulator with NVIDIA cuQuantum library support.
@@ -94,6 +95,7 @@ If you are using Lightning for research, please cite:
 
    dev/installation
    dev/docker
+   dev/parallelism
    dev/support
 
 .. toctree::
