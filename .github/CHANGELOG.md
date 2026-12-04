@@ -58,17 +58,14 @@
   compile-time CMake flag rather than a runtime environment variable.
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
-- The documentation now states that the macOS wheels are built without OpenMP, since a bundled `libomp`
-  conflicts with the one in PyTorch's macOS wheels, and explains how to build from source with OpenMP.
-  The macOS wheel workflow now disables OpenMP explicitly instead of passing `LQ_ENABLE_KERNEL_OMP=ON`,
-  which had no effect there.
-  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
-
 <h3>Bug fixes 🐛</h3>
 
 - The Linux and macOS wheels are built with their `CMAKE_ARGS` again, restoring Release builds and,
   in the Linux Lightning-Qubit wheels, the OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`).
   A line break in `CIBW_ENVIRONMENT` had made cibuildwheel drop every variable after `PIP_EXTRA_INDEX_URL`.
+  The macOS wheels stay without OpenMP, as a bundled `libomp` conflicts with PyTorch's; the docs now
+  say so and explain how to build from source with OpenMP. The ARM CUDA wheel workflow also gains a
+  GPU check before the build and GPU diagnostics on failure.
   [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
 
 - The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
@@ -152,10 +149,6 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
-
-- Added a GPU check before the build and GPU diagnostics on failure to the ARM CUDA wheel workflow,
-  to diagnose intermittent CUDA initialization failures on the ARM GPU runners.
-  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
 
 - Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
   PennyLane's differentiation APIs and NumPy for forward data, preparing for

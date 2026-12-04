@@ -84,6 +84,11 @@ that bundle their own, such as PyTorch. To use OpenMP on macOS, build from sourc
     brew install libomp
     CMAKE_ARGS="-DLQ_ENABLE_KERNEL_OMP=ON" pip install -e . --config-settings editable_mode=compat -vv
 
+.. warning::
+
+    Do not use this build in the same process as PyTorch or other packages that ship their own
+    ``libomp``. Two copies of ``libomp`` in one process may cause failure.
+
 See :doc:`/lightning_qubit/development/kernel_tuning` for more on the OpenMP build options.
 
 Compile MSVC (Windows)
