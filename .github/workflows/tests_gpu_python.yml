@@ -89,7 +89,12 @@ jobs:
         if: inputs.lightning-version == 'release'
         run: |
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
 
       - name: Switch to stable build of Lightning
         if: inputs.lightning-version == 'stable'
@@ -108,7 +113,12 @@ jobs:
         run: |
           cd ${{ github.workspace}}/catalyst
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
           git log -1 --format='%H'
           cd ${{ github.workspace }}
 
@@ -187,7 +197,12 @@ jobs:
         run: |
           cd pennylane
           git fetch --all
-          git checkout $(git branch -a --list "origin/v2.*rc*" | sort -V | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v2.*rc*" | sort -V | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v2.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
           python -m pip uninstall -y pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Install Stable PennyLane
