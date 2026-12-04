@@ -117,6 +117,13 @@ Supported operations and observables
 
     </div>
 
+**Multi-threading on CPUs:**
+
+The Linux wheels use the Kokkos OpenMP backend, so gate application, measurements and gradients
+run on several threads. Set the number of threads with ``OMP_NUM_THREADS`` before importing
+PennyLane, or with ``kokkos_args`` on the first device you create. See :doc:`/dev/parallelism`
+for details.
+
 **Distributed simulation with MPI:**
 
 The ``lightning.kokkos`` device supports distributed simulation using the Message Passing Interface (MPI). This enables the simulation of larger quantum circuits by distributing the workload across multiple CPU or GPU compute nodes.
