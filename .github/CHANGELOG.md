@@ -146,7 +146,7 @@
   [(#1474)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1474)
 
 - The PyPI upload workflow can be run manually on a release tag, so pre-releases can be uploaded to PyPI.
-  [(#PR_NUMBER)](https://github.com/PennyLaneAI/pennylane-lightning/pull/PR_NUMBER)
+  [(#1480)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1480)
 
 - Added single workflow to upload release to PyPI.
   [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)
