@@ -135,6 +135,11 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
+  PennyLane's differentiation APIs and NumPy for forward data, preparing for
+  PennyLane's Autograd interface and `qp.numpy` removal.
+  [(#1466)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1466)
+
 - The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
   GitHub now blocks by default in public repositories. Pull requests from forks are skipped and need
   their version updated manually.
