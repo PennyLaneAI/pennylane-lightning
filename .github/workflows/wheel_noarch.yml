@@ -29,7 +29,7 @@ on:
         default: false
 
 concurrency:
-  group: wheel_noarch-${{ github.ref }}
+  group: wheel_noarch-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
