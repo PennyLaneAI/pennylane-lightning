@@ -15,7 +15,9 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <cstdint>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -175,6 +177,41 @@ TEST_CASE("DenseRegister adds and drops qubits", "[DenseRegister]") {
     CHECK(flipped.dropQubit(1) > 0.99);
     CHECK(wide.dropQubit(1) < 1e-24);
     requireSameState(wide, narrow);
+}
+
+TEST_CASE("DenseRegister marginal probabilities match the dense reference",
+          "[DenseRegister]") {
+    std::mt19937 gen{15};
+    const std::size_t num_qubits = 4;
+    DenseRegister<> reg(num_qubits);
+    State state = zeroState(num_qubits);
+    applyRandomRotations(reg, state, 30, gen);
+
+    // Outcome bit i is qubit qubits[i], so {2, 0} puts qubit 2 in bit 0.
+    for (const auto &[qubits, flips] :
+         {std::pair{std::vector<std::size_t>{0, 1, 2, 3}, std::uint64_t{0}},
+          std::pair{std::vector<std::size_t>{2, 0}, std::uint64_t{0}},
+          std::pair{std::vector<std::size_t>{2, 0}, std::uint64_t{1}},
+          std::pair{std::vector<std::size_t>{}, std::uint64_t{0}}}) {
+        std::vector<double> expected(std::size_t{1} << qubits.size(), 0.0);
+        for (std::size_t k = 0; k < state.size(); k++) {
+            std::size_t outcome = 0;
+            for (std::size_t i = 0; i < qubits.size(); i++) {
+                outcome |= ((k >> qubits[i]) & 1U) << i;
+            }
+            expected[outcome ^ flips] += std::norm(state[k]);
+        }
+        const auto actual = reg.marginalProbabilities(qubits, flips);
+        REQUIRE(actual.size() == expected.size());
+        for (std::size_t o = 0; o < expected.size(); o++) {
+            CHECK(std::abs(actual[o] - expected[o]) < 1e-12);
+        }
+    }
+
+    REQUIRE_THROWS_WITH(reg.marginalProbabilities({4}),
+                        ContainsSubstring("out of range"));
+    REQUIRE_THROWS_WITH(reg.marginalProbabilities({0}, 2),
+                        ContainsSubstring("outside the outcomes"));
 }
 
 TEST_CASE("DenseRegister rejects words outside it", "[DenseRegister]") {
