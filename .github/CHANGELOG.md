@@ -150,6 +150,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Test Docker images for v0.46.0b3 RC branch.
+  [(#0000)](https://github.com/PennyLaneAI/pennylane-lightning/pull/0000)
+
 - Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2. The nightly RC workflow
   now builds the newest `vX.Y.Z_rc` branch until its `vX.Y.Z_release` branch or `vX.Y.Z` tag exists.
   [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
