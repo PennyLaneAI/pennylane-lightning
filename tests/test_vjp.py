@@ -18,11 +18,12 @@ Tests for the ``vjp`` method.
 import itertools
 import math
 
+import jax.numpy as jnp
+import numpy as np
 import pennylane2 as qp
 import pytest
 from conftest import LightningDevice as ld
 from conftest import device_name
-from pennylane2 import numpy as np
 from pennylane2.exceptions import QuantumFunctionError
 
 if not ld._CPP_BINARY_AVAILABLE:
@@ -126,7 +127,7 @@ class TestVectorJacobianProduct:
             dev.compute_vjp(tape, dy)
 
     def test_hermitian_expectation(self, dev, tol):
-        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype, requires_grad=False)
+        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype)
         dy = np.array([0.8])
 
         for x in np.linspace(-2 * math.pi, 2 * math.pi, 7):
@@ -139,7 +140,7 @@ class TestVectorJacobianProduct:
             assert np.allclose(vjp, -0.8 * np.sin(x), atol=tol)
 
     def test_hermitian_tensor_expectation(self, dev, tol):
-        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype, requires_grad=False)
+        obs = np.array([[1, 0], [0, -1]], dtype=dev.c_dtype)
         dy = np.array([0.8])
 
         for x in np.linspace(-2 * math.pi, 2 * math.pi, 7):
@@ -244,7 +245,7 @@ class TestVectorJacobianProduct:
     def test_device_vjp(self, seed, tol, dev):
         """Tests that the device vjp method works as expected"""
         rng = np.random.default_rng(seed)
-        params = rng.random(3)
+        params = jnp.asarray(rng.random(3))
 
         def circuit(params):
             qp.RX(params[0], wires=[0])
