@@ -16,27 +16,30 @@ set -e
 # Run them in sequence:
 #
 # 1. Create Release Candidate (creates branches and PRs):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --create_rc
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --create_rc
 #
 # 2. Test Lightning Installation (validates RC build):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --lightning_test
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --lightning_test
 #
 # 3. Create Release (creates GitHub release):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --release
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --release
 #
 # 4. Handle Release Assets (upload wheels and source distributions):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --release_assets
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --release_assets
 #
 # Version flags:
 # -s/--stable_version: Current stable release (e.g., 0.45.0)
-# -r/--release_version: Version being released (e.g., 0.46.0)
-# -n/--next_version: Next development version (e.g., 0.47.0)
+# -r/--release_version: Version being released (e.g., 0.46.0, or a pre-release such as 0.46.0b3)
+# -n/--next_version: Next development version (e.g., 0.47.0). Not used for pre-releases, since main keeps its version
+#
+# Branches are named after the X.Y.Z part of the release version (e.g., v0.46.0_rc for 0.46.0b3),
+# while the tag and the package version use the full release version (e.g., v0.46.0b3).
 #
 # Use the --help option to see all available options.
 
 # Set version numbers
 STABLE_VERSION=0.45.0     # Current stable version | https://github.com/PennyLaneAI/pennylane-lightning/releases
-RELEASE_VERSION=0.46.0    # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
+RELEASE_VERSION=0.46.0b3  # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
 NEXT_VERSION=0.47.0       # Next version to be developed | RELEASE_VERSION + 1
 
 IS_TEST=true
@@ -82,7 +85,7 @@ help(){
     echo ""
     echo "Options:"
     echo "  -s, --stable_version [version]    Specify the stable version. Default $STABLE_VERSION"
-    echo "  -r, --release_version [version]   Specify the release version. Default $RELEASE_VERSION"
+    echo "  -r, --release_version [version]   Specify the release version (X.Y.Z or a pre-release like X.Y.ZbN). Default $RELEASE_VERSION"
     echo "  -n, --next_version [version]      Specify the new version. Default $NEXT_VERSION"
     echo "  -t, --test [bool]                 Run on test version, gh pr create with --dry-run. Default $IS_TEST"
     echo "  --create_rc                       Create a release candidate"
@@ -101,6 +104,9 @@ fi
 
 CHANGELOG_FILE="$ROOT_DIR/.github/CHANGELOG.md"
 PL_VERSION_FILE="$ROOT_DIR/pennylane_lightning/core/_version.py"
+
+# PennyLane2 builds are only published on TestPyPI
+PENNYLANE2_PIP_ARGS="--extra-index-url https://test.pypi.org/simple/"
 
 # Utils functions
 use_dry_run(){
@@ -144,7 +150,8 @@ test_pennylane_version(){
     while IFS= read -r line; do
         backend=$(echo "$line" | awk '{print $2}')
         if [[ " ${backends[*]} " == *" $backend "* ]]; then
-            if [[ "$line" == *"$RELEASE_VERSION"* ]]; then
+            # The RC branch is versioned X.Y.Z-rcN, which pip reports as X.Y.ZrcN
+            if [[ "$line" == *"-${BRANCH_VERSION}rc"* ]]; then
                 echo "✅  Correct version for backend: $backend"
             else
                 echo "❌  Wrong version for backend: $backend"
@@ -156,7 +163,7 @@ test_pennylane_version(){
             echo "Unknown backend: $backend"
             continue
         fi
-    done <<< $(python -c "import pennylane as qp; qp.about(); exit()"  | grep -- '- lightning')
+    done <<< $(python -c "import pennylane2 as qp; qp.about(); exit()"  | grep -- '- lightning')
 
     # If list is not empty, print remaining backends
     if [[ ${#backends[@]} -gt 0 ]]; then
@@ -176,10 +183,12 @@ add_CHANGELOG_entry(){
     local changelog_entry=$1
     local PR_number=$2
 
-sed -i "/<h3>Internal changes ⚙️<\/h3>/a \\
+    # Only the first match, which is the section of the release in progress
+sed -i "0,/<h3>Internal changes ⚙️<\/h3>/{/<h3>Internal changes ⚙️<\/h3>/a \\
 \\
 - $changelog_entry\\
-  [(#${PR_number})](https://github.com/PennyLaneAI/pennylane-lightning/pull/${PR_number})" $CHANGELOG_FILE
+  [(#${PR_number})](https://github.com/PennyLaneAI/pennylane-lightning/pull/${PR_number})
+}" $CHANGELOG_FILE
 }
 
 # Release functions
@@ -194,12 +203,12 @@ create_release_candidate_branch() {
 
     # Create branches
     for branch in base rc; do
-        git checkout -b $(branch_name ${RELEASE_VERSION} ${branch})
+        git checkout -b $(branch_name ${BRANCH_VERSION} ${branch})
         if [ "$LOCAL_TEST" == "false" ]; then
-        git push --set-upstream origin $(branch_name ${RELEASE_VERSION} ${branch})
+        git push --set-upstream origin $(branch_name ${BRANCH_VERSION} ${branch})
         fi
     done
-    git checkout $(branch_name ${RELEASE_VERSION} rc)
+    git checkout $(branch_name ${BRANCH_VERSION} rc)
     if [ "$LOCAL_TEST" == "false" ]; then
         git pull
     fi
@@ -207,22 +216,15 @@ create_release_candidate_branch() {
     # Update lightning version
     sed -i "/__version__/d" $PL_VERSION_FILE
     if [ "$IS_TEST" == "true" ]; then
-        dev_number=$(git show main:$PL_VERSION_FILE | grep "version" | grep -oP 'dev\K[0-9]+')
-        echo '__version__ = "'${RELEASE_VERSION}'-rc0-dev'${dev_number}'"' >> $PL_VERSION_FILE
+        dev_number=$(git show main:${PL_VERSION_FILE#${ROOT_DIR}/} | grep "version" | grep -oP 'dev\K[0-9]+')
+        echo '__version__ = "'${BRANCH_VERSION}'-rc0-dev'${dev_number}'"' >> $PL_VERSION_FILE
     else
-        echo '__version__ = "'${RELEASE_VERSION}'-rc0"' >> $PL_VERSION_FILE
+        echo '__version__ = "'${BRANCH_VERSION}'-rc0"' >> $PL_VERSION_FILE
     fi
-    sed -i "s|Release ${RELEASE_VERSION}-dev (development release)|Release ${RELEASE_VERSION}|g" $CHANGELOG_FILE
+    sed -i "s|Release ${BRANCH_VERSION}-dev (development release)|Release ${RELEASE_VERSION}|g" $CHANGELOG_FILE
 
     git add $PL_VERSION_FILE $CHANGELOG_FILE
     git commit -m "Create v${RELEASE_VERSION} RC branch."
-
-    # Update PennyLane dependency
-    pushd $ROOT_DIR
-    sed -i "s|pennylane.git@main|pennylane.git@v${RELEASE_VERSION}-rc0|g" pyproject.toml
-    git add pyproject.toml
-    popd
-    git commit -m "Target PennyLane v${RELEASE_VERSION}-rc0 in pyproject.toml."
 
     # Update Catalyst dependency
     last_catalyst_commit=$(git ls-remote git@github.com:PennyLaneAI/catalyst.git HEAD | cut -f 1)
@@ -231,21 +233,21 @@ create_release_candidate_branch() {
     git commit -m "Set Catalyst dependency in cmake to commit ${last_catalyst_commit}."
 
     if [ "$LOCAL_TEST" == "false" ]; then
-    git push --set-upstream origin $(branch_name ${RELEASE_VERSION} rc)
+    git push --set-upstream origin $(branch_name ${BRANCH_VERSION} rc)
     fi
 }
 
 create_release_candidate_PR(){
     # Create a PR for the release candidate branch
 
-    git checkout $(branch_name ${RELEASE_VERSION} rc)
+    git checkout $(branch_name ${BRANCH_VERSION} rc)
     if [ "$LOCAL_TEST" == "false" ]; then
     git pull
     gh pr create $(use_dry_run) \
         --title "Create v${RELEASE_VERSION} RC branch" \
         --body "v${RELEASE_VERSION} RC branch. This PR was created by an automated script." \
-        --head $(branch_name ${RELEASE_VERSION} rc) \
-        --base $(branch_name ${RELEASE_VERSION} base) \
+        --head $(branch_name ${BRANCH_VERSION} rc) \
+        --base $(branch_name ${BRANCH_VERSION} base) \
         --label 'do not merge','ci:build_wheels','ci:use-multi-gpu-runner','ci:use-gpu-runner','urgent'
     fi
 }
@@ -255,24 +257,30 @@ create_docker_PR(){
 
     git checkout main
     git pull origin main
-    git checkout -b $(branch_name ${RELEASE_VERSION} docker)
+    git checkout -b $(branch_name ${BRANCH_VERSION} docker)
 
-    sed -i "s|v${STABLE_VERSION}|v${RELEASE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    # PennyLane and Lightning versions differ, so the PennyLane RC branch has to be set by hand
+    sed -i "s|lightning-version: v[^ ]*_rc|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
 
     git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
-    git commit -m "Update compat-docker-release.yml to use v${RELEASE_VERSION}"
+    # Already up to date when an earlier pre-release of the same version updated it
+    if ! git diff --cached --quiet; then
+        git commit -m "Update compat-docker-release.yml to use v${BRANCH_VERSION}_rc"
+    fi
 
     add_CHANGELOG_entry "Test Docker images for v${RELEASE_VERSION} RC branch." "0000"
     git add $CHANGELOG_FILE
     git commit -m "Add CHANGELOG entry for Docker test"
 
+    echo "⚠️  Set pennylane-version in compat-docker-release.yml to the PennyLane RC branch"
+
     if [ "$LOCAL_TEST" == "false" ]; then
-    git push --set-upstream origin $(branch_name ${RELEASE_VERSION} docker)
+    git push --set-upstream origin $(branch_name ${BRANCH_VERSION} docker)
 
     gh pr create $(use_dry_run) \
         --title "Docker test for v${RELEASE_VERSION} RC branch" \
-        --body "Docker test for v${RELEASE_VERSION} RC branch. This PR was created by an automated script." \
-        --head $(branch_name ${RELEASE_VERSION} docker) \
+        --body "Docker test for v${RELEASE_VERSION} RC branch. Set \`pennylane-version\` in \`compat-docker-release.yml\` to the PennyLane RC branch before merging. This PR was created by an automated script." \
+        --head $(branch_name ${BRANCH_VERSION} docker) \
         --base main \
         --label 'urgent'
     fi
@@ -322,7 +330,7 @@ create_version_bump_PR(){
 
     git checkout main
     git pull origin main
-    git checkout -b $(branch_name ${RELEASE_VERSION} bump)
+    git checkout -b $(branch_name ${BRANCH_VERSION} bump)
 
     # Update lightning version
     sed -i "/__version__/d" $PL_VERSION_FILE
@@ -336,12 +344,12 @@ create_version_bump_PR(){
     git commit -m "Bump version to v${NEXT_VERSION}."
 
     if [ "$LOCAL_TEST" == "false" ]; then
-    git push --set-upstream origin $(branch_name ${RELEASE_VERSION} bump)
+    git push --set-upstream origin $(branch_name ${BRANCH_VERSION} bump)
 
     gh pr create $(use_dry_run) \
         --title "Bump version to v${NEXT_VERSION}-dev" \
         --body "Bump version to v${NEXT_VERSION}-dev. This PR was created by an automated script." \
-        --head $(branch_name ${RELEASE_VERSION} bump) \
+        --head $(branch_name ${BRANCH_VERSION} bump) \
         --base main \
         --label 'ci:build_wheels','ci:use-multi-gpu-runner','ci:use-gpu-runner','urgent'
     fi
@@ -363,7 +371,7 @@ create_version_bump_PR(){
         cat $CHANGELOG_FILE
     } > ${ROOT_DIR}/temp_changelog.md && mv ${ROOT_DIR}/temp_changelog.md $CHANGELOG_FILE
 
-    sed -i "s|Release ${RELEASE_VERSION}-dev (development release)|Release ${RELEASE_VERSION}|g" $CHANGELOG_FILE
+    sed -i "s|Release ${BRANCH_VERSION}-dev (development release)|Release ${RELEASE_VERSION}|g" $CHANGELOG_FILE
 
     git add $CHANGELOG_FILE
     git commit -m "Update CHANGELOG.md with new version entry."
@@ -377,14 +385,14 @@ create_version_bump_PR(){
     git commit -m "Set rng_salt to v${RELEASE_VERSION} in tests/pytest.ini and mpitests/pytest.ini."
 
     if [ "$LOCAL_TEST" == "false" ]; then
-    git push origin $(branch_name ${RELEASE_VERSION} bump)
+    git push origin $(branch_name ${BRANCH_VERSION} bump)
     fi
 }
 
 test_install_lightning(){
     # Test Lightning installation
 
-    git checkout $(branch_name ${RELEASE_VERSION} rc)
+    git checkout $(branch_name ${BRANCH_VERSION} rc)
     if [ "$LOCAL_TEST" == "false" ]; then
         git pull
     fi
@@ -393,7 +401,7 @@ test_install_lightning(){
     pip install --group dev
     for backend in qubit gpu kokkos amdgpu; do
         PL_BACKEND=lightning_${backend} python ${ROOT_DIR}/scripts/configure_pyproject_toml.py
-        PL_BACKEND=lightning_${backend} python -m pip install . -v
+        PL_BACKEND=lightning_${backend} python -m pip install ${PENNYLANE2_PIP_ARGS} . -v
     done
 
     # Test import
@@ -404,7 +412,7 @@ test_install_lightning(){
     # Lightning Kokkos and MPI
     pip uninstall -y pennylane_lightning_kokkos
     PL_BACKEND="lightning_kokkos" python ${ROOT_DIR}/scripts/configure_pyproject_toml.py
-    CMAKE_ARGS="-DENABLE_MPI=ON -DKokkos_ENABLE_CUDA=OFF -DKokkos_ENABLE_OPENMP=ON" python -m pip install . -v
+    CMAKE_ARGS="-DENABLE_MPI=ON -DKokkos_ENABLE_CUDA=OFF -DKokkos_ENABLE_OPENMP=ON" python -m pip install ${PENNYLANE2_PIP_ARGS} . -v
 
     # Test import
     is_installed_kokkos_mpi=$(test_pennylane_version | grep lightning.kokkos)
@@ -412,7 +420,7 @@ test_install_lightning(){
     # Lightning GPU with MPI
     pip uninstall -y pennylane_lightning_gpu
     PL_BACKEND="lightning_gpu" python ${ROOT_DIR}/scripts/configure_pyproject_toml.py
-    CMAKE_ARGS="-DENABLE_MPI=ON" python -m pip install . -v
+    CMAKE_ARGS="-DENABLE_MPI=ON" python -m pip install ${PENNYLANE2_PIP_ARGS} . -v
 
     # Test import
     is_installed_gpu_mpi=$(test_pennylane_version| grep lightning.gpu)
@@ -429,7 +437,7 @@ test_install_lightning(){
 download_artifacts_gh(){
     # Download the artifacts from the GitHub Actions runs
 
-    wheels_runners=$(gh run list --branch $(branch_name ${RELEASE_VERSION} rc) \
+    wheels_runners=$(gh run list --branch $(branch_name ${BRANCH_VERSION} rc) \
         --json status,workflowName,databaseId | jq '.[] | select(.workflowName | contains("Wheel"))')
 
     completed_runners=$(echo "$wheels_runners" | jq -r '. | select(.status == "completed") | .databaseId')
@@ -464,21 +472,21 @@ test_wheels_for_unwanted_libraries(){
 create_release_branch(){
     # Create the release branch
 
-    git checkout $(branch_name ${RELEASE_VERSION} rc)
+    git checkout $(branch_name ${BRANCH_VERSION} rc)
 
     if [ "$LOCAL_TEST" == "false" ]; then
     git pull
-    gh pr comment $(branch_name ${RELEASE_VERSION} rc) \
-        --body "Forked as v${RELEASE_VERSION}_release to be released with tag v${RELEASE_VERSION}"
+    gh pr comment $(branch_name ${BRANCH_VERSION} rc) \
+        --body "Forked as v${BRANCH_VERSION}_release to be released with tag v${RELEASE_VERSION}"
     fi
 
     # Create the release branch
-    git checkout -b $(branch_name ${RELEASE_VERSION} release)
+    git checkout -b $(branch_name ${BRANCH_VERSION} release)
 
     # Update version
     sed -i "/__version__/d" $PL_VERSION_FILE
     if [ "$IS_TEST" == "true" ]; then
-        echo '__version__ = "'${RELEASE_VERSION}'-alpha"' >> $PL_VERSION_FILE
+        echo '__version__ = "'${BRANCH_VERSION}'-alpha"' >> $PL_VERSION_FILE
     else
         echo '__version__ = "'${RELEASE_VERSION}'"' >> $PL_VERSION_FILE
     fi
@@ -486,18 +494,24 @@ create_release_branch(){
     git add $PL_VERSION_FILE
     git commit -m "Pre-release updates"
     if [ "$LOCAL_TEST" == "false" ]; then
-    git push --set-upstream origin $(branch_name ${RELEASE_VERSION} release)
+    git push --set-upstream origin $(branch_name ${BRANCH_VERSION} release)
     fi
 }
 
 create_GitHub_release(){
     # Create the GitHub release as draft
-    git checkout $(branch_name ${RELEASE_VERSION} release)
+    git checkout $(branch_name ${BRANCH_VERSION} release)
     if [ "$LOCAL_TEST" == "false" ]; then
         git pull
     fi
 
     create_release_notes
+
+    # Pre-releases are marked as such so they never replace the stable release as "Latest"
+    release_type_flag="--latest"
+    if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
+        release_type_flag="--prerelease"
+    fi
 
     # Create tag
     git tag -a "$(branch_name ${RELEASE_VERSION})" -m "Release ${RELEASE_VERSION}"
@@ -505,12 +519,22 @@ create_GitHub_release(){
     git push origin "$(branch_name ${RELEASE_VERSION})"
 
     gh release create $(branch_name ${RELEASE_VERSION}) \
-        --target $(branch_name ${RELEASE_VERSION} release) \
+        --target $(branch_name ${BRANCH_VERSION} release) \
         --title "Release ${RELEASE_VERSION}" \
         --notes-file ${ROOT_DIR}/release_notes.md \
-        --draft --latest
+        --draft ${release_type_flag}
     fi
     rm ${ROOT_DIR}/release_notes.md
+
+    # upload_wheel_to_pypi.yml only runs on the "released" event, which GitHub does not send for pre-releases
+    if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
+        echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it and upload the wheels with:"
+        echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
+        echo "    gh workflow run upload_wheel_to_pypi.yml --ref $(branch_name ${RELEASE_VERSION})"
+    else
+        echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it with:"
+        echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
+    fi
 }
 
 download_release_artifacts_gh(){
@@ -535,7 +559,7 @@ download_release_artifacts_gh(){
 create_sdist(){
     # Create the source distribution
 
-    git checkout $(branch_name ${RELEASE_VERSION} "release")
+    git checkout $(branch_name ${BRANCH_VERSION} "release")
     if [ "$LOCAL_TEST" == "false" ]; then
         git pull
     fi
@@ -559,57 +583,60 @@ upload_release_assets_gh(){
 create_merge_PR(){
     # Create the merge branch to merge the RC into main and bump the version with NEXT_VERSION-dev
 
-    git checkout $(branch_name ${RELEASE_VERSION} "release")
+    git checkout $(branch_name ${BRANCH_VERSION} "release")
     if [ "$LOCAL_TEST" == "false" ]; then
         git pull
     fi
-    git checkout -b $(branch_name ${RELEASE_VERSION} "rc_merge")
+    git checkout -b $(branch_name ${BRANCH_VERSION} "rc_merge")
 
-    pushd $ROOT_DIR
-    sed -i "s|pennylane.git@v${RELEASE_VERSION}-rc0|pennylane.git@main|g" pyproject.toml
-    git add pyproject.toml
-    popd
-    git commit -m "Target PennyLane main in pyproject.toml."
-
-    sed -i "/__version__/d" $PL_VERSION_FILE
-    if [ "$IS_TEST" == "true" ]; then
-        echo '__version__ = "'${NEXT_VERSION}'-alpha1-dev0"' >> $PL_VERSION_FILE
+    if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
+        merge_target="v${NEXT_VERSION}-dev"
+        sed -i "/__version__/d" $PL_VERSION_FILE
+        if [ "$IS_TEST" == "true" ]; then
+            echo '__version__ = "'${NEXT_VERSION}'-alpha1-dev0"' >> $PL_VERSION_FILE
+        else
+            echo '__version__ = "'${NEXT_VERSION}'-dev0"' >> $PL_VERSION_FILE
+        fi
+        git add $PL_VERSION_FILE
+        git commit -m "Bump version to ${NEXT_VERSION}-dev0"
     else
-        echo '__version__ = "'${NEXT_VERSION}'-dev0"' >> $PL_VERSION_FILE
+        # main kept its version and its development CHANGELOG section during the pre-release
+        merge_target="main"
+        git fetch origin main
+        git checkout origin/main -- $PL_VERSION_FILE
+        sed -i "s|^# Release ${RELEASE_VERSION}$|# Release ${BRANCH_VERSION}-dev (development release)|" $CHANGELOG_FILE
+        git add $PL_VERSION_FILE $CHANGELOG_FILE
+        git commit -m "Restore the main version and development CHANGELOG section"
     fi
-    git add $PL_VERSION_FILE
-    git commit -m "Bump version to ${NEXT_VERSION}-dev0"
 
     sed -i 's/set(CATALYST_GIT_TAG *"[^"]*" *CACHE STRING "GIT_TAG value to build Catalyst")/set(CATALYST_GIT_TAG "main" CACHE STRING "GIT_TAG value to build Catalyst")/' ${ROOT_DIR}/cmake/support_catalyst.cmake
     git add ${ROOT_DIR}/cmake/support_catalyst.cmake
     git commit -m "Restore Catalyst GIT_TAG to main"
 
-    for i in release stable; do
-        sed -i "s|v${STABLE_VERSION}|v${RELEASE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-${i}.yml
-        git add ${ROOT_DIR}/.github/workflows/compat-docker-${i}.yml
-    done
-    git commit -m "Update Docker workflows for new release version"
-
-    # Update PennyLane minimum version (may be unneeded, but good to have as a reminder)
-    sed -i "s/pennylane>=v\?[0-9\.]\+/pennylane>=${RELEASE_VERSION%??}/" ${ROOT_DIR}/scripts/configure_pyproject_toml.py
-    sed -i "s/pennylane>=v\?[0-9\.]\+/pennylane>=${RELEASE_VERSION%??}/" ${ROOT_DIR}/pyproject.toml
-
-    git add ${ROOT_DIR}/scripts/configure_pyproject_toml.py
-    git add ${ROOT_DIR}/pyproject.toml
-
-    git commit -m "Update minimum PennyLane version to ${RELEASE_VERSION%??}"
+    # PennyLane and Lightning versions differ, so the PennyLane versions have to be set by hand
+    sed -i "s|lightning-version: v[^ ]*_rc|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    # The stable CI still targets Classic PennyLane, so a pre-release does not replace the stable version
+    if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
+        sed -i "s|lightning-version: v[^ ]*|lightning-version: v${RELEASE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
+        git add ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
+    fi
+    if ! git diff --cached --quiet; then
+        git commit -m "Update Docker workflows for new release version"
+    fi
+    echo "⚠️  Check pennylane-version in compat-docker-release.yml and compat-docker-stable.yml"
 
     # Create a PR to merge the RC into main
     if [ "$LOCAL_TEST" == "true" ]; then
         PR_number="0000"
     else
 
-        git push --set-upstream origin $(branch_name ${RELEASE_VERSION} "rc_merge")
+        git push --set-upstream origin $(branch_name ${BRANCH_VERSION} "rc_merge")
 
         gh pr create $(use_dry_run) \
-        --title "Merge RC v${RELEASE_VERSION}_rc to v${NEXT_VERSION}-dev" \
+        --title "Merge RC v${BRANCH_VERSION}_rc to ${merge_target}" \
         --body "v${RELEASE_VERSION} RC merge branch. This PR was created by an automated script." \
-        --head $(branch_name ${RELEASE_VERSION} "rc_merge") \
+        --head $(branch_name ${BRANCH_VERSION} "rc_merge") \
         --base main \
         --label 'ci:build_wheels','ci:use-multi-gpu-runner','ci:use-gpu-runner','urgent'
 
@@ -621,7 +648,7 @@ create_merge_PR(){
     git commit -m "Add CHANGELOG entry for RC merge"
 
     if [ "$LOCAL_TEST" == "false" ]; then
-        git push origin $(branch_name ${RELEASE_VERSION} "rc_merge")
+        git push origin $(branch_name ${BRANCH_VERSION} "rc_merge")
     fi
 }
 
@@ -697,8 +724,17 @@ if [ "$IS_TEST" == "false" ]; then
     LOCAL_TEST=false
 fi
 
+if ! [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
+    echo "Invalid release version '${RELEASE_VERSION}'. Use X.Y.Z or a pre-release such as X.Y.ZbN."
+    exit 1
+fi
+
+# The CI workflows look for vX.Y.Z_rc branches, so pre-releases keep the X.Y.Z branch names
+BRANCH_VERSION=$(echo "${RELEASE_VERSION}" | sed -E 's/(a|b|rc)[0-9]+$//')
+
 echo "STABLE_VERSION: $STABLE_VERSION"
 echo "RELEASE_VERSION: $RELEASE_VERSION"
+echo "BRANCH_VERSION: $BRANCH_VERSION"
 echo "NEXT_VERSION: $NEXT_VERSION"
 echo "IS_TEST: $IS_TEST"
 echo "CREATE_RC: $CREATE_RC"
@@ -706,12 +742,22 @@ echo "LIGHTNING_TEST: $LIGHTNING_TEST"
 echo "RELEASE_ACTION: $RELEASE_ACTION"
 echo "RELEASE_ASSETS: $RELEASE_ASSETS"
 
+# Abort before any branch is pushed if the release tag is already taken
+if [ "$CREATE_RC" == "true" ] || [ "$RELEASE_ACTION" == "true" ]; then
+    if git ls-remote --exit-code --tags origin "refs/tags/$(branch_name ${RELEASE_VERSION})" > /dev/null; then
+        echo "Tag $(branch_name ${RELEASE_VERSION}) already exists on origin. Choose another release version."
+        exit 1
+    fi
+fi
 
 if [ "$CREATE_RC" == "true" ]; then
     create_release_candidate_branch
     create_release_candidate_PR
     create_docker_PR
-    create_version_bump_PR
+    # Like PennyLane and Catalyst, main keeps its X.Y.Z-devN version during a pre-release
+    if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
+        create_version_bump_PR
+    fi
     git checkout main
     git pull origin main
 fi
