@@ -248,6 +248,48 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
     }
 
     /**
+     * @brief The probability of each outcome of measuring register qubits
+     * `qubits` in the computational basis, with bit i of an outcome the
+     * outcome of qubits[i] and the outcome index xored with `flips`.
+     */
+    [[nodiscard]] auto
+    marginalProbabilities(const std::vector<std::size_t> &qubits,
+                          std::uint64_t flips = 0) const
+        -> std::vector<double> {
+        PL_ABORT_IF(qubits.size() > num_qubits_,
+                    "More qubits than the dense register holds");
+        PL_ABORT_IF(flips >> qubits.size() != 0,
+                    "The flips act outside the outcomes");
+        Kokkos::Array<std::size_t, max_register_qubits> positions{};
+        for (std::size_t i = 0; i < qubits.size(); i++) {
+            PL_ABORT_IF_NOT(qubits[i] < num_qubits_,
+                            "Qubit index out of range");
+            positions[i] = qubits[i];
+        }
+        const std::size_t count = qubits.size();
+        auto amplitudes = amplitudes_;
+        Kokkos::View<double *, MemorySpace> table("dense_marginal",
+                                                  std::size_t{1} << count);
+        Kokkos::parallel_for(
+            "DenseRegister::marginalProbabilities",
+            Policy(0, amplitudes.size()), KOKKOS_LAMBDA(std::size_t k) {
+                std::uint64_t outcome = 0;
+                for (std::size_t i = 0; i < count; i++) {
+                    outcome |=
+                        static_cast<std::uint64_t>((k >> positions[i]) & 1U)
+                        << i;
+                }
+                const double weight = Kokkos::abs(amplitudes(k));
+                Kokkos::atomic_add(&table(outcome ^ flips), weight * weight);
+            });
+        std::vector<double> result(table.size());
+        using HostView = Kokkos::View<double *, Kokkos::HostSpace,
+                                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+        Kokkos::deep_copy(HostView(result.data(), result.size()), table);
+        return result;
+    }
+
+    /**
      * @brief Append a qubit in |0>, as the new highest bit.
      */
     void addQubit() {
