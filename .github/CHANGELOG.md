@@ -30,7 +30,9 @@
   shrinks again at measurements, when rotations about one axis sum to a Clifford angle, and when a
   dense check finds a stabilizer. The device options `max_dense_qubits`, `recompression` and
   `dense_checks` bound the register and pick how it shrinks; a program whose register would pass
-  `max_dense_qubits` fails with an error that says how to run it instead.
+  `max_dense_qubits` fails with an error that says how to run it instead. `recompression` defaults
+  to `"t2"`; `"none"`, `"t1"` and `"auto"`, which picks a policy by a dry run of each, remain
+  available.
   [(#1439)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1439)
 
 <h3>Improvements 🛠</h3>

@@ -196,7 +196,7 @@ const std::vector<HybridOptions> all_options{
     {.recompression = Recompression::T2, .dense_checks = false},
     {.recompression = Recompression::None},
     {.recompression = Recompression::T2},
-    {},
+    {.recompression = std::nullopt},
 };
 
 auto describe(const HybridOptions &options) -> std::string {
@@ -448,7 +448,9 @@ TEST_CASE("Fusion reaches the true register size on gate-level QFT",
         CHECK(t2.report().fusion_demotions > 0);
 
         // The dry run predicts t2's sizes exactly and picks it.
-        auto chosen = runOn(circuit, num_qubits, {.dense_checks = false}, gen);
+        auto chosen =
+            runOn(circuit, num_qubits,
+                  {.recompression = std::nullopt, .dense_checks = false}, gen);
         chosen.flush();
         const auto report = chosen.report();
         CHECK(report.recompression == Recompression::T2);
@@ -601,4 +603,17 @@ TEST_CASE("Hybrid method options are checked", "[Hybrid]") {
                         ContainsSubstring("Unknown recompression"));
     CHECK(Planner::parseRecompression("auto") == std::nullopt);
     CHECK(Planner::parseRecompression("t1") == Recompression::T1);
+}
+
+TEST_CASE("The default policy is t2 without dry runs", "[Hybrid]") {
+    // A QFT has rotations and no measurements, so auto would dry-run it.
+    std::mt19937 gen{112};
+    CHECK(HybridOptions{}.recompression == Recompression::T2);
+    auto core = runOn(qft(4), 4, {}, gen);
+    core.flush();
+    const auto report = core.report();
+    CHECK(report.recompression == Recompression::T2);
+    CHECK_FALSE(report.predicted_peak.has_value());
+    CHECK_FALSE(report.predicted_final.has_value());
+    CHECK(report.peak_dense_qubits == 1);
 }

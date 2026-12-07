@@ -43,8 +43,12 @@ class LightningCliffish(Device):
             with, or iterable that contains unique labels for the wires
         max_dense_qubits (int): the largest dense register, in qubits. A register of
             n qubits holds 2^n complex amplitudes.
-        recompression (str): how the register shrinks without reading amplitudes:
-            ``"none"``, ``"t1"``, ``"t2"``, or ``"auto"`` to choose by a dry run.
+        recompression (str): how the register shrinks without reading amplitudes.
+            ``"t2"`` (default) fuses rotations at any angle about one axis of a
+            freshly promoted qubit, and demotes it once their sum is a Clifford angle;
+            ``"t1"`` fuses only rotations by pi/8; ``"none"`` demotes only at
+            measurements; ``"auto"`` picks one of these per window by a dry run of
+            each, which repeats the Clifford work about three times.
         dense_checks (bool): whether to look for stabilizers of the register during
             the run and before each output, and fold them back into the tableau.
     """
@@ -58,7 +62,7 @@ class LightningCliffish(Device):
         wires=None,
         *,
         max_dense_qubits: int = 24,
-        recompression: str = "auto",
+        recompression: str = "t2",
         dense_checks: bool = True,
     ):
         if recompression not in self._RECOMPRESSION:

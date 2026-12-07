@@ -142,8 +142,10 @@ inline auto parseRecompression(const std::string &name)
 struct HybridOptions {
     /// The largest dense register; a program that needs more fails.
     std::size_t max_dense_qubits{24};
-    /// The re-compression policy, or empty to choose it by a dry run.
-    std::optional<Recompression> recompression{};
+    /// The re-compression policy, or empty to choose it by a dry run of
+    /// each policy per window ("auto"), which costs about three extra
+    /// replays of the tableau.
+    std::optional<Recompression> recompression{Recompression::T2};
     /// Whether to run dense checks: trigger 4 and the check before outputs.
     bool dense_checks{true};
 };

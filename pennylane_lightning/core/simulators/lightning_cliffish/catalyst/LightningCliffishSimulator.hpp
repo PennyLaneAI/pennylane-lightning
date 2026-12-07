@@ -72,7 +72,8 @@ class LightningCliffishSimulator final
   public:
     /**
      * @param kwargs The device's keyword arguments: max_dense_qubits,
-     * recompression ("auto", "none", "t1" or "t2") and dense_checks.
+     * recompression ("t2" by default, "t1", "none" or "auto") and
+     * dense_checks.
      */
     explicit LightningCliffishSimulator(const std::string &kwargs = "{}");
     ~LightningCliffishSimulator() noexcept = default;
