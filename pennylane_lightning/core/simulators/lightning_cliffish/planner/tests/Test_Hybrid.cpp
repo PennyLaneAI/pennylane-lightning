@@ -323,6 +323,58 @@ TEST_CASE("Released qubits leave the dense register and are reused",
                    expectation(state, PauliWord::fromString("XXX"))) < 1e-12);
 }
 
+TEST_CASE("Releases are judged on the whole hybrid state", "[Hybrid]") {
+    // After H on both qubits and IsingZZ(theta), qubit 1 has the Bloch
+    // vector (cos theta, 0, 0): it is entangled unless theta is a multiple
+    // of pi.
+    std::mt19937 gen{113};
+    auto zz = [](double theta) {
+        return std::vector<Op>{gate("Hadamard", {0}), gate("Hadamard", {1}),
+                               gate("IsingZZ", {0, 1}, {theta})};
+    };
+    auto released = [&](const std::vector<Op> &circuit,
+                        const HybridOptions &options) {
+        auto core = runOn(circuit, 2, options, gen);
+        core.release(1);
+        return core;
+    };
+    for (const auto &options : all_options) {
+        INFO(describe(options));
+        {
+            INFO("An entangled release fails");
+            auto core = released(zz(M_PI / 2 - 0.1), options);
+            CHECK_THROWS_WITH(core.probabilities({0}),
+                              ContainsSubstring("cannot release qubit 1"));
+        }
+        {
+            INFO("A partially entangled release fails");
+            auto core = released(zz(0.3), options);
+            CHECK_THROWS_WITH(core.probabilities({0}),
+                              ContainsSubstring("cannot release qubit 1"));
+        }
+        {
+            // RY(0.3) RY(pi/2 - 0.3) H takes qubit 0 from |0> back to |0>,
+            // so the CNOT leaves both qubits in |0>.
+            INFO("An unentangled qubit in an entangled frame is released");
+            auto core = released({gate("RY", {0}, {0.3}),
+                                  gate("RY", {0}, {M_PI / 2 - 0.3}),
+                                  gate("Hadamard", {0}), gate("CNOT", {0, 1})},
+                                 options);
+            CHECK_NOTHROW(core.flush());
+            CHECK(std::abs(core.expectation("Z", {0}) - 1) < 1e-12);
+        }
+        {
+            INFO("A non-stabilizer product state is released");
+            auto core = released(
+                {gate("RY", {0}, {0.4}), gate("Hadamard", {1}), gate("T", {1})},
+                options);
+            CHECK_NOTHROW(core.flush());
+            CHECK(std::abs(core.expectation("Z", {0}) - std::cos(0.4)) < 1e-12);
+            CHECK(std::abs(core.expectation("X", {0}) - std::sin(0.4)) < 1e-12);
+        }
+    }
+}
+
 TEST_CASE("Variances of Pauli sums on the dense register", "[Hybrid]") {
     std::mt19937 gen{105};
     const std::size_t num_qubits = 3;

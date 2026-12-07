@@ -176,6 +176,10 @@ inline constexpr double stabilizer_tolerance = 1e-12;
 /// A demoted qubit may hold at most this much weight outside |0>.
 inline constexpr double demotion_leak_tolerance = 1e-6;
 
+/// A released qubit's Bloch vector may be at most this much short of unit
+/// length squared.
+inline constexpr double release_tolerance = 1e-10;
+
 /**
  * @brief Conjugate `word` by exp(-i quarter_turns pi/4 R).
  *
@@ -265,6 +269,25 @@ class HybridMethod {
         PauliWord word(engine_->numQubits());
         word.set(slot, pauli);
         return word;
+    }
+
+    /**
+     * @brief Exact expectation of a Hermitian word on the engine's qubits
+     * now, which may be fewer than the plan's.
+     */
+    [[nodiscard]] auto currentExpectation(const PauliWord &pauli) const
+        -> double {
+        if (active_.empty()) {
+            return engine_->expectation(pauli);
+        }
+        PauliWord word = engine_->pullBack(pauli);
+        if (!reduce(word).empty()) {
+            return 0.0;
+        }
+        if (activeSupport(word).empty()) {
+            return word.phaseExponent() == 0 ? 1.0 : -1.0;
+        }
+        return register_.expectation(densePauli(word));
     }
 
     /// The gate `name` on virtual qubits, as rotations.
@@ -1034,18 +1057,18 @@ class HybridMethod {
                     step_measure->pauli, step_measure->forced_outcome, gen);
             } else {
                 const auto &reset = std::get<ResetStep>(step);
-                if (reset.released.has_value()) {
-                    bool disentangled = false;
+                // The whole state is pure, so the qubit is unentangled
+                // exactly when its Bloch vector has unit length. A dry run
+                // has no amplitudes to judge by.
+                if (reset.released.has_value() && !frame_only_) {
+                    double length_squared = 0.0;
                     for (const char pauli : {'X', 'Y', 'Z'}) {
-                        PauliWord word(engine_->numQubits());
-                        word.set(reset.slot, pauli);
-                        if (engine_->expectation(word) != 0) {
-                            disentangled = true;
-                            break;
-                        }
+                        const double value =
+                            currentExpectation(singleWord(reset.slot, pauli));
+                        length_squared += value * value;
                     }
-                    PL_ABORT_IF_NOT(
-                        disentangled,
+                    PL_ABORT_IF(
+                        length_squared < 1 - release_tolerance,
                         "lightning.cliffish cannot release qubit " +
                             std::to_string(*reset.released) +
                             ": it is entangled with other qubits. Measure "
@@ -1077,17 +1100,7 @@ class HybridMethod {
     [[nodiscard]] auto expectationOf(const PauliWord &pauli) const -> double {
         PL_ABORT_IF_NOT(planned_width_ == engine_->numQubits(),
                         "Every lowered plan must run before an output");
-        if (active_.empty()) {
-            return engine_->expectation(pauli);
-        }
-        PauliWord word = engine_->pullBack(pauli);
-        if (!reduce(word).empty()) {
-            return 0.0;
-        }
-        if (activeSupport(word).empty()) {
-            return word.phaseExponent() == 0 ? 1.0 : -1.0;
-        }
-        return register_.expectation(densePauli(word));
+        return currentExpectation(pauli);
     }
 
     /**
