@@ -32,6 +32,10 @@
 
 <h3>Breaking changes 💔</h3>
 
+- The `"tree-traversal"` and `"device"` mid-circuit measurement methods have been removed from
+  Lightning devices. Use `mcm_method="deferred"` or `mcm_method="one-shot"` instead.
+  [(#1465)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1465)
+
 - Development builds now require `pennylane2>=2.0.0.dev0` and register devices under
   `pennylane2.plugins`. Use `import pennylane2 as qp` and `pl2-device-test`.
   Lightning package names and versions are unchanged; these builds do not support Classic PennyLane.
@@ -50,11 +54,30 @@
 
 <h3>Documentation 📝</h3>
 
+- Added a "Multi-threading on CPUs" page explaining which Lightning workloads run in parallel,
+  how to set the number of threads, and which settings suit small circuits, large circuits and
+  gradients. The `lightning.qubit` device page now describes `batch_obs=True` correctly (it splits
+  Hamiltonians across threads and uses more memory, rather than saving memory), and its
+  `OMP_NUM_THREADS` examples no longer assign an integer to `os.environ`.
+  [(#1478)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1478)
+
 - Corrected the kernel tuning documentation to clarify that `LQ_ENABLE_KERNEL_OMP` is a
   compile-time CMake flag rather than a runtime environment variable.
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
 <h3>Bug fixes 🐛</h3>
+
+- The Linux and macOS wheels are built with their `CMAKE_ARGS` again, restoring Release builds and,
+  in the Linux Lightning-Qubit wheels, the OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`).
+  A line break in `CIBW_ENVIRONMENT` had made cibuildwheel drop every variable after `PIP_EXTRA_INDEX_URL`.
+  The macOS wheels stay without OpenMP, as a bundled `libomp` conflicts with PyTorch's; the docs now
+  say so and explain how to build from source with OpenMP. The ARM CUDA wheel workflow also gains a
+  GPU check before the build and GPU diagnostics on failure.
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
+
+- The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
+  TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
+  [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
 
 - Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for 
   state-vector transfers in permutation cycles involving more than two ranks.
@@ -133,6 +156,29 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
+
+- Test Docker images for v0.46.0b3 RC branch.
+  [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
+
+- The test workflows now use PennyLane2 when testing the release candidate branches.
+  [(#1476)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1476)
+  
+- Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2. The nightly RC workflow
+  now builds the newest `vX.Y.Z_rc` branch until its `vX.Y.Z_release` branch or `vX.Y.Z` tag exists.
+  [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
+
+- Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
+  PennyLane's differentiation APIs and NumPy for forward data, preparing for
+  PennyLane's Autograd interface and `qp.numpy` removal.
+  [(#1466)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1466)
+
+- The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
+  GitHub now blocks by default in public repositories. Pull requests from forks are skipped and need
+  their version updated manually.
+  [(#1474)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1474)
+
+- Added single workflow to upload release to PyPI.
+  [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)
 
 - Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
   (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to

@@ -19,12 +19,12 @@ Unit tests for apply on :mod:`pennylane_lightning` MPI-enabled devices.
 import itertools
 from functools import partial
 
+import jax.numpy as jnp
 import numpy as np
 import pennylane2 as qp
 import pytest
 from conftest import TOL_STOCHASTIC, device_name, fixture_params
 from mpi4py import MPI
-from pennylane2 import numpy as pnp
 from scipy.stats import unitary_group
 
 numQubits = 8
@@ -937,20 +937,20 @@ def test_integration(returns, seed):
 
     def circuit(params):
         circuit_ansatz(params, wires=range(num_wires))
-        return qp.math.hstack([qp.expval(r) for r in returns])
+        return [qp.expval(r) for r in returns]
 
     n_params = 30
-    rng = pnp.random.default_rng(seed)
-    params = rng.random(n_params)
+    rng = np.random.default_rng(seed)
+    params = jnp.asarray(rng.random(n_params))
 
     qnode_mpi = qp.QNode(circuit, dev_mpi, diff_method="parameter-shift")
     qnode_default = qp.QNode(circuit, dev_default, diff_method="parameter-shift")
 
     def convert_to_array_mpi(params):
-        return pnp.array(qnode_mpi(params))
+        return jnp.array(qnode_mpi(params))
 
     def convert_to_array_default(params):
-        return pnp.array(qnode_default(params))
+        return jnp.array(qnode_default(params))
 
     j_mpi = qp.jacobian(convert_to_array_mpi)(params)
     j_default = qp.jacobian(convert_to_array_default)(params)
