@@ -1342,17 +1342,8 @@ class HybridMethod {
         for (std::size_t i = 0; i < dense_words.size(); i++) {
             flips |= std::uint64_t{dense_words[i].phaseExponent() == 2} << i;
         }
-        auto &table = distribution.dense_probabilities;
-        table.assign(std::size_t{1} << dense_words.size(), 0.0);
-        const auto amplitudes = copy.hostAmplitudes();
-        for (std::size_t k = 0; k < amplitudes.size(); k++) {
-            std::uint64_t outcome = 0;
-            for (std::size_t i = 0; i < positions.size(); i++) {
-                outcome |= ((k >> positions[i]) & 1U) << i;
-            }
-            const double weight = Kokkos::abs(amplitudes[k]);
-            table[outcome ^ flips] += weight * weight;
-        }
+        distribution.dense_probabilities =
+            copy.marginalProbabilities(positions, flips);
         return distribution;
     }
 
