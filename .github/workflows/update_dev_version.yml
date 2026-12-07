@@ -1,11 +1,11 @@
 name: Update dev version automatically
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -15,9 +15,14 @@ permissions:
 jobs:
   update-dev-version:
     name: Update version for development branches
-    runs-on:  
+    # Fork PRs and Dependabot-triggered runs get no Actions secrets under pull_request,
+    # so the version is bumped manually (or by a later push from a maintainer).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on:
       group: 'PennyLaneAI-Static-IP-Runners'
-      labels: ['pl-2-core-gh-runner']   
+      labels: ['pl-2-core-gh-runner']
     steps:
 
       - name: Checkout PennyLane-Lightning main
@@ -71,3 +76,12 @@ jobs:
             git commit -m "Auto update version from '$OLD_VERSION' to '$NEW_VERSION'"
             git push
           fi
+
+  dependabot-notice:
+    name: Dependabot PRs need a manual version update
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "::error::Dependabot-triggered runs get no Actions secrets, so the dev version can't be updated automatically. Push to this branch (e.g. merge main) to trigger the update, or bump pennylane_lightning/core/_version.py manually."
+          exit 1

@@ -6,6 +6,11 @@ Standard installation
 | **Lightning-Qubit comes pre-installed with PennyLane.**
 | Please follow our `installation instructions <https://pennylane.ai/install/#high-performance-computing-and-gpus>`_ to install PennyLane.
 
+.. note::
+
+    The macOS wheels are built without OpenMP. To use OpenMP on macOS, build Lightning-Qubit from source,
+    as described in :ref:`lightning_qubit_macos_openmp`.
+
 Install from source
 ===================
 
@@ -65,6 +70,26 @@ You can also pass ``cmake`` options with ``CMAKE_ARGS`` as follows:
 
 
 Supported options are ``-DENABLE_WARNINGS``, ``-DENABLE_NATIVE`` (for ``-march=native``) ``-DENABLE_BLAS``, ``-DENABLE_OPENMP``,  and ``-DENABLE_CLANG_TIDY``.
+
+.. _lightning_qubit_macos_openmp:
+
+Install with OpenMP on macOS
+============================
+
+The macOS wheels are built without OpenMP, as a bundled ``libomp`` conflicts with other packages
+that bundle their own, such as PyTorch. To use OpenMP on macOS, build from source with ``libomp``:
+
+.. code-block:: bash
+
+    brew install libomp
+    CMAKE_ARGS="-DLQ_ENABLE_KERNEL_OMP=ON" pip install -e . --config-settings editable_mode=compat -vv
+
+.. warning::
+
+    Do not use this build in the same process as PyTorch or other packages that ship their own
+    ``libomp``. Two copies of ``libomp`` in one process may cause failure.
+
+See :doc:`/lightning_qubit/development/kernel_tuning` for more on the OpenMP build options.
 
 Compile MSVC (Windows)
 ======================

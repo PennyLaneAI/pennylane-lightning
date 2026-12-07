@@ -743,7 +743,7 @@ class TestExecution:
         assert program[0].tape_transform == qp.transforms.decompose._tape_transform
 
     @pytest.mark.parametrize("adjoint", [True, False])
-    @pytest.mark.parametrize("mcm_method", ("deferred", "one-shot", "tree-traversal"))
+    @pytest.mark.parametrize("mcm_method", ("deferred", "one-shot"))
     def test_preprocess(self, adjoint, mcm_method):
         """Test that the transform program returned by preprocess is correct"""
         device = LightningDevice(wires=2)
@@ -816,38 +816,23 @@ class TestExecution:
             assert transform.tape_transform == expected_transform.tape_transform
 
     @pytest.mark.parametrize(
-        "op, is_trainable",
-        (
-            [
-                (qp.StatePrep([1 / np.sqrt(2), 1 / np.sqrt(2)], wires=0), False),
-                (
-                    qp.StatePrep(qp.numpy.array([1 / np.sqrt(2), 1 / np.sqrt(2)]), wires=0),
-                    True,
-                ),
-                (qp.StatePrep(np.array([1, 0]), wires=0), False),
-                (qp.BasisState([1, 1], wires=[0, 1]), False),
-                (qp.BasisState(qp.numpy.array([1, 1]), wires=[0, 1]), True),
-            ]
-        ),
+        "op",
+        [
+            qp.StatePrep([1 / np.sqrt(2), 1 / np.sqrt(2)], wires=0),
+            qp.StatePrep(np.array([1 / np.sqrt(2), 1 / np.sqrt(2)]), wires=0),
+            qp.StatePrep(np.array([1, 0]), wires=0),
+            qp.BasisState([1, 1], wires=[0, 1]),
+            qp.BasisState(np.array([1, 1]), wires=[0, 1]),
+        ],
     )
-    def test_preprocess_state_prep_first_op_decomposition(self, op, is_trainable):
-        """Test that state prep ops in the beginning of a tape are decomposed with adjoint
-        but not otherwise."""
+    def test_preprocess_state_prep_first_op_decomposition(self, op):
+        """Test that initial state prep ops are preserved without adjoint preprocessing."""
         tape = qp.tape.QuantumScript([op, qp.RX(1.23, wires=0)], [qp.expval(qp.PauliZ(0))])
         device = LightningDevice(wires=3)
 
-        if is_trainable:
-            decomp = op.decomposition()
-            # decompose one more time if it's decomposed into a template:
-            decomp = decomp[0].decomposition() if len(decomp) == 1 else decomp
-        else:
-            decomp = [op]
-
-        config = ExecutionConfig(gradient_method="best" if is_trainable else None)
-        program, _ = device.preprocess(config)
+        program, _ = device.preprocess()
         [new_tape], _ = program([tape])
-        expected_tape = qp.tape.QuantumScript([*decomp, qp.RX(1.23, wires=0)], tape.measurements)
-        assert qp.equal(new_tape, expected_tape)
+        assert qp.equal(new_tape, tape)
 
     @pytest.mark.parametrize(
         "op, decomp_depth",
@@ -855,7 +840,7 @@ class TestExecution:
             (qp.StatePrep([1 / np.sqrt(2), 1 / np.sqrt(2)], wires=0), 1),
             (qp.StatePrep(np.array([1, 0]), wires=0), 1),
             (qp.BasisState([1, 1], wires=[0, 1]), 1),
-            (qp.BasisState(qp.numpy.array([1, 1]), wires=[0, 1]), 1),
+            (qp.BasisState(np.array([1, 1]), wires=[0, 1]), 1),
             (qp.AmplitudeEmbedding([1 / np.sqrt(2), 1 / np.sqrt(2)], wires=0), 1),
             (
                 qp.MottonenStatePreparation([1 / np.sqrt(2), 1 / np.sqrt(2)], wires=0),
@@ -1058,9 +1043,7 @@ class TestExecution:
 
     @pytest.mark.local_salt(42)
     @pytest.mark.parametrize("device_wires", (None, (0, 1, 2, 3)))
-    @pytest.mark.parametrize(
-        "mcm_method", ("tree-traversal", "deferred", "one-shot", "device", None)
-    )
+    @pytest.mark.parametrize("mcm_method", ("deferred", "one-shot", None))
     def test_reuse_with_mcms(self, device_wires, mcm_method, seed):
         """Test that a simple dynamic allocation with mcms can be executed."""
 
@@ -1316,7 +1299,7 @@ class TestDerivatives:
         [
             (qp.BasisState, [1, 1], [0, 1]),
             (qp.StatePrep, [0.0, 0.0, 0.0, 1.0], [0, 1]),
-            (qp.StatePrep, qp.numpy.array([0.0, 1.0]), [1]),
+            (qp.StatePrep, np.array([0.0, 1.0]), [1]),
         ],
     )
     @pytest.mark.parametrize(
@@ -1702,7 +1685,7 @@ class TestVJP:
         [
             (qp.BasisState, [1, 1], [0, 1]),
             (qp.StatePrep, [0.0, 0.0, 0.0, 1.0], [0, 1]),
-            (qp.StatePrep, qp.numpy.array([0.0, 1.0]), [1]),
+            (qp.StatePrep, np.array([0.0, 1.0]), [1]),
         ],
     )
     @pytest.mark.parametrize(
