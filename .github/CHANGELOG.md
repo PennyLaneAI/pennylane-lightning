@@ -150,6 +150,16 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Test Docker images for v0.46.0b3 RC branch.
+  [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
+
+- The test workflows now use PennyLane2 when testing the release candidate branches.
+  [(#1476)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1476)
+  
+- Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2. The nightly RC workflow
+  now builds the newest `vX.Y.Z_rc` branch until its `vX.Y.Z_release` branch or `vX.Y.Z` tag exists.
+  [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
+
 - Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
   PennyLane's differentiation APIs and NumPy for forward data, preparing for
   PennyLane's Autograd interface and `qp.numpy` removal.
