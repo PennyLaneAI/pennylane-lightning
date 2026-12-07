@@ -150,6 +150,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Test Docker images for v0.46.0b3 RC branch.
+  [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
+
 - The test workflows now use PennyLane2 when testing the release candidate branches.
   [(#1476)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1476)
   
