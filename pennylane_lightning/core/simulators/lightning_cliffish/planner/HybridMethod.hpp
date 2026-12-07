@@ -659,31 +659,18 @@ class HybridMethod {
     }
 
     /**
-     * @brief The vectors v with v . (s xor s0) = 0 for every index s in the
-     * support of `amplitudes`: the Z^v that stabilize the register up to a
-     * sign.
+     * @brief The vectors v with v . d = 0 for every d in the span of
+     * `differences`. With the differences s xor s0 of the support of the
+     * register, these are the Z^v that stabilize it up to a sign.
      */
-    static auto hullNullSpace(
-        const std::vector<Dense::DenseRegister<>::Complex> &amplitudes,
-        std::size_t num_qubits) -> std::vector<std::uint64_t> {
-        double largest = 0.0;
-        for (const auto &amplitude : amplitudes) {
-            largest = std::max(largest, Kokkos::abs(amplitude));
-        }
+    static auto hullNullSpace(const std::vector<std::uint64_t> &differences,
+                              std::size_t num_qubits)
+        -> std::vector<std::uint64_t> {
         // Reduced row echelon form: row i has its highest bit at pivots[i],
         // and no other row has that bit.
         std::vector<std::uint64_t> rows;
         std::vector<std::uint64_t> pivots;
-        std::optional<std::uint64_t> first{};
-        for (std::uint64_t k = 0; k < amplitudes.size(); k++) {
-            if (Kokkos::abs(amplitudes[k]) <= 1e-13 * largest) {
-                continue;
-            }
-            if (!first.has_value()) {
-                first = k;
-                continue;
-            }
-            std::uint64_t vector = k ^ *first;
+        for (auto vector : differences) {
             for (std::size_t i = 0; i < rows.size(); i++) {
                 if (vector & pivots[i]) {
                     vector ^= rows[i];
@@ -806,7 +793,7 @@ class HybridMethod {
         // Z-type and X-type stabilizers from the affine hull of the support.
         auto offerHull = [&](const Dense::DenseRegister<> &state, char pauli) {
             for (auto vector :
-                 hullNullSpace(state.hostAmplitudes(), num_active)) {
+                 hullNullSpace(state.supportDifferences(1e-13), num_active)) {
                 PauliWord word(engine_->numQubits());
                 for (std::size_t p = 0; p < num_active; p++) {
                     if ((vector >> p) & 1U) {

@@ -50,6 +50,70 @@ struct DensePauli {
 inline constexpr std::size_t max_register_qubits = 40;
 
 /**
+ * @brief A basis of bit strings below 2^max_register_qubits over GF(2), in
+ * echelon form: rows[b] is zero or has its highest set bit at b.
+ */
+struct EchelonBasis {
+    std::uint64_t rows[max_register_qubits];
+
+    /// Add `vector` to the span.
+    KOKKOS_INLINE_FUNCTION void insert(std::uint64_t vector) {
+        while (vector != 0) {
+            const auto bit =
+                static_cast<std::size_t>(63 - Kokkos::countl_zero(vector));
+            if (rows[bit] == 0) {
+                rows[bit] = vector;
+                return;
+            }
+            vector ^= rows[bit];
+        }
+    }
+
+    /// Add the span of `other` to the span.
+    KOKKOS_INLINE_FUNCTION void merge(const EchelonBasis &other) {
+        for (std::size_t bit = 0; bit < max_register_qubits; bit++) {
+            insert(other.rows[bit]);
+        }
+    }
+};
+
+/// A Kokkos reducer whose result is the span of every inserted bit string.
+struct EchelonBasisReducer {
+    using reducer = EchelonBasisReducer;
+    using value_type = EchelonBasis;
+    using result_view_type =
+        Kokkos::View<value_type, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>;
+
+    value_type *value;
+
+    KOKKOS_INLINE_FUNCTION explicit EchelonBasisReducer(value_type &result)
+        : value(&result) {}
+
+    KOKKOS_INLINE_FUNCTION void join(value_type &dest,
+                                     const value_type &src) const {
+        dest.merge(src);
+    }
+
+    KOKKOS_INLINE_FUNCTION void init(value_type &basis) const {
+        for (std::size_t bit = 0; bit < max_register_qubits; bit++) {
+            basis.rows[bit] = 0;
+        }
+    }
+
+    KOKKOS_INLINE_FUNCTION auto reference() const -> value_type & {
+        return *value;
+    }
+
+    KOKKOS_INLINE_FUNCTION auto view() const -> result_view_type {
+        return result_view_type(value);
+    }
+
+    KOKKOS_INLINE_FUNCTION auto references_scalar() const -> bool {
+        return true;
+    }
+};
+
+/**
  * @brief Amplitudes of 2^a basis states; register qubit p is bit p of the
  * index.
  *
@@ -198,7 +262,6 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
             break;
         }
     }
-
     /**
      * @brief <psi|P|psi> for a Hermitian P.
      */
@@ -286,6 +349,50 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
         using HostView = Kokkos::View<double *, Kokkos::HostSpace,
                                       Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
         Kokkos::deep_copy(HostView(result.data(), result.size()), table);
+        return result;
+    }
+
+    /**
+     * @brief A basis of the span of s xor s0 over the indices s of the
+     * support, for one index s0 in it. An amplitude is outside the support
+     * when its absolute value is at most `relative_tolerance` times the
+     * largest.
+     */
+    [[nodiscard]] auto supportDifferences(double relative_tolerance) const
+        -> std::vector<std::uint64_t> {
+        auto amplitudes = amplitudes_;
+        double largest = 0.0;
+        Kokkos::parallel_reduce(
+            "DenseRegister::largestAmplitude", Policy(0, amplitudes.size()),
+            KOKKOS_LAMBDA(std::size_t k, double &local) {
+                local = Kokkos::max(local, Kokkos::abs(amplitudes(k)));
+            },
+            Kokkos::Max<double>(largest));
+        const double threshold = relative_tolerance * largest;
+        std::uint64_t first = 0;
+        Kokkos::parallel_reduce(
+            "DenseRegister::firstSupportIndex", Policy(0, amplitudes.size()),
+            KOKKOS_LAMBDA(std::size_t k, std::uint64_t &local) {
+                if (Kokkos::abs(amplitudes(k)) > threshold) {
+                    local = Kokkos::min(local, static_cast<std::uint64_t>(k));
+                }
+            },
+            Kokkos::Min<std::uint64_t>(first));
+        EchelonBasis basis{};
+        Kokkos::parallel_reduce(
+            "DenseRegister::supportDifferences", Policy(0, amplitudes.size()),
+            KOKKOS_LAMBDA(std::size_t k, EchelonBasis &local) {
+                if (Kokkos::abs(amplitudes(k)) > threshold) {
+                    local.insert(static_cast<std::uint64_t>(k) ^ first);
+                }
+            },
+            EchelonBasisReducer(basis));
+        std::vector<std::uint64_t> result;
+        for (auto row : basis.rows) {
+            if (row != 0) {
+                result.push_back(row);
+            }
+        }
         return result;
     }
 
