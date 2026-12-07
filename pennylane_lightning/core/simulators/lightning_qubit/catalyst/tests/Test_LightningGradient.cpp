@@ -361,8 +361,8 @@ TEST_CASE("Test Gradient with QubitUnitary", "[Gradient]") {
 TEST_CASE("Test Gradient with Adjoing Jacobian Multi Obs", "[Gradient]") {
     // Circuit:
     // n_wires = 2
-    // data = qp.numpy.array([0.1, 0.2])
-    // weights = qp.numpy.array([0.3, 0.4])
+    // data = jnp.array([0.1, 0.2])
+    // weights = jnp.array([0.3, 0.4])
 
     // @qp.qnode(qp.device("lightning.qubit", wires=n_wires),
     // diff_method="adjoint") def circuit(weights, data):
