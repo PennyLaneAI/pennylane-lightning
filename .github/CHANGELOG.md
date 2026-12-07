@@ -150,6 +150,27 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Replaced the remaining uses of `QuantumTape` with `QuantumScript`, since `QuantumTape` is being
+  removed from PennyLane.
+  [(#1456)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1456)
+
+- Removed references to the graph decomposition toggle from the tests, since the graph-based system
+  is now the default.
+  [(#1447)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1447)
+
+- Removed a test that relied on `qp.qnn`, which has been removed from PennyLane.
+  [(#1430)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1430)
+
+- Added a CodeQL workflow.
+  [(#1419)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1419)
+
+- Changed the runners of the dev version update, external contributor check and nightly RC upload
+  workflows, and removed unused TestPyPI tokens from the wheel workflows.
+  [(#1417)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1417)
+
+- Fixed a typo in the ROCm wheel workflow that prevented the nightly RC builds from running.
+  [(#1381)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1381)
+
 - Updated the release scripts for the `v0.46.0b3` pre-release and PennyLane2. The nightly RC workflow
   now builds the newest `vX.Y.Z_rc` branch until its `vX.Y.Z_release` branch or `vX.Y.Z` tag exists.
   [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
@@ -253,13 +274,16 @@ Ali Asadi,
 Astral Cai,
 Yushao Chen,
 Marcus Edwards,
-Ali Farazdaghi
+Ali Farazdaghi,
 David Ittah,
 Jeffrey Kam,
 Mehmet Niyazi Kayi,
+Christina Lee,
 Joseph Lee,
+Mudit Pandey,
 Andrija Paurevic,
 Chen Shoval,
+Kalman Szenes,
 Jaume Villasante,
 David Wierichs,
 Jake Zaia
