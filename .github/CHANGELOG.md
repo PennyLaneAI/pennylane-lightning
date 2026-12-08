@@ -150,6 +150,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Fixed the nightly RC version bump for versions created by the release script (`X.Y.Z-rcN`),
+  which were rewritten as the same `rcN` instead of being bumped.
+  [(#1486)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1486)
+
 - Replaced the remaining uses of `QuantumTape` with `QuantumScript`, since `QuantumTape` is being
   removed from PennyLane.
   [(#1456)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1456)
