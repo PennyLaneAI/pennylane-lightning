@@ -37,7 +37,7 @@ from pennylane2.devices.preprocess import (
     validate_observables,
 )
 from pennylane2.exceptions import DeviceError
-from pennylane2.operation import Operator
+from pennylane2.operation import LegacyOperator
 from pennylane2.ops import MidMeasure
 from pennylane2.transforms import defer_measurements, dynamic_one_shot
 
@@ -76,7 +76,7 @@ _to_matrix_ops = {
 }
 
 
-def stopping_condition(op: Operator, allow_mcms: bool = True) -> bool:
+def stopping_condition(op: LegacyOperator, allow_mcms: bool = True) -> bool:
     """A function that determines whether or not an operation is supported by ``lightning.kokkos``."""
 
     if isinstance(op, qp.PauliRot):

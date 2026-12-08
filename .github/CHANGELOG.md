@@ -196,7 +196,7 @@
   [(#1460)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1460)
 
 - Updated the shared test helper to read operator wire counts from `wire_argnames` and
-  `arg_specs` after PennyLane removed `Operator2.wire_sizes`.
+  `arg_specs` after PennyLane removed `Operator.wire_sizes`.
   [(#1458)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1458)
 
 - Updated `pylint` to version 4.1.3 in the `dev` and `base` dependency groups.
@@ -219,7 +219,7 @@
   [(#1426)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1426)
 
 - Changed Lightning-Qubit and Lightning-GPU to read the `qp.PCPhase` dimension from its
-  Operator2 `compilable_args` dictionary.
+  Operator `compilable_args` dictionary.
   [(#1420)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1420)
 
 - Removed tests for the continuous-variable templates `qp.DisplacementEmbedding`,
