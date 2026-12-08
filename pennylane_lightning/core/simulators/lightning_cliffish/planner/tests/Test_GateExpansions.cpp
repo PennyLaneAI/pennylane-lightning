@@ -139,17 +139,16 @@ auto equalUpToPhase(const Matrix &a, const Matrix &b) -> bool {
 }
 
 auto gate(const std::string &name, std::size_t num_wires,
-          std::vector<double> params = {}, bool inverse = false)
-    -> Program::Op {
-    std::vector<Program::QubitId> wires(num_wires);
+          std::vector<double> params = {}, bool inverse = false) -> Ops::Op {
+    std::vector<Ops::QubitId> wires(num_wires);
     for (std::size_t i = 0; i < num_wires; i++) {
         wires[i] = i;
     }
-    return Program::Op{.kind = Program::OpKind::Gate,
-                       .name = name,
-                       .params = std::move(params),
-                       .wires = wires,
-                       .inverse = inverse};
+    return Ops::Op{.kind = Ops::OpKind::Gate,
+                   .name = name,
+                   .params = std::move(params),
+                   .wires = wires,
+                   .inverse = inverse};
 }
 } // namespace
 
@@ -246,11 +245,10 @@ TEST_CASE("Parametric gates expand at Clifford angles", "[GateExpansions]") {
     const auto multi_rz = expandGate(gate("MultiRZ", 3, {M_PI}));
     CHECK(multi_rz == std::vector<LocalRotation>{{"ZZZ", 2}});
 
-    const auto pauli_rot =
-        expandGate(Program::Op{.kind = Program::OpKind::PauliRot,
-                               .params = {-M_PI / 2},
-                               .wires = {0, 1},
-                               .pauli_word = "XY"});
+    const auto pauli_rot = expandGate(Ops::Op{.kind = Ops::OpKind::PauliRot,
+                                              .params = {-M_PI / 2},
+                                              .wires = {0, 1},
+                                              .pauli_word = "XY"});
     CHECK(pauli_rot == std::vector<LocalRotation>{{"XY", 3}});
 
     // An exactly-zero angle is the identity.

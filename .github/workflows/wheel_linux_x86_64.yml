@@ -149,7 +149,7 @@ jobs:
           dnf update -y && dnf install -y podman
 
       - name: Install dependencies
-        run: python3.12 -m pip install cibuildwheel~=3.1.4 tomlkit
+        run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
       - name: Configure pyproject.toml file
         run: PL_BACKEND="${{ matrix.pl_backend }}" python3.12 scripts/configure_pyproject_toml.py
@@ -173,7 +173,9 @@ jobs:
             source /opt/rh/gcc-toolset-13/enable -y
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
+          # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
           CIBW_ENVIRONMENT: |
+            PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/" \
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH" CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_BUILD_TYPE=Release' }}"
 
           CIBW_BEFORE_TEST: |
@@ -189,9 +191,9 @@ jobs:
             if ${{ matrix.pl_backend == 'lightning_cliffish'}}
             then
               # lightning.cliffish runs only under Catalyst: check that the wheel ships its device library
-              python -c "import os, pennylane as qp; dev = qp.device('lightning.cliffish', wires=2); assert os.path.isfile(dev.get_c_interface()[1])"
+              python -c "import os, pennylane2 as qp; dev = qp.device('lightning.cliffish', wires=2); assert os.path.isfile(dev.get_c_interface()[1])"
             else
-              pl-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+              pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
             fi
 
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28

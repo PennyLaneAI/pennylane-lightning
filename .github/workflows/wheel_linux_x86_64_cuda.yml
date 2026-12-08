@@ -51,7 +51,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_gpu", "lightning_tensor"]
+        pl_backend: ["lightning_gpu"]
         cuda_version: ["12"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version_gpu) }}
         container_img: ["quay.io/pypa/manylinux_2_28_x86_64"]
@@ -74,7 +74,7 @@ jobs:
           dnf update -y && dnf install -y podman
 
       - name: Install dependencies
-        run: python3.12 -m pip install cibuildwheel~=3.1.4 tomlkit
+        run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
       - name: Configure pyproject.toml file
         run: PL_BACKEND="${{ matrix.pl_backend }}" python3.12 scripts/configure_pyproject_toml.py
@@ -91,7 +91,7 @@ jobs:
 
           # Python build settings
           CIBW_BEFORE_BUILD: |
-            python -m pip install ninja cmake setuptools auditwheel~=5.0 custatevec-cu${{ matrix.cuda_version }} cutensornet-cu${{ matrix.cuda_version }}
+            python -m pip install ninja cmake setuptools custatevec-cu${{ matrix.cuda_version }}
             dnf clean all -y
             dnf install gcc-toolset-12 dnf-utils -y
             source /opt/rh/gcc-toolset-12/enable -y
@@ -105,7 +105,18 @@ jobs:
             PKG_CONFIG_PATH=/opt/rh/gcc-toolset-12/root/usr/lib64/pkgconfig:$PKG_CONFIG_PATH \
             CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release"
 
-          CIBW_REPAIR_WHEEL_COMMAND_LINUX: "./bin/auditwheel repair -w {dest_dir} {wheel}"
+          # Do not bundle the CUDA runtime libraries (users get them from their CUDA install or pip packages),
+          # and keep only the manylinux_2_28 tag as the previous bin/auditwheel did
+          CIBW_REPAIR_WHEEL_COMMAND_LINUX: >-
+            auditwheel repair -w {dest_dir} {wheel}
+            --only-plat
+            --exclude 'libcudart.so*'
+            --exclude 'libcublasLt.so*'
+            --exclude 'libcublas.so*'
+            --exclude 'libcusolver.so*'
+            --exclude 'libcusparse.so*'
+            --exclude 'libcustatevec.so*'
+            --exclude 'libnvJitLink.so*'
 
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
 
@@ -143,7 +154,7 @@ jobs:
     strategy:
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_gpu", "lightning_tensor"]
+        pl_backend: ["lightning_gpu"]
         cuda_version: ["12"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version_gpu) }}
     runs-on: ubuntu-24.04

@@ -36,17 +36,82 @@
 namespace Pennylane::LightningCliffish::Dense {
 
 /**
- * @brief A Pauli word i^log_i X^x Z^z on the register, with bit p of x and z
- * on register qubit p. As in PauliKernels.hpp, x and z both set is Y.
+ * @brief A Pauli word i^phase_exponent X^x Z^z on the register, with bit p
+ * of x and z on register qubit p. As in PauliKernels.hpp, x and z both set is
+ * Y.
  */
 struct DensePauli {
     std::uint64_t x{0};
     std::uint64_t z{0};
-    std::uint8_t log_i{0};
+    std::uint8_t phase_exponent{0};
 };
 
 /// The largest register the 64-bit masks of DensePauli can address.
 inline constexpr std::size_t max_register_qubits = 40;
+
+/**
+ * @brief A basis of bit strings below 2^max_register_qubits over GF(2), in
+ * echelon form: rows[b] is zero or has its highest set bit at b.
+ */
+struct EchelonBasis {
+    std::uint64_t rows[max_register_qubits];
+
+    /// Add `vector` to the span.
+    KOKKOS_INLINE_FUNCTION void insert(std::uint64_t vector) {
+        while (vector != 0) {
+            const auto bit =
+                static_cast<std::size_t>(63 - Kokkos::countl_zero(vector));
+            if (rows[bit] == 0) {
+                rows[bit] = vector;
+                return;
+            }
+            vector ^= rows[bit];
+        }
+    }
+
+    /// Add the span of `other` to the span.
+    KOKKOS_INLINE_FUNCTION void merge(const EchelonBasis &other) {
+        for (std::size_t bit = 0; bit < max_register_qubits; bit++) {
+            insert(other.rows[bit]);
+        }
+    }
+};
+
+/// A Kokkos reducer whose result is the span of every inserted bit string.
+struct EchelonBasisReducer {
+    using reducer = EchelonBasisReducer;
+    using value_type = EchelonBasis;
+    using result_view_type =
+        Kokkos::View<value_type, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>;
+
+    value_type *value;
+
+    KOKKOS_INLINE_FUNCTION explicit EchelonBasisReducer(value_type &result)
+        : value(&result) {}
+
+    KOKKOS_INLINE_FUNCTION void join(value_type &dest,
+                                     const value_type &src) const {
+        dest.merge(src);
+    }
+
+    KOKKOS_INLINE_FUNCTION void init(value_type &basis) const {
+        for (std::size_t bit = 0; bit < max_register_qubits; bit++) {
+            basis.rows[bit] = 0;
+        }
+    }
+
+    KOKKOS_INLINE_FUNCTION auto reference() const -> value_type & {
+        return *value;
+    }
+
+    KOKKOS_INLINE_FUNCTION auto view() const -> result_view_type {
+        return result_view_type(value);
+    }
+
+    KOKKOS_INLINE_FUNCTION auto references_scalar() const -> bool {
+        return true;
+    }
+};
 
 /**
  * @brief Amplitudes of 2^a basis states; register qubit p is bit p of the
@@ -98,7 +163,7 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
         const int num_y = Kokkos::popcount(pauli.x & pauli.z);
         const int num_minus =
             Kokkos::popcount(static_cast<std::uint64_t>(k) & pauli.z);
-        return powerOfI(pauli.log_i + num_y + 2 * num_minus);
+        return powerOfI(pauli.phase_exponent + num_y + 2 * num_minus);
     }
 
     void checkPauli(const DensePauli &pauli) const {
@@ -197,7 +262,6 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
             break;
         }
     }
-
     /**
      * @brief <psi|P|psi> for a Hermitian P.
      */
@@ -244,6 +308,92 @@ template <class ExecSpace = Kokkos::DefaultExecutionSpace> class DenseRegister {
             },
             distance, norm);
         return std::sqrt(distance / norm) / 2;
+    }
+
+    /**
+     * @brief The probability of each outcome of measuring register qubits
+     * `qubits` in the computational basis, with bit i of an outcome the
+     * outcome of qubits[i] and the outcome index xored with `flips`.
+     */
+    [[nodiscard]] auto
+    marginalProbabilities(const std::vector<std::size_t> &qubits,
+                          std::uint64_t flips = 0) const
+        -> std::vector<double> {
+        PL_ABORT_IF(qubits.size() > num_qubits_,
+                    "More qubits than the dense register holds");
+        PL_ABORT_IF(flips >> qubits.size() != 0,
+                    "The flips act outside the outcomes");
+        Kokkos::Array<std::size_t, max_register_qubits> positions{};
+        for (std::size_t i = 0; i < qubits.size(); i++) {
+            PL_ABORT_IF_NOT(qubits[i] < num_qubits_,
+                            "Qubit index out of range");
+            positions[i] = qubits[i];
+        }
+        const std::size_t count = qubits.size();
+        auto amplitudes = amplitudes_;
+        Kokkos::View<double *, MemorySpace> table("dense_marginal",
+                                                  std::size_t{1} << count);
+        Kokkos::parallel_for(
+            "DenseRegister::marginalProbabilities",
+            Policy(0, amplitudes.size()), KOKKOS_LAMBDA(std::size_t k) {
+                std::uint64_t outcome = 0;
+                for (std::size_t i = 0; i < count; i++) {
+                    outcome |=
+                        static_cast<std::uint64_t>((k >> positions[i]) & 1U)
+                        << i;
+                }
+                const double weight = Kokkos::abs(amplitudes(k));
+                Kokkos::atomic_add(&table(outcome ^ flips), weight * weight);
+            });
+        std::vector<double> result(table.size());
+        using HostView = Kokkos::View<double *, Kokkos::HostSpace,
+                                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+        Kokkos::deep_copy(HostView(result.data(), result.size()), table);
+        return result;
+    }
+
+    /**
+     * @brief A basis of the span of s xor s0 over the indices s of the
+     * support, for one index s0 in it. An amplitude is outside the support
+     * when its absolute value is at most `relative_tolerance` times the
+     * largest.
+     */
+    [[nodiscard]] auto supportDifferences(double relative_tolerance) const
+        -> std::vector<std::uint64_t> {
+        auto amplitudes = amplitudes_;
+        double largest = 0.0;
+        Kokkos::parallel_reduce(
+            "DenseRegister::largestAmplitude", Policy(0, amplitudes.size()),
+            KOKKOS_LAMBDA(std::size_t k, double &local) {
+                local = Kokkos::max(local, Kokkos::abs(amplitudes(k)));
+            },
+            Kokkos::Max<double>(largest));
+        const double threshold = relative_tolerance * largest;
+        std::uint64_t first = 0;
+        Kokkos::parallel_reduce(
+            "DenseRegister::firstSupportIndex", Policy(0, amplitudes.size()),
+            KOKKOS_LAMBDA(std::size_t k, std::uint64_t &local) {
+                if (Kokkos::abs(amplitudes(k)) > threshold) {
+                    local = Kokkos::min(local, static_cast<std::uint64_t>(k));
+                }
+            },
+            Kokkos::Min<std::uint64_t>(first));
+        EchelonBasis basis{};
+        Kokkos::parallel_reduce(
+            "DenseRegister::supportDifferences", Policy(0, amplitudes.size()),
+            KOKKOS_LAMBDA(std::size_t k, EchelonBasis &local) {
+                if (Kokkos::abs(amplitudes(k)) > threshold) {
+                    local.insert(static_cast<std::uint64_t>(k) ^ first);
+                }
+            },
+            EchelonBasisReducer(basis));
+        std::vector<std::uint64_t> result;
+        for (auto row : basis.rows) {
+            if (row != 0) {
+                result.push_back(row);
+            }
+        }
+        return result;
     }
 
     /**

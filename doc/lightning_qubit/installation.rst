@@ -6,6 +6,11 @@ Standard installation
 | **Lightning-Qubit comes pre-installed with PennyLane.**
 | Please follow our `installation instructions <https://pennylane.ai/install/#high-performance-computing-and-gpus>`_ to install PennyLane.
 
+.. note::
+
+    The macOS wheels are built without OpenMP. To use OpenMP on macOS, build Lightning-Qubit from source,
+    as described in :ref:`lightning_qubit_macos_openmp`.
+
 Install from source
 ===================
 
@@ -21,8 +26,8 @@ To build Lightning-Qubit from the `sdist` release you can run
     PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
     python -m pip install --verbose pennylane-lightning --no-binary "pennylane_lightning"
 
-where ``${PL_BACKEND}`` can be ``lightning_qubit`` (default), ``lightning_gpu``,  ``lightning_kokkos``, or ``lightning_tensor``.
-If installing Lightning-GPU, Lightning-Tensor, or Lightning-Kokkos, additional dependencies may be required. We recommend referring to the respective guides for `Lightning-GPU installation <https://docs.pennylane.ai/projects/lightning/en/stable/lightning_gpu/installation.html>`_, `Lightning-Tensor installation <https://docs.pennylane.ai/projects/lightning/en/stable/lightning_tensor/installation.html>`_, and `Lightning-Kokkos installation <https://docs.pennylane.ai/projects/lightning/en/stable/lightning_kokkos/installation.html>`_.
+where ``${PL_BACKEND}`` can be ``lightning_qubit`` (default), ``lightning_gpu``, or ``lightning_kokkos``.
+If installing Lightning-GPU or Lightning-Kokkos, additional dependencies may be required. We recommend referring to the respective guides for `Lightning-GPU installation <https://docs.pennylane.ai/projects/lightning/en/stable/lightning_gpu/installation.html>`_ and `Lightning-Kokkos installation <https://docs.pennylane.ai/projects/lightning/en/stable/lightning_kokkos/installation.html>`_.
 
 A C++ compiler such as ``g++``, ``clang++``, or ``MSVC`` supporting C++20 is required.
 On Debian-based systems, this can be installed via ``apt``:
@@ -65,6 +70,26 @@ You can also pass ``cmake`` options with ``CMAKE_ARGS`` as follows:
 
 
 Supported options are ``-DENABLE_WARNINGS``, ``-DENABLE_NATIVE`` (for ``-march=native``) ``-DENABLE_BLAS``, ``-DENABLE_OPENMP``,  and ``-DENABLE_CLANG_TIDY``.
+
+.. _lightning_qubit_macos_openmp:
+
+Install with OpenMP on macOS
+============================
+
+The macOS wheels are built without OpenMP, as a bundled ``libomp`` conflicts with other packages
+that bundle their own, such as PyTorch. To use OpenMP on macOS, build from source with ``libomp``:
+
+.. code-block:: bash
+
+    brew install libomp
+    CMAKE_ARGS="-DLQ_ENABLE_KERNEL_OMP=ON" pip install -e . --config-settings editable_mode=compat -vv
+
+.. warning::
+
+    Do not use this build in the same process as PyTorch or other packages that ship their own
+    ``libomp``. Two copies of ``libomp`` in one process may cause failure.
+
+See :doc:`/lightning_qubit/development/kernel_tuning` for more on the OpenMP build options.
 
 Compile MSVC (Windows)
 ======================
@@ -112,7 +137,6 @@ where ``${PL.DEVICE}`` differs from ``${PL_BACKEND}`` by replacing the underscor
 - ``lightning.qubit`` (default)
 - ``lightning.gpu``
 - ``lightning.kokkos``
-- ``lightning.tensor``
 
 C++ Test
 ^^^^^^^^

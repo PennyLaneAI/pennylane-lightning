@@ -24,12 +24,12 @@
 #include "Utils.hpp"
 
 namespace {
+using Pennylane::LightningCliffish::Ops::Op;
+using Pennylane::LightningCliffish::Ops::OpKind;
+using Pennylane::LightningCliffish::Ops::QubitId;
 using Pennylane::LightningCliffish::Planner::HybridOptions;
 using Pennylane::LightningCliffish::Planner::Observable;
 using Pennylane::LightningCliffish::Planner::PauliTerm;
-using Pennylane::LightningCliffish::Program::Op;
-using Pennylane::LightningCliffish::Program::OpKind;
-using Pennylane::LightningCliffish::Program::QubitId;
 
 auto toCore(const std::vector<QubitIdType> &wires) -> std::vector<QubitId> {
     std::vector<QubitId> result(wires.size());
@@ -170,7 +170,7 @@ auto LightningCliffishSimulator::resultOf(Result handle) const -> ResultId {
 
 auto LightningCliffishSimulator::predicate() const -> ResultId {
     return predicates.empty()
-               ? Pennylane::LightningCliffish::Program::result_true
+               ? Pennylane::LightningCliffish::Ops::result_true
                : predicates.back();
 }
 
@@ -305,11 +305,18 @@ void LightningCliffishSimulator::ReleaseQubit(QubitIdType q) {
 
 void LightningCliffishSimulator::ReleaseQubits(
     const std::vector<QubitIdType> &ids) {
+    // Releasing every live qubit ends the program, so the core starts over
+    // instead of checking each release for entanglement.
+    if (ids.size() == qubits.size() &&
+        std::is_permutation(ids.begin(), ids.end(), qubits.begin())) {
+        core.reset();
+        qubits.clear();
+        return;
+    }
     for (auto id : ids) {
         ReleaseQubit(id);
     }
 }
-
 auto LightningCliffishSimulator::GetNumQubits() const -> std::size_t {
     return qubits.size();
 }

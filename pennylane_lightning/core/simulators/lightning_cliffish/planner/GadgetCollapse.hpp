@@ -36,7 +36,7 @@
 
 #include "Error.hpp"
 #include "GateExpansions.hpp"
-#include "Program.hpp"
+#include "OpBuffer.hpp"
 
 namespace Pennylane::LightningCliffish::Planner {
 
@@ -105,7 +105,7 @@ struct CheckOp {
     /// Allocate and Release: the local qubit.
     std::size_t qubit{0};
     /// Result: what it computes.
-    Program::OpKind result_kind{Program::OpKind::ResultConstant};
+    Ops::OpKind result_kind{Ops::OpKind::ResultConstant};
     bool constant{false};
     std::vector<std::size_t> operands{};
     /// Measure and Result: the local result defined.
@@ -309,7 +309,7 @@ inline auto checkShape(std::size_t num_data, std::size_t num_local_qubits,
                 break;
             }
             case CheckOp::Kind::Result: {
-                using Program::OpKind;
+                using Ops::OpKind;
                 const auto &in = op.operands;
                 bool value = op.constant;
                 if (op.result_kind == OpKind::ResultXor) {
@@ -463,9 +463,9 @@ class GadgetCollapser {
      * @brief Replace each collapsible gadget of `window` with one PauliRot,
      * and drop the gadget brackets.
      */
-    auto run(std::vector<Program::Op> window) -> std::vector<Program::Op> {
-        using Program::OpKind;
-        std::vector<Program::Op> result;
+    auto run(std::vector<Ops::Op> window) -> std::vector<Ops::Op> {
+        using Ops::OpKind;
+        std::vector<Ops::Op> result;
         result.reserve(window.size());
         for (std::size_t i = 0; i < window.size(); i++) {
             if (window[i].kind == OpKind::GadgetEnd) {
@@ -485,8 +485,8 @@ class GadgetCollapser {
             PL_ABORT_IF(end == window.size(),
                         "A gadget is still open at a flush");
             report_.gadgets++;
-            const Program::Op &begin = window[i];
-            std::vector<Program::Op> span(
+            const Ops::Op &begin = window[i];
+            std::vector<Ops::Op> span(
                 std::make_move_iterator(window.begin() + i + 1),
                 std::make_move_iterator(window.begin() + end));
             auto replacement = collapse(begin, span, window, end + 1);
@@ -520,14 +520,14 @@ class GadgetCollapser {
         bool reduced{false};
     };
 
-    static auto describe(const Program::Op &begin) -> std::string {
+    static auto describe(const Ops::Op &begin) -> std::string {
         std::ostringstream text;
         text << "exp(-i " << begin.params[0] << "/2 " << begin.pauli_word
              << ")";
         return text.str();
     }
 
-    void uncollapsed(const Program::Op &begin, const std::string &reason) {
+    void uncollapsed(const Ops::Op &begin, const std::string &reason) {
         report_.uncollapsed.push_back("gadget " + describe(begin) + ": " +
                                       reason);
     }
@@ -537,24 +537,24 @@ class GadgetCollapser {
      * cannot be checked. With `reduce`, the data qubits become one qubit on
      * which the source word is Z.
      */
-    static auto shapeOf(const Program::Op &begin,
-                        const std::vector<Program::Op> &span, bool reduce)
+    static auto shapeOf(const Ops::Op &begin,
+                        const std::vector<Ops::Op> &span, bool reduce)
         -> std::optional<Shape> {
         using Detail::CheckOp;
-        using Program::OpKind;
+        using Ops::OpKind;
         Shape shape;
         shape.reduced = reduce;
         shape.num_data = reduce ? 1 : begin.wires.size();
-        std::unordered_map<Program::QubitId, std::size_t> data;
+        std::unordered_map<Ops::QubitId, std::size_t> data;
         for (std::size_t q = 0; q < begin.wires.size(); q++) {
             data[begin.wires[q]] = q;
         }
-        std::unordered_map<Program::QubitId, std::size_t> aux;
-        std::unordered_map<Program::ResultId, std::size_t> results;
+        std::unordered_map<Ops::QubitId, std::size_t> aux;
+        std::unordered_map<Ops::ResultId, std::size_t> results;
         std::size_t next_qubit = shape.num_data;
 
         auto localResult =
-            [&](Program::ResultId id) -> std::optional<std::size_t> {
+            [&](Ops::ResultId id) -> std::optional<std::size_t> {
             const auto it = results.find(id);
             if (it == results.end()) {
                 return std::nullopt;
@@ -564,7 +564,7 @@ class GadgetCollapser {
         // The op's Pauli word on local qubits, or nothing when it does not
         // fit the shape.
         auto localPaulis = [&](const std::string &word,
-                               const std::vector<Program::QubitId> &wires)
+                               const std::vector<Ops::QubitId> &wires)
             -> std::optional<std::vector<std::pair<std::size_t, char>>> {
             std::vector<std::pair<std::size_t, char>> paulis;
             std::string on_data(begin.wires.size(), 'I');
@@ -600,7 +600,7 @@ class GadgetCollapser {
         key << (reduce ? "R" : "F") << begin.wires.size() << ';';
         for (const auto &op : span) {
             CheckOp check{.kind = CheckOp::Kind::Result};
-            if (op.predicate != Program::result_true) {
+            if (op.predicate != Ops::result_true) {
                 check.predicate = localResult(op.predicate);
                 if (!check.predicate.has_value()) {
                     return std::nullopt;
@@ -733,22 +733,22 @@ class GadgetCollapser {
      * @brief The op that replaces a gadget (none for the identity), or nothing
      * when the gadget runs as given.
      */
-    auto collapse(const Program::Op &begin, std::vector<Program::Op> &span,
-                  const std::vector<Program::Op> &window, std::size_t after)
-        -> std::optional<std::optional<Program::Op>> {
-        using Program::OpKind;
+    auto collapse(const Ops::Op &begin, std::vector<Ops::Op> &span,
+                  const std::vector<Ops::Op> &window, std::size_t after)
+        -> std::optional<std::optional<Ops::Op>> {
+        using Ops::OpKind;
         if (mode_ == GadgetCollapse::Off) {
             uncollapsed(begin, "gadget collapse is off");
             return std::nullopt;
         }
-        if (begin.predicate != Program::result_true) {
+        if (begin.predicate != Ops::result_true) {
             uncollapsed(begin, "the gadget is conditional");
             return std::nullopt;
         }
         // The span's outcomes must not be read after it.
-        std::unordered_set<Program::ResultId> defined;
+        std::unordered_set<Ops::ResultId> defined;
         for (const auto &op : span) {
-            if (op.result != Program::no_result) {
+            if (op.result != Ops::no_result) {
                 defined.insert(op.result);
             }
         }
@@ -778,7 +778,7 @@ class GadgetCollapser {
         const Detail::ShapeCheck &check = checked(*shape);
 
         const double source_theta = begin.params[0];
-        const auto verdict = static_cast<Program::GadgetVerdict>(
+        const auto verdict = static_cast<Ops::GadgetVerdict>(
             static_cast<int>(begin.params[1]));
         const std::string source_word =
             shape->reduced ? std::string{"Z"} : begin.pauli_word;
@@ -810,18 +810,18 @@ class GadgetCollapser {
                             "The compiled program is wrong; run with "
                             "gadget_collapse='source' to apply the source "
                             "rotation and report it.");
-        PL_ABORT_IF(verdict == Program::GadgetVerdict::Mismatch,
+        PL_ABORT_IF(verdict == Ops::GadgetVerdict::Mismatch,
                     "lightning.cliffish: gadget " + describe(begin) +
                         " implements its source rotation, but the compiler's "
                         "verdict is 'mismatch'.");
         return rotation(begin, source_theta);
     }
 
-    static auto rotation(const Program::Op &begin, double theta)
-        -> std::optional<Program::Op> {
+    static auto rotation(const Ops::Op &begin, double theta)
+        -> std::optional<Ops::Op> {
         if (!cliffordQuarterTurns(theta).has_value() ||
             *cliffordQuarterTurns(theta) != 0) {
-            return Program::Op{.kind = Program::OpKind::PauliRot,
+            return Ops::Op{.kind = Ops::OpKind::PauliRot,
                                .params = {theta},
                                .wires = begin.wires,
                                .pauli_word = begin.pauli_word};

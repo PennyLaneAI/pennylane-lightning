@@ -92,15 +92,15 @@ TEST_CASE("Core releases and resets qubits", "[Core]") {
 
     SECTION("A released qubit's slot is reused in |0>") {
         Planner::HybridMethod method;
-        Program::Program program;
+        Ops::OpBuffer buffer;
         Planner::Results results;
-        program.allocate(2);
-        program.append(gate("PauliX", {1}));
-        program.append(gate("Hadamard", {0}));
-        program.release(1);
-        const auto reused = program.allocate(1);
+        buffer.allocate(2);
+        buffer.append(gate("PauliX", {1}));
+        buffer.append(gate("Hadamard", {0}));
+        buffer.release(1);
+        const auto reused = buffer.allocate(1);
         CHECK(reused == std::vector<QubitId>{2});
-        method.run(method.lower(program.takeWindow()), gen, results);
+        method.run(method.lower(buffer.takeWindow()), gen, results);
 
         CHECK(method.engine().numQubits() == 2);
         CHECK(method.expectation("Z", {2}) == 1);
@@ -117,6 +117,44 @@ TEST_CASE("Core releases and resets qubits", "[Core]") {
         CHECK(core.expectation("Z", {1}) == 1);
         // Qubit 0 is left in a basis state, by the measurement in the reset.
         CHECK(std::abs(core.expectation("Z", {0})) == 1);
+    }
+
+    SECTION("Releasing an entangled qubit fails") {
+        Core core;
+        core.setPRNG(&gen);
+        core.allocate(2);
+        core.append(gate("Hadamard", {0}));
+        core.append(gate("CNOT", {0, 1}));
+        core.release(1);
+        REQUIRE_THROWS_WITH(core.probabilities({0}),
+                            ContainsSubstring("cannot release qubit 1") &&
+                                ContainsSubstring("entangled"));
+    }
+
+    SECTION("A qubit measured before its release can be released") {
+        Core core;
+        core.setPRNG(&gen);
+        core.allocate(2);
+        core.append(gate("Hadamard", {0}));
+        core.append(gate("CNOT", {0, 1}));
+        core.measure(measure(1));
+        core.release(1);
+        CHECK(std::abs(core.expectation("Z", {0})) == 1);
+    }
+
+    SECTION("Qubits in an X, Y or Z eigenstate can be released") {
+        Core core;
+        core.setPRNG(&gen);
+        core.allocate(4);
+        core.append(gate("PauliX", {0}));
+        core.append(gate("Hadamard", {1}));
+        core.append(gate("Hadamard", {2}));
+        core.append(gate("S", {2}));
+        core.append(gate("Hadamard", {3}));
+        for (QubitId qubit : {0, 1, 2}) {
+            core.release(qubit);
+        }
+        CHECK(core.expectation("X", {3}) == 1);
     }
 }
 
@@ -156,7 +194,7 @@ TEST_CASE("Core matches a dense state on random Clifford circuits", "[Core]") {
 
             for (int check = 0; check < 30; check++) {
                 auto pauli = randomPauli(num_qubits, gen);
-                pauli.setLogI(0);
+                pauli.setPhaseExponent(0);
                 const std::string word = pauli.toString().substr(1);
                 INFO("Pauli word " << word);
                 CHECK(std::abs(core.expectation(word, allWires(num_qubits)) -

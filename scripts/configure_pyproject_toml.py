@@ -94,7 +94,6 @@ if __name__ == "__main__":
         "cmake",
         "ninja; platform_system!='Windows'",
         "setuptools>=75.8.1",
-        "tomli",
     ]
 
     # Add nanobind if enabled
@@ -104,9 +103,6 @@ if __name__ == "__main__":
     if backend == "lightning_gpu":
         cuda_version = cuda_version()
         requires.append(f"custatevec-cu{cuda_version}")
-    if backend == "lightning_tensor":
-        cuda_version = cuda_version()
-        requires.append(f"cutensornet-cu{cuda_version}")
 
     pyproject["build-system"]["requires"] = requires
 
@@ -126,20 +122,16 @@ if __name__ == "__main__":
     module_name = "pennylane_lightning." + backend + ":Lightning" + module_suffix
 
     # Project entry point.
-    pyproject["project"]["entry-points"]["pennylane.plugins"] = {device_name: module_name}
+    pyproject["project"]["entry-points"]["pennylane2.plugins"] = {device_name: module_name}
 
     dependencies = [
-        "pennylane>=0.45",
+        "pennylane2>=2.0.0.dev0",
         "scipy-openblas32>=0.3.26",
     ]
 
     if backend == "lightning_gpu":
         dependencies += [f"custatevec-cu{cuda_version}"]
 
-    if backend == "lightning_tensor":
-        dependencies += [f"cutensornet-cu{cuda_version}", f"nvidia-cusolver-cu{cuda_version}"]
-
-    if backend in ("lightning_gpu", "lightning_tensor"):
         # We only need to append "12" for CUDA 12 packages as these
         # specific Nvidia libraries currently do not append "13" for CUDA 13
         package_suffix = "-cu12" if cuda_version == "12" else ""

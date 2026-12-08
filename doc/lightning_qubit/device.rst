@@ -8,7 +8,7 @@ A ``lightning.qubit`` device can be loaded using:
 
 .. code-block:: python
 
-    import pennylane as qp
+    import pennylane2 as qp
     dev = qp.device("lightning.qubit", wires=2)
 
 Check out the :doc:`/lightning_qubit/installation` guide for more information.
@@ -25,58 +25,58 @@ Supported operations and observables
 .. autosummary::
     :nosignatures:
 
-    ~pennylane.BasisState
-    ~pennylane.BlockEncode
-    ~pennylane.CNOT
-    ~pennylane.ControlledPhaseShift
-    ~pennylane.ControlledQubitUnitary
-    ~pennylane.CRot
-    ~pennylane.CRX
-    ~pennylane.CRY
-    ~pennylane.CRZ
-    ~pennylane.CSWAP
-    ~pennylane.CY
-    ~pennylane.CZ
-    ~pennylane.DiagonalQubitUnitary
-    ~pennylane.DoubleExcitation
-    ~pennylane.DoubleExcitationMinus
-    ~pennylane.DoubleExcitationPlus
-    ~pennylane.ECR
-    ~pennylane.GlobalPhase
-    ~pennylane.Hadamard
-    ~pennylane.Identity
-    ~pennylane.IsingXX
-    ~pennylane.IsingXY
-    ~pennylane.IsingYY
-    ~pennylane.IsingZZ
-    ~pennylane.ISWAP
-    ~pennylane.MultiControlledX
-    ~pennylane.MultiRZ
-    ~pennylane.OrbitalRotation
-    ~pennylane.PauliX
-    ~pennylane.PauliY
-    ~pennylane.PauliZ
-    ~pennylane.PauliRot
-    ~pennylane.PCPhase
-    ~pennylane.PhaseShift
-    ~pennylane.PSWAP
-    ~pennylane.QubitCarry
-    ~pennylane.QubitSum
-    ~pennylane.QubitUnitary
-    ~pennylane.Rot
-    ~pennylane.RX
-    ~pennylane.RY
-    ~pennylane.RZ
-    ~pennylane.S
-    ~pennylane.SingleExcitation
-    ~pennylane.SingleExcitationMinus
-    ~pennylane.SingleExcitationPlus
-    ~pennylane.SISWAP
-    ~pennylane.SQISW
-    ~pennylane.SWAP
-    ~pennylane.SX
-    ~pennylane.T
-    ~pennylane.Toffoli
+    ~pennylane2.BasisState
+    ~pennylane2.BlockEncode
+    ~pennylane2.CNOT
+    ~pennylane2.ControlledPhaseShift
+    ~pennylane2.ControlledQubitUnitary
+    ~pennylane2.CRot
+    ~pennylane2.CRX
+    ~pennylane2.CRY
+    ~pennylane2.CRZ
+    ~pennylane2.CSWAP
+    ~pennylane2.CY
+    ~pennylane2.CZ
+    ~pennylane2.DiagonalQubitUnitary
+    ~pennylane2.DoubleExcitation
+    ~pennylane2.DoubleExcitationMinus
+    ~pennylane2.DoubleExcitationPlus
+    ~pennylane2.ECR
+    ~pennylane2.GlobalPhase
+    ~pennylane2.Hadamard
+    ~pennylane2.Identity
+    ~pennylane2.IsingXX
+    ~pennylane2.IsingXY
+    ~pennylane2.IsingYY
+    ~pennylane2.IsingZZ
+    ~pennylane2.ISWAP
+    ~pennylane2.MultiControlledX
+    ~pennylane2.MultiRZ
+    ~pennylane2.OrbitalRotation
+    ~pennylane2.PauliX
+    ~pennylane2.PauliY
+    ~pennylane2.PauliZ
+    ~pennylane2.PauliRot
+    ~pennylane2.PCPhase
+    ~pennylane2.PhaseShift
+    ~pennylane2.PSWAP
+    ~pennylane2.QubitCarry
+    ~pennylane2.QubitSum
+    ~pennylane2.QubitUnitary
+    ~pennylane2.Rot
+    ~pennylane2.RX
+    ~pennylane2.RY
+    ~pennylane2.RZ
+    ~pennylane2.S
+    ~pennylane2.SingleExcitation
+    ~pennylane2.SingleExcitationMinus
+    ~pennylane2.SingleExcitationPlus
+    ~pennylane2.SISWAP
+    ~pennylane2.SQISW
+    ~pennylane2.SWAP
+    ~pennylane2.SX
+    ~pennylane2.T
+    ~pennylane2.Toffoli
 
 .. raw:: html
 
@@ -91,19 +91,19 @@ Supported operations and observables
 .. autosummary::
     :nosignatures:
 
-    ~pennylane.Identity
-    ~pennylane.Hadamard
-    ~pennylane.PauliX
-    ~pennylane.PauliY
-    ~pennylane.PauliZ
-    ~pennylane.Projector
-    ~pennylane.Hermitian
-    ~pennylane.Hamiltonian
-    ~pennylane.SparseHamiltonian
-    ~pennylane.ops.op_math.Exp
-    ~pennylane.ops.op_math.Prod
-    ~pennylane.ops.op_math.SProd
-    ~pennylane.ops.op_math.Sum
+    ~pennylane2.Identity
+    ~pennylane2.Hadamard
+    ~pennylane2.PauliX
+    ~pennylane2.PauliY
+    ~pennylane2.PauliZ
+    ~pennylane2.Projector
+    ~pennylane2.Hermitian
+    ~pennylane2.Hamiltonian
+    ~pennylane2.SparseHamiltonian
+    ~pennylane2.ops.op_math.Exp
+    ~pennylane2.ops.op_math.Prod
+    ~pennylane2.ops.op_math.SProd
+    ~pennylane2.ops.op_math.Sum
 
 .. raw:: html
 
@@ -112,9 +112,9 @@ Supported operations and observables
 
 **Parallel adjoint differentiation support:**
 
-The ``lightning.qubit`` device directly supports the `adjoint differentiation method <https://pennylane.ai/qml/demos/tutorial_adjoint_diff.html>`__, and enables parallelization over the requested observables (Linux/MacOS support only).
+The ``lightning.qubit`` device directly supports the `adjoint differentiation method <https://pennylane.ai/qml/demos/tutorial_adjoint_diff.html>`__, and computes the gradients of several expectation values in parallel, one thread per observable. This requires OpenMP, which the Linux wheels include; to use it on macOS, see :ref:`lightning_qubit_macos_openmp`.
 
-To enable parallel differentiation over observables, ensure the ``OMP_NUM_THREADS`` environment variable is set before starting your Python session, or if already started, before importing packages:
+Set the number of threads with the ``OMP_NUM_THREADS`` environment variable before importing PennyLane, and keep it at or below the number of physical cores:
 
 .. code-block:: bash
 
@@ -126,28 +126,30 @@ To enable parallel differentiation over observables, ensure the ``OMP_NUM_THREAD
 
     # Option 2: Before importing packages
     import os
-    os.environ["OMP_NUM_THREADS"] = 4
-    import pennylane as qp
+    os.environ["OMP_NUM_THREADS"] = "4"
+    import pennylane2 as qp
 
-Assuming you request multiple expectation values from a QNode, this should automatically parallelize the computation over the requested number of threads. You should ensure that the number of threads does not exceed the available physical cores on your machine.
-
-If you are computing a large number of expectation values, or if you are using a large number of wires on your device, it may be best to limit the number of expectation value calculations to at-most ``OMP_NUM_THREADS`` concurrent executions. This will help save memory, at the cost of additional compute time. To enable this, initialize a ``lightning.qubit`` device with the ``batch_obs=True`` keyword argument, as:
+If the QNode returns several Hamiltonians with many terms, initialize the device with ``batch_obs=True`` to split each Hamiltonian into ``OMP_NUM_THREADS`` groups of terms that run in parallel. This uses more memory, one state vector copy per group, and has no effect if ``OMP_NUM_THREADS`` is unset:
 
 .. code-block:: python
 
     # Before importing packages
     import os
-    os.environ["OMP_NUM_THREADS"] = 4
-    import pennylane as qp
+    os.environ["OMP_NUM_THREADS"] = "4"
+    import pennylane2 as qp
     dev = qp.device("lightning.qubit", wires=2, batch_obs=True)
+
+For guidance on choosing the number of threads, see :doc:`/dev/parallelism`.
 
 
 **OpenMP acceleration of the gate kernels:**
 
 OpenMP acceleration of gate kernels across all kernel types (LM, AVX2, and AVX512) is enabled
-by default on Linux and MacOS wheels in Lightning-Qubit.
+by default on Linux wheels in Lightning-Qubit. The macOS wheels are built without OpenMP; to use it
+on macOS, build from source as described in :ref:`lightning_qubit_macos_openmp`.
 
-To learn more about this feature, check out the :doc:`/lightning_qubit/development/kernel_tuning` guide.
+To learn more about this feature, check out the :doc:`/lightning_qubit/development/kernel_tuning` guide,
+and see :doc:`/dev/parallelism` for when extra threads help.
 
 
 **Markov Chain Monte Carlo sampling support:**
@@ -156,7 +158,7 @@ The ``lightning.qubit`` device allows users to use the Markov Chain Monte Carlo 
 
 .. code-block:: python
 
-    import pennylane as qp
+    import pennylane2 as qp
     dev = qp.device("lightning.qubit", wires=2, shots=1000, mcmc=True, kernel_name="Local", num_burnin=100)
 
 By default, ``mcmc=False``, the ``kernel_name`` is ``None`` and ``num_burnin`` is ``0``. The ``Local`` kernel conducts a bit-flip local transition between states. The local kernel generates a random qubit site and then generates a random number to determine  the new bit at that qubit site.
@@ -165,5 +167,5 @@ The ``lightning.qubit`` device also supports a ``"NonZeroRandom"`` kernel. This 
 
 .. code-block:: python
 
-    import pennylane as qp
+    import pennylane2 as qp
     dev = qp.device("lightning.qubit", wires=2, shots=1000, mcmc=True, kernel_name="NonZeroRandom", num_burnin=200)

@@ -13,9 +13,8 @@
 // limitations under the License.
 
 /**
- * @file Program.hpp
- * The program as data: ops as the device received them, waiting to be
- * simulated.
+ * @file OpBuffer.hpp
+ * Ops as the device received them, buffered until a flush simulates them.
  */
 
 #pragma once
@@ -31,7 +30,7 @@
 
 #include "Error.hpp"
 
-namespace Pennylane::LightningCliffish::Program {
+namespace Pennylane::LightningCliffish::Ops {
 
 /// A qubit as the program names it. Ids are never reused.
 using QubitId = std::size_t;
@@ -112,7 +111,7 @@ struct Op {
  *
  * Qubit and result ids persist across flushes; the ops do not.
  */
-class Program {
+class OpBuffer {
   private:
     std::vector<Op> window_{};
     std::size_t num_allocated_{0};
@@ -264,4 +263,4 @@ class Program {
     }
 };
 
-} // namespace Pennylane::LightningCliffish::Program
+} // namespace Pennylane::LightningCliffish::Ops

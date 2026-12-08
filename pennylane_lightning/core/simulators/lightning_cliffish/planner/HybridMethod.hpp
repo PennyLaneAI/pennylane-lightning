@@ -47,16 +47,16 @@
 #include "GateExpansions.hpp"
 #include "NativeTableau.hpp"
 #include "Observables.hpp"
+#include "OpBuffer.hpp"
 #include "OutcomeDistribution.hpp"
 #include "PauliWord.hpp"
-#include "Program.hpp"
 #include "TableauEngine.hpp"
 
 namespace Pennylane::LightningCliffish::Planner {
 
+using Ops::QubitId;
+using Ops::ResultId;
 using Pauli::PauliWord;
-using Program::QubitId;
-using Program::ResultId;
 
 /// Grow the engine by `count` qubits in |0>.
 struct AddQubitsStep {
@@ -79,6 +79,8 @@ struct MeasureStep {
 /// Return engine qubit `slot` to |0>.
 struct ResetStep {
     std::size_t slot;
+    /// The program qubit being released, which must not be entangled.
+    std::optional<QubitId> released{};
 };
 
 /**
@@ -140,8 +142,10 @@ inline auto parseRecompression(const std::string &name)
 struct HybridOptions {
     /// The largest dense register; a program that needs more fails.
     std::size_t max_dense_qubits{24};
-    /// The re-compression policy, or empty to choose it by a dry run.
-    std::optional<Recompression> recompression{};
+    /// The re-compression policy, or empty to choose it by a dry run of
+    /// each policy per window ("auto"), which costs about three extra
+    /// replays of the tableau.
+    std::optional<Recompression> recompression{Recompression::T2};
     /// Whether to run dense checks: trigger 4 and the check before outputs.
     bool dense_checks{true};
 };
@@ -172,6 +176,10 @@ inline constexpr double stabilizer_tolerance = 1e-12;
 /// A demoted qubit may hold at most this much weight outside |0>.
 inline constexpr double demotion_leak_tolerance = 1e-6;
 
+/// A released qubit's Bloch vector may be at most this much short of unit
+/// length squared.
+inline constexpr double release_tolerance = 1e-10;
+
 /**
  * @brief Conjugate `word` by exp(-i quarter_turns pi/4 R).
  *
@@ -183,11 +191,11 @@ inline void conjugate(PauliWord &word, const PauliWord &rotation,
         return;
     }
     if (quarter_turns == 2) {
-        word.setLogI(word.logI() + 2);
+        word.setPhaseExponent(word.phaseExponent() + 2);
         return;
     }
     word = rotation * word;
-    word.setLogI(word.logI() + (quarter_turns == 1 ? 3 : 1));
+    word.setPhaseExponent(word.phaseExponent() + (quarter_turns == 1 ? 3 : 1));
 }
 
 class HybridMethod {
@@ -263,14 +271,33 @@ class HybridMethod {
         return word;
     }
 
+    /**
+     * @brief Exact expectation of a Hermitian word on the engine's qubits
+     * now, which may be fewer than the plan's.
+     */
+    [[nodiscard]] auto currentExpectation(const PauliWord &pauli) const
+        -> double {
+        if (active_.empty()) {
+            return engine_->expectation(pauli);
+        }
+        PauliWord word = engine_->pullBack(pauli);
+        if (!reduce(word).empty()) {
+            return 0.0;
+        }
+        if (activeSupport(word).empty()) {
+            return word.phaseExponent() == 0 ? 1.0 : -1.0;
+        }
+        return register_.expectation(densePauli(word));
+    }
+
     /// The gate `name` on virtual qubits, as rotations.
     [[nodiscard]] auto virtualGate(const std::string &name,
                                    const std::vector<std::size_t> &slots,
                                    bool inverse = false) const -> VirtualGate {
-        const Program::Op op{.kind = Program::OpKind::Gate,
-                             .name = name,
-                             .wires = {slots.begin(), slots.end()},
-                             .inverse = inverse};
+        const Ops::Op op{.kind = Ops::OpKind::Gate,
+                         .name = name,
+                         .wires = {slots.begin(), slots.end()},
+                         .inverse = inverse};
         VirtualGate gate;
         for (const auto &rotation : expandGate(op)) {
             PauliWord word(engine_->numQubits());
@@ -327,7 +354,7 @@ class HybridMethod {
     /// `word`, which acts on register qubits only, as a register word.
     [[nodiscard]] auto densePauli(const PauliWord &word) const
         -> Dense::DensePauli {
-        Dense::DensePauli pauli{.log_i = word.logI()};
+        Dense::DensePauli pauli{.phase_exponent = word.phaseExponent()};
         std::size_t covered = 0;
         for (std::size_t p = 0; p < active_.size(); p++) {
             const char single = word.get(active_[p]);
@@ -497,7 +524,7 @@ class HybridMethod {
             mapToZ(word, {}, [this, &tracked](const VirtualGate &gate) {
                 applyVirtual(gate, true, tracked);
             });
-        if (word.logI() == 2) {
+        if (word.phaseExponent() == 2) {
             applyVirtual(virtualGate("PauliX", {q}), true, tracked);
         }
         drop(q);
@@ -528,7 +555,7 @@ class HybridMethod {
             return; // A global phase.
         }
         const double half_angle = step.angle / 2;
-        const double sign = word.logI() == 0 ? 1.0 : -1.0;
+        const double sign = word.phaseExponent() == 0 ? 1.0 : -1.0;
         trackFusion(word, support, promoted, half_angle, sign);
         if (!frame_only_) {
             register_.rotate(densePauli(word), half_angle);
@@ -616,7 +643,7 @@ class HybridMethod {
             PauliWord generator = word;
             Pauli::setBit(generator.z(), d, true);
             if (outcome) {
-                generator.setLogI(generator.logI() + 2);
+                generator.setPhaseExponent(generator.phaseExponent() + 2);
             }
             applyVirtual({Tableau::EngineOp::rotation(generator, 3)}, false);
             return outcome;
@@ -624,7 +651,7 @@ class HybridMethod {
 
         const auto support = activeSupport(word);
         if (support.empty()) {
-            const bool outcome = word.logI() == 2;
+            const bool outcome = word.phaseExponent() == 2;
             PL_ABORT_IF(forced_outcome.has_value() &&
                             *forced_outcome != outcome,
                         "Cannot project onto a measurement outcome with zero "
@@ -649,7 +676,7 @@ class HybridMethod {
             checked_ = false;
         }
         if (outcome) {
-            word.setLogI(word.logI() + 2);
+            word.setPhaseExponent(word.phaseExponent() + 2);
         }
         demote(word);
         report_.measurement_demotions++;
@@ -657,31 +684,18 @@ class HybridMethod {
     }
 
     /**
-     * @brief The vectors v with v . (s xor s0) = 0 for every index s in the
-     * support of `amplitudes`: the Z^v that stabilize the register up to a
-     * sign.
+     * @brief The vectors v with v . d = 0 for every d in the span of
+     * `differences`. With the differences s xor s0 of the support of the
+     * register, these are the Z^v that stabilize it up to a sign.
      */
-    static auto hullNullSpace(
-        const std::vector<Dense::DenseRegister<>::Complex> &amplitudes,
-        std::size_t num_qubits) -> std::vector<std::uint64_t> {
-        double largest = 0.0;
-        for (const auto &amplitude : amplitudes) {
-            largest = std::max(largest, Kokkos::abs(amplitude));
-        }
+    static auto hullNullSpace(const std::vector<std::uint64_t> &differences,
+                              std::size_t num_qubits)
+        -> std::vector<std::uint64_t> {
         // Reduced row echelon form: row i has its highest bit at pivots[i],
         // and no other row has that bit.
         std::vector<std::uint64_t> rows;
         std::vector<std::uint64_t> pivots;
-        std::optional<std::uint64_t> first{};
-        for (std::uint64_t k = 0; k < amplitudes.size(); k++) {
-            if (Kokkos::abs(amplitudes[k]) <= 1e-13 * largest) {
-                continue;
-            }
-            if (!first.has_value()) {
-                first = k;
-                continue;
-            }
-            std::uint64_t vector = k ^ *first;
+        for (auto vector : differences) {
             for (std::size_t i = 0; i < rows.size(); i++) {
                 if (vector & pivots[i]) {
                     vector ^= rows[i];
@@ -754,7 +768,7 @@ class HybridMethod {
             }
         };
         auto offer = [&](PauliWord word) {
-            word.setLogI(0);
+            word.setPhaseExponent(0);
             auto dense_word = densePauli(word);
             std::uint64_t x = dense_word.x;
             std::uint64_t z = dense_word.z;
@@ -763,11 +777,11 @@ class HybridMethod {
                 return;
             }
             if (register_.residual(dense_word) > stabilizer_tolerance) {
-                dense_word.log_i = 2;
+                dense_word.phase_exponent = 2;
                 if (register_.residual(dense_word) > stabilizer_tolerance) {
                     return;
                 }
-                word.setLogI(2);
+                word.setPhaseExponent(2);
             }
             const bool is_z = (x == 0);
             const auto bit =
@@ -804,7 +818,7 @@ class HybridMethod {
         // Z-type and X-type stabilizers from the affine hull of the support.
         auto offerHull = [&](const Dense::DenseRegister<> &state, char pauli) {
             for (auto vector :
-                 hullNullSpace(state.hostAmplitudes(), num_active)) {
+                 hullNullSpace(state.supportDifferences(1e-13), num_active)) {
                 PauliWord word(engine_->numQubits());
                 for (std::size_t p = 0; p < num_active; p++) {
                     if ((vector >> p) & 1U) {
@@ -939,6 +953,8 @@ class HybridMethod {
         return *engine_;
     }
 
+    [[nodiscard]] auto options() const -> HybridOptions { return options_; }
+
     [[nodiscard]] auto report() const -> HybridReport {
         HybridReport report = report_;
         report.dense_qubits = active_.size();
@@ -951,8 +967,8 @@ class HybridMethod {
      * Lowering assigns engine qubits, so plans must run in the order they are
      * lowered.
      */
-    auto lower(const std::vector<Program::Op> &window) -> Plan {
-        using Program::OpKind;
+    auto lower(const std::vector<Ops::Op> &window) -> Plan {
+        using Ops::OpKind;
         Plan plan;
         auto current_block = [&plan]() -> Tableau::EngineBlock & {
             if (plan.empty() ||
@@ -963,7 +979,7 @@ class HybridMethod {
         };
 
         for (const auto &op : window) {
-            PL_ABORT_IF_NOT(op.predicate == Program::result_true,
+            PL_ABORT_IF_NOT(op.predicate == Ops::result_true,
                             "lightning.cliffish does not support conditional "
                             "ops yet");
             switch (op.kind) {
@@ -985,7 +1001,7 @@ class HybridMethod {
             }
             case OpKind::Release: {
                 const std::size_t slot = slotOf(op.wires[0]);
-                plan.emplace_back(ResetStep{slot});
+                plan.emplace_back(ResetStep{slot, op.wires[0]});
                 slots_.erase(op.wires[0]);
                 free_slots_.push_back(slot);
                 break;
@@ -1013,8 +1029,8 @@ class HybridMethod {
             case OpKind::PauliMeasure: {
                 auto word = engineWord(op.pauli_word, op.wires);
                 if (op.negated) {
-                    word.setLogI(
-                        static_cast<std::uint8_t>((word.logI() + 2) % 4));
+                    word.setPhaseExponent(
+                        static_cast<std::uint8_t>(word.phaseExponent() + 2));
                 }
                 plan.emplace_back(
                     MeasureStep{std::move(word), op.result, op.postselect});
@@ -1056,6 +1072,23 @@ class HybridMethod {
                     step_measure->pauli, step_measure->forced_outcome, gen);
             } else {
                 const auto &reset = std::get<ResetStep>(step);
+                // The whole state is pure, so the qubit is unentangled
+                // exactly when its Bloch vector has unit length. A dry run
+                // has no amplitudes to judge by.
+                if (reset.released.has_value() && !frame_only_) {
+                    double length_squared = 0.0;
+                    for (const char pauli : {'X', 'Y', 'Z'}) {
+                        const double value =
+                            currentExpectation(singleWord(reset.slot, pauli));
+                        length_squared += value * value;
+                    }
+                    PL_ABORT_IF(
+                        length_squared < 1 - release_tolerance,
+                        "lightning.cliffish cannot release qubit " +
+                            std::to_string(*reset.released) +
+                            ": it is entangled with other qubits. Measure "
+                            "or uncompute it before releasing it.");
+                }
                 const PauliWord z = singleWord(reset.slot, 'Z');
                 if (measure(z, std::nullopt, gen)) {
                     engine_->applyBlock({Tableau::EngineOp::rotation(
@@ -1082,17 +1115,7 @@ class HybridMethod {
     [[nodiscard]] auto expectationOf(const PauliWord &pauli) const -> double {
         PL_ABORT_IF_NOT(planned_width_ == engine_->numQubits(),
                         "Every lowered plan must run before an output");
-        if (active_.empty()) {
-            return engine_->expectation(pauli);
-        }
-        PauliWord word = engine_->pullBack(pauli);
-        if (!reduce(word).empty()) {
-            return 0.0;
-        }
-        if (activeSupport(word).empty()) {
-            return word.logI() == 0 ? 1.0 : -1.0;
-        }
-        return register_.expectation(densePauli(word));
+        return currentExpectation(pauli);
     }
 
     /**
@@ -1292,7 +1315,7 @@ class HybridMethod {
                             "Internal error: a register outcome depends on a "
                             "dormant qubit");
             if (kinds[j] == Kind::Fixed) {
-                if (word.logI() == 2) {
+                if (word.phaseExponent() == 2) {
                     GF2::xorInto(offset, inverseColumn(j));
                 }
                 continue;
@@ -1334,20 +1357,60 @@ class HybridMethod {
         // Dense bit i is the bit of its Z, flipped when the Z is negated.
         std::uint64_t flips = 0;
         for (std::size_t i = 0; i < dense_words.size(); i++) {
-            flips |= std::uint64_t{dense_words[i].logI() == 2} << i;
+            flips |= std::uint64_t{dense_words[i].phaseExponent() == 2} << i;
         }
-        auto &table = distribution.dense_probabilities;
-        table.assign(std::size_t{1} << dense_words.size(), 0.0);
-        const auto amplitudes = copy.hostAmplitudes();
-        for (std::size_t k = 0; k < amplitudes.size(); k++) {
-            std::uint64_t outcome = 0;
-            for (std::size_t i = 0; i < positions.size(); i++) {
-                outcome |= ((k >> positions[i]) & 1U) << i;
-            }
-            const double weight = Kokkos::abs(amplitudes[k]);
-            table[outcome ^ flips] += weight * weight;
-        }
+        distribution.dense_probabilities =
+            copy.marginalProbabilities(positions, flips);
         return distribution;
+    }
+
+    /**
+     * @brief Support of the outcomes of measuring the commuting terms of
+     * `observable` together while the register is empty; bit k is 1 when
+     * term k gives -1.
+     *
+     * Each term's outcome is copied onto an ancilla of a copy of the state by
+     * a Hadamard test, so the state is unchanged.
+     */
+    [[nodiscard]] auto pauliSupport(const Observable &observable) const
+        -> GF2::AffineSubspace {
+        PL_ABORT_IF_NOT(planned_width_ == engine_->numQubits(),
+                        "Every lowered plan must run before an output");
+        PL_ABORT_IF_NOT(active_.empty(),
+                        "lightning.cliffish estimates the variance of a sum "
+                        "of commuting Pauli terms from shots only for a "
+                        "Clifford state");
+        const std::size_t num_qubits = engine_->numQubits();
+        const std::size_t width = num_qubits + observable.size();
+        auto copy = engine_->clone();
+        copy->addQubits(observable.size());
+        Tableau::EngineBlock block;
+        std::vector<std::size_t> ancillas;
+        ancillas.reserve(observable.size());
+        for (std::size_t k = 0; k < observable.size(); k++) {
+            const auto &term = observable[k];
+            PL_ABORT_IF_NOT(term.pauli.size() == term.wires.size(),
+                            "The Pauli word must have one character per wire");
+            const std::size_t ancilla = num_qubits + k;
+            ancillas.push_back(ancilla);
+            PauliWord pauli(width);
+            for (std::size_t w = 0; w < term.wires.size(); w++) {
+                pauli.set(slotOf(term.wires[w]), term.pauli[w]);
+            }
+            PauliWord y(width);
+            y.set(ancilla, 'Y');
+            PauliWord z(width);
+            z.set(ancilla, 'Z');
+            // RY(pi/2), controlled-P, RY(-pi/2) on the ancilla, up to phases.
+            block.push_back(Tableau::EngineOp::rotation(y, 1));
+            block.push_back(Tableau::EngineOp::rotation(z, 1));
+            block.push_back(Tableau::EngineOp::rotation(pauli, 1));
+            block.push_back(Tableau::EngineOp::rotation(z * pauli, 3));
+            block.push_back(Tableau::EngineOp::rotation(y, 3));
+        }
+        std::mt19937 gen{0};
+        copy->applyBlock(block, gen);
+        return copy->computationalSupport(ancillas);
     }
 };
 

@@ -18,10 +18,10 @@ near-Clifford simulator that runs only through Catalyst.
 
 from pathlib import Path
 
-from pennylane.devices import Device, ExecutionConfig
-from pennylane.exceptions import DeviceError
-from pennylane.tape import QuantumScriptOrBatch
-from pennylane.typing import Result, ResultBatch
+from pennylane2.devices import Device, ExecutionConfig
+from pennylane2.exceptions import DeviceError
+from pennylane2.tape import QuantumScriptOrBatch
+from pennylane2.typing import Result, ResultBatch
 
 from pennylane_lightning.lightning_base.lightning_base import LightningBase
 
@@ -29,7 +29,8 @@ from pennylane_lightning.lightning_base.lightning_base import LightningBase
 class LightningCliffish(Device):
     """PennyLane Lightning Cliffish device.
 
-    A near-Clifford simulator for programs of about a thousand qubits. The simulator
+    A near-Clifford simulator intended for Clifford-dominated circuits whose qubit
+    counts make full state-vector simulation impractical. The simulator
     is a Catalyst device library; this class only tells PennyLane and Catalyst where
     to find it and what it supports. The device runs only under
     ``qp.qjit(capture=True)``.
@@ -42,8 +43,12 @@ class LightningCliffish(Device):
             with, or iterable that contains unique labels for the wires
         max_dense_qubits (int): the largest dense register, in qubits. A register of
             n qubits holds 2^n complex amplitudes.
-        recompression (str): how the register shrinks without reading amplitudes:
-            ``"none"``, ``"t1"``, ``"t2"``, or ``"auto"`` to choose by a dry run.
+        recompression (str): how the register shrinks without reading amplitudes.
+            ``"t2"`` (default) fuses rotations at any angle about one axis of a
+            freshly promoted qubit, and demotes it once their sum is a Clifford angle;
+            ``"t1"`` fuses only rotations by pi/8; ``"none"`` demotes only at
+            measurements; ``"auto"`` picks one of these per window by a dry run of
+            each, which repeats the Clifford work about three times.
         dense_checks (bool): whether to look for stabilizers of the register during
             the run and before each output, and fold them back into the tableau.
         gadget_collapse (str): what to do with a compiler-bracketed gadget on a program
@@ -63,7 +68,7 @@ class LightningCliffish(Device):
         wires=None,
         *,
         max_dense_qubits: int = 24,
-        recompression: str = "auto",
+        recompression: str = "t2",
         dense_checks: bool = True,
         gadget_collapse: str = "measured",
     ):

@@ -55,7 +55,7 @@ auto randomObservable(std::size_t num_qubits, std::size_t num_terms,
     Observable observable;
     for (std::size_t t = 0; t < num_terms; t++) {
         auto pauli = randomPauli(num_qubits, gen);
-        pauli.setLogI(0);
+        pauli.setPhaseExponent(0);
         observable.push_back(PauliTerm{coefficient(gen),
                                        pauli.toString().substr(1),
                                        allWires(num_qubits)});
@@ -351,10 +351,11 @@ TEST_CASE("Core outputs fail loudly on invalid requests", "[Outputs]") {
     REQUIRE_THROWS_WITH(core.expval(Planner::pauliObservable("Z", {0}), 0),
                         ContainsSubstring("at least one shot"));
     REQUIRE_THROWS_WITH(
-        core.var(Observable{{1.0, "Z", {0}}, {1.0, "X", {1}}}, 10),
-        ContainsSubstring("one Pauli term"));
-    REQUIRE_THROWS_WITH(core.probabilities(allWires(25)),
-                        ContainsSubstring("more than 24 wires"));
+        core.var(Observable{{1.0, "X", {0}}, {1.0, "Z", {0}}, {1.0, "Z", {1}}},
+                 10),
+        ContainsSubstring("squares to a multiple of the identity"));
+    REQUIRE_THROWS_WITH(core.probabilities(allWires(64)),
+                        ContainsSubstring("at most 63 wires"));
     REQUIRE_THROWS_WITH(core.counts(allWires(65), 10),
                         ContainsSubstring("at most 64 wires"));
     REQUIRE_THROWS_WITH(core.sample({69}, 10),

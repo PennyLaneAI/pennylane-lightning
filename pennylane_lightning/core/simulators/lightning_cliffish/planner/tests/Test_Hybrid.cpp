@@ -196,7 +196,7 @@ const std::vector<HybridOptions> all_options{
     {.recompression = Recompression::T2, .dense_checks = false},
     {.recompression = Recompression::None},
     {.recompression = Recompression::T2},
-    {},
+    {.recompression = std::nullopt},
 };
 
 auto describe(const HybridOptions &options) -> std::string {
@@ -323,6 +323,58 @@ TEST_CASE("Released qubits leave the dense register and are reused",
                    expectation(state, PauliWord::fromString("XXX"))) < 1e-12);
 }
 
+TEST_CASE("Releases are judged on the whole hybrid state", "[Hybrid]") {
+    // After H on both qubits and IsingZZ(theta), qubit 1 has the Bloch
+    // vector (cos theta, 0, 0): it is entangled unless theta is a multiple
+    // of pi.
+    std::mt19937 gen{113};
+    auto zz = [](double theta) {
+        return std::vector<Op>{gate("Hadamard", {0}), gate("Hadamard", {1}),
+                               gate("IsingZZ", {0, 1}, {theta})};
+    };
+    auto released = [&](const std::vector<Op> &circuit,
+                        const HybridOptions &options) {
+        auto core = runOn(circuit, 2, options, gen);
+        core.release(1);
+        return core;
+    };
+    for (const auto &options : all_options) {
+        INFO(describe(options));
+        {
+            INFO("An entangled release fails");
+            auto core = released(zz(M_PI / 2 - 0.1), options);
+            CHECK_THROWS_WITH(core.probabilities({0}),
+                              ContainsSubstring("cannot release qubit 1"));
+        }
+        {
+            INFO("A partially entangled release fails");
+            auto core = released(zz(0.3), options);
+            CHECK_THROWS_WITH(core.probabilities({0}),
+                              ContainsSubstring("cannot release qubit 1"));
+        }
+        {
+            // RY(0.3) RY(pi/2 - 0.3) H takes qubit 0 from |0> back to |0>,
+            // so the CNOT leaves both qubits in |0>.
+            INFO("An unentangled qubit in an entangled frame is released");
+            auto core = released({gate("RY", {0}, {0.3}),
+                                  gate("RY", {0}, {M_PI / 2 - 0.3}),
+                                  gate("Hadamard", {0}), gate("CNOT", {0, 1})},
+                                 options);
+            CHECK_NOTHROW(core.flush());
+            CHECK(std::abs(core.expectation("Z", {0}) - 1) < 1e-12);
+        }
+        {
+            INFO("A non-stabilizer product state is released");
+            auto core = released(
+                {gate("RY", {0}, {0.4}), gate("Hadamard", {1}), gate("T", {1})},
+                options);
+            CHECK_NOTHROW(core.flush());
+            CHECK(std::abs(core.expectation("Z", {0}) - std::cos(0.4)) < 1e-12);
+            CHECK(std::abs(core.expectation("X", {0}) - std::sin(0.4)) < 1e-12);
+        }
+    }
+}
+
 TEST_CASE("Variances of Pauli sums on the dense register", "[Hybrid]") {
     std::mt19937 gen{105};
     const std::size_t num_qubits = 3;
@@ -350,6 +402,32 @@ TEST_CASE("Variances of Pauli sums on the dense register", "[Hybrid]") {
     CHECK(std::abs(core.expval(observable) - mean.real()) < 1e-10);
     CHECK(std::abs(core.var(observable) -
                    (second.real() - mean.real() * mean.real())) < 1e-10);
+}
+
+TEST_CASE("Sampled variances after a non-Clifford gate", "[Hybrid]") {
+    std::mt19937 gen{107};
+    const std::size_t shots = 10000;
+    const double tolerance = 5.0 / std::sqrt(static_cast<double>(shots));
+    Core core;
+    core.setPRNG(&gen);
+    core.allocate(2);
+    // Qubit 0 holds (|0> + e^{i pi/4}|1>)/sqrt(2), so <X0> = 1/sqrt(2).
+    core.append(gate("Hadamard", {0}));
+    core.append(gate("T", {0}));
+
+    // X0 squares to the identity, so its two-outcome estimate still works:
+    // Var(X0) = 1 - 1/2.
+    CHECK(std::abs(core.var(Planner::Observable{{1.0, "X", {0}}}, shots) -
+                   0.5) < tolerance);
+
+    // X0 + Z1 has commuting terms but does not square to a multiple of the
+    // identity, so it needs the Clifford-only joint sampler.
+    const Planner::Observable commuting{{1.0, "X", {0}}, {1.0, "Z", {1}}};
+    REQUIRE_THROWS_WITH(core.var(commuting, shots),
+                        ContainsSubstring("only for a Clifford state"));
+
+    // Without shots the variance is exact: Var(X0) + Var(Z1) = 1/2 + 0.
+    CHECK(std::abs(core.var(commuting) - 0.5) < 1e-12);
 }
 
 TEST_CASE("Samples of the dense register follow its probabilities",
@@ -422,7 +500,9 @@ TEST_CASE("Fusion reaches the true register size on gate-level QFT",
         CHECK(t2.report().fusion_demotions > 0);
 
         // The dry run predicts t2's sizes exactly and picks it.
-        auto chosen = runOn(circuit, num_qubits, {.dense_checks = false}, gen);
+        auto chosen =
+            runOn(circuit, num_qubits,
+                  {.recompression = std::nullopt, .dense_checks = false}, gen);
         chosen.flush();
         const auto report = chosen.report();
         CHECK(report.recompression == Recompression::T2);
@@ -575,4 +655,17 @@ TEST_CASE("Hybrid method options are checked", "[Hybrid]") {
                         ContainsSubstring("Unknown recompression"));
     CHECK(Planner::parseRecompression("auto") == std::nullopt);
     CHECK(Planner::parseRecompression("t1") == Recompression::T1);
+}
+
+TEST_CASE("The default policy is t2 without dry runs", "[Hybrid]") {
+    // A QFT has rotations and no measurements, so auto would dry-run it.
+    std::mt19937 gen{112};
+    CHECK(HybridOptions{}.recompression == Recompression::T2);
+    auto core = runOn(qft(4), 4, {}, gen);
+    core.flush();
+    const auto report = core.report();
+    CHECK(report.recompression == Recompression::T2);
+    CHECK_FALSE(report.predicted_peak.has_value());
+    CHECK_FALSE(report.predicted_final.has_value());
+    CHECK(report.peak_dense_qubits == 1);
 }

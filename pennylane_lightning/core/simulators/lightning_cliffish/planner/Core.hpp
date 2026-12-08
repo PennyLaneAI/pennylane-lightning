@@ -19,11 +19,13 @@
 
 #pragma once
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <random>
 #include <string>
 #include <utility>
@@ -34,8 +36,9 @@
 #include "GadgetCollapse.hpp"
 #include "HybridMethod.hpp"
 #include "Observables.hpp"
+#include "OpBuffer.hpp"
 #include "OutcomeDistribution.hpp"
-#include "Program.hpp"
+#include "PauliWord.hpp"
 
 namespace Pennylane::LightningCliffish {
 
@@ -49,7 +52,7 @@ namespace Pennylane::LightningCliffish {
  */
 class Core {
   private:
-    Program::Program program_{};
+    Ops::OpBuffer ops_{};
     Planner::HybridMethod method_{};
     Planner::Results results_{};
     /// Whether the program hands its feed-forward to the device as data.
@@ -70,8 +73,7 @@ class Core {
                static_cast<std::uint64_t>(gen());
     }
 
-    /// Mean of `shots` outcomes of a Pauli word with exact expectation
-    /// `exact`.
+    /// Mean of `shots` outcomes of +1 or -1 with exact mean `exact`.
     static auto sampledMean(double exact, std::size_t shots, std::uint64_t seed)
         -> double {
         if (exact == 1.0 || exact == -1.0) {
@@ -106,11 +108,11 @@ class Core {
      * @brief The device passes on a delegated window, before it is planned:
      * gadget collapse, then a check that nothing conditional is left.
      */
-    auto delegatedWindow(std::vector<Program::Op> window)
-        -> std::vector<Program::Op> {
-        using Program::OpKind;
+    auto delegatedWindow(std::vector<Ops::Op> window)
+        -> std::vector<Ops::Op> {
+        using Ops::OpKind;
         window = collapser_.run(std::move(window));
-        std::vector<Program::Op> planned;
+        std::vector<Ops::Op> planned;
         planned.reserve(window.size());
         for (auto &op : window) {
             switch (op.kind) {
@@ -137,7 +139,7 @@ class Core {
             }
             default:
                 PL_ABORT_IF(
-                    op.predicate != Program::result_true,
+                    op.predicate != Ops::result_true,
                     "lightning.cliffish cannot run this delegated "
                     "program yet: it has a conditional operation outside "
                     "a collapsed gadget, which needs branch-and-merge. "
@@ -152,6 +154,94 @@ class Core {
     void flushForOutput() {
         flush();
         method_.prepareOutput();
+    }
+
+    /// Each term of `observable` as a word on the wires it uses, numbered in
+    /// order of first appearance.
+    static auto localWords(const Planner::Observable &observable)
+        -> std::vector<Pauli::PauliWord> {
+        std::vector<Ops::QubitId> wires;
+        for (const auto &term : observable) {
+            for (auto wire : term.wires) {
+                if (std::find(wires.begin(), wires.end(), wire) ==
+                    wires.end()) {
+                    wires.push_back(wire);
+                }
+            }
+        }
+        std::vector<Pauli::PauliWord> words;
+        words.reserve(observable.size());
+        for (const auto &term : observable) {
+            Pauli::PauliWord word(wires.size());
+            for (std::size_t k = 0; k < term.wires.size(); k++) {
+                const auto position =
+                    std::find(wires.begin(), wires.end(), term.wires[k]) -
+                    wires.begin();
+                word.set(static_cast<std::size_t>(position), term.pauli[k]);
+            }
+            words.push_back(std::move(word));
+        }
+        return words;
+    }
+
+    /**
+     * @brief lambda when observable^2 = lambda^2 I, so that every shot gives
+     * +lambda or -lambda; nothing otherwise. `observable` has at least one
+     * term and no identity terms.
+     */
+    static auto twoOutcomeScale(const Planner::Observable &observable)
+        -> std::optional<double> {
+        const auto words = localWords(observable);
+        // observable^2 = sum_i c_i^2 + sum_{i<j, commuting} 2 c_i c_j P_i P_j.
+        const Pauli::PauliWord identity(words.front().numQubits());
+        double square = 0.0;
+        std::vector<std::pair<Pauli::PauliWord, double>> cross;
+        for (std::size_t i = 0; i < words.size(); i++) {
+            const double c_i = observable[i].coefficient;
+            square += c_i * c_i;
+            for (std::size_t j = i + 1; j < words.size(); j++) {
+                if (!words[i].commutes(words[j])) {
+                    continue;
+                }
+                Pauli::PauliWord product = words[i] * words[j];
+                double weight = 2 * c_i * observable[j].coefficient;
+                if (product.phaseExponent() == 2) {
+                    weight = -weight;
+                }
+                product.setPhaseExponent(0);
+                if (product == identity) {
+                    square += weight;
+                    continue;
+                }
+                const auto it = std::find_if(
+                    cross.begin(), cross.end(),
+                    [&](const auto &entry) { return entry.first == product; });
+                if (it == cross.end()) {
+                    cross.emplace_back(std::move(product), weight);
+                } else {
+                    it->second += weight;
+                }
+            }
+        }
+        for (const auto &entry : cross) {
+            if (std::abs(entry.second) > 1e-12) {
+                return std::nullopt;
+            }
+        }
+        return std::sqrt(square);
+    }
+
+    /// Whether every pair of terms of `observable` commutes.
+    static auto termsCommute(const Planner::Observable &observable) -> bool {
+        const auto words = localWords(observable);
+        for (std::size_t i = 0; i < words.size(); i++) {
+            for (std::size_t j = i + 1; j < words.size(); j++) {
+                if (!words[i].commutes(words[j])) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
   public:
@@ -186,12 +276,12 @@ class Core {
     [[nodiscard]] auto isDelegated() const -> bool { return delegated_; }
 
     /// Append an op that combines results; returns the result it defines.
-    auto combine(Program::Op op) -> Program::ResultId {
-        return program_.appendResultOp(std::move(op));
+    auto combine(Ops::Op op) -> Ops::ResultId {
+        return ops_.appendResultOp(std::move(op));
     }
 
     /// Append a result release or a gadget bracket.
-    void mark(Program::Op op) { program_.appendMarker(std::move(op)); }
+    void mark(Ops::Op op) { ops_.appendMarker(std::move(op)); }
 
     /**
      * @brief Draw measurement outcomes from `gen`, or from the core's own
@@ -199,27 +289,35 @@ class Core {
      */
     void setPRNG(std::mt19937 *gen) { gen_ = gen; }
 
-    auto allocate(std::size_t count) -> std::vector<Program::QubitId> {
-        return program_.allocate(count);
+    auto allocate(std::size_t count) -> std::vector<Ops::QubitId> {
+        return ops_.allocate(count);
     }
 
-    void release(Program::QubitId qubit) { program_.release(qubit); }
+    void release(Ops::QubitId qubit) { ops_.release(qubit); }
 
-    void append(Program::Op op) { program_.append(std::move(op)); }
+    /// Drop every qubit, buffered op and result, keeping the generator and
+    /// the hybrid options.
+    void reset() {
+        ops_ = {};
+        method_ = Planner::HybridMethod{method_.options()};
+        results_ = {};
+    }
 
-    auto measure(Program::Op op) -> Program::ResultId {
-        return program_.appendMeasurement(std::move(op));
+    void append(Ops::Op op) { ops_.append(std::move(op)); }
+
+    auto measure(Ops::Op op) -> Ops::ResultId {
+        return ops_.appendMeasurement(std::move(op));
     }
 
     [[nodiscard]] auto numQubits() const -> std::size_t {
-        return program_.numQubits();
+        return ops_.numQubits();
     }
 
     /**
      * @brief Simulate every op received so far.
      */
     void flush() {
-        auto window = program_.takeWindow();
+        auto window = ops_.takeWindow();
         if (delegated_) {
             window = delegatedWindow(std::move(window));
         }
@@ -231,9 +329,8 @@ class Core {
      * @brief The value of a measurement result, flushing if it is not
      * simulated yet.
      */
-    auto value(Program::ResultId result) -> bool {
-        PL_ABORT_IF_NOT(program_.isResult(result),
-                        "Unknown measurement result");
+    auto value(Ops::ResultId result) -> bool {
+        PL_ABORT_IF_NOT(ops_.isResult(result), "Unknown measurement result");
         if (!results_.contains(result)) {
             flush();
         }
@@ -245,7 +342,7 @@ class Core {
      * `wires[k]`. An output is a forced flush.
      */
     auto expectation(const std::string &pauli,
-                     const std::vector<Program::QubitId> &wires) -> double {
+                     const std::vector<Ops::QubitId> &wires) -> double {
         flushForOutput();
         return method_.expectation(pauli, wires);
     }
@@ -284,28 +381,63 @@ class Core {
     }
 
     /**
-     * @brief Estimate the variance of a single Pauli term from `shots`
-     * measurements.
+     * @brief Estimate the variance of `observable` from `shots` measurements.
+     *
+     * An observable that squares to a multiple of the identity, as a Pauli
+     * word, a Hadamard or their products do, gives one of two outcomes per
+     * shot. A sum of commuting Pauli terms is measured term by term in every
+     * shot. Other observables fail.
      */
     auto var(const Planner::Observable &observable, std::size_t shots)
         -> double {
         PL_ABORT_IF(shots == 0, "A sampled variance needs at least one shot");
-        PL_ABORT_IF_NOT(observable.size() == 1,
-                        "A sampled variance needs an observable with one "
-                        "Pauli term");
+        // A constant shift does not change the variance.
+        Planner::Observable terms;
+        for (const auto &term : observable) {
+            if (!term.pauli.empty()) {
+                terms.push_back(term);
+            }
+        }
+        if (terms.empty()) {
+            return 0.0;
+        }
+        if (const auto scale = twoOutcomeScale(terms)) {
+            flushForOutput();
+            const double exact =
+                std::clamp(method_.expval(terms) / *scale, -1.0, 1.0);
+            const double mean = sampledMean(exact, shots, drawSeed());
+            // The outcomes are +scale or -scale.
+            return *scale * *scale * (1.0 - mean * mean);
+        }
+        PL_ABORT_IF_NOT(termsCommute(terms),
+                        "lightning.cliffish estimates a variance from shots "
+                        "only for an observable that squares to a multiple of "
+                        "the identity, such as a Pauli word or a Hadamard, or "
+                        "a sum of commuting Pauli terms");
         flushForOutput();
-        const auto &term = observable.front();
-        const double mean = sampledMean(
-            method_.expectation(term.pauli, term.wires), shots, drawSeed());
-        // The outcomes are +c or -c, so their variance is c^2 (1 - mean^2).
-        return term.coefficient * term.coefficient * (1.0 - mean * mean);
+        const auto samples =
+            GF2::sampleUniform(method_.pauliSupport(terms), shots, drawSeed());
+        double sum = 0.0;
+        double sum_of_squares = 0.0;
+        for (std::size_t shot = 0; shot < shots; shot++) {
+            double value = 0.0;
+            for (std::size_t k = 0; k < terms.size(); k++) {
+                value += samples.bit(shot, k) ? -terms[k].coefficient
+                                              : terms[k].coefficient;
+            }
+            sum += value;
+            sum_of_squares += value * value;
+        }
+        const auto num_shots = static_cast<double>(shots);
+        const double mean = sum / num_shots;
+        return std::max(0.0, sum_of_squares / num_shots - mean * mean);
     }
 
     /**
      * @brief `shots` computational-basis samples of `wires`; bit k of a shot is
      * the outcome of wires[k]. The state is unchanged.
      */
-    auto sample(const std::vector<Program::QubitId> &wires, std::size_t shots)
+    auto sample(const std::vector<Ops::QubitId> &wires, std::size_t shots)
         -> GF2::Samples {
         flushForOutput();
         return Planner::sample(method_.outcomeDistribution(wires), shots,
@@ -316,7 +448,7 @@ class Core {
      * @brief Shots of each outcome index of `wires`, with wires[0] the most
      * significant bit.
      */
-    auto counts(const std::vector<Program::QubitId> &wires, std::size_t shots)
+    auto counts(const std::vector<Ops::QubitId> &wires, std::size_t shots)
         -> std::map<std::uint64_t, std::size_t> {
         PL_ABORT_IF(wires.size() > 64, "Counts hold at most 64 wires");
         return GF2::counts(sample(wires, shots));
@@ -326,7 +458,7 @@ class Core {
      * @brief Exact probability of each outcome index of `wires`, with
      * wires[0] the most significant bit.
      */
-    auto probabilities(const std::vector<Program::QubitId> &wires)
+    auto probabilities(const std::vector<Ops::QubitId> &wires)
         -> std::vector<double> {
         flushForOutput();
         return Planner::probabilities(method_.outcomeDistribution(wires));

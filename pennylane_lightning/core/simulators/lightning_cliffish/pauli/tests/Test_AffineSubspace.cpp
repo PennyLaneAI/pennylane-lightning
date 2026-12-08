@@ -205,8 +205,8 @@ TEST_CASE("probabilities are uniform on the space and zero elsewhere",
         }
         CHECK(std::abs(total - 1.0) < 1e-12);
     }
-    REQUIRE_THROWS_WITH(probabilities(AffineSubspace(25, Bits(1, 0))),
-                        ContainsSubstring("more than 24 wires"));
+    REQUIRE_THROWS_WITH(probabilities(AffineSubspace(64, Bits(1, 0))),
+                        ContainsSubstring("at most 63 wires"));
 }
 
 TEST_CASE("Outcome indices put bit 0 first", "[AffineSubspace]") {

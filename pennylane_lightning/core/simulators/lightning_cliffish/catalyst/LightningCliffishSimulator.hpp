@@ -70,7 +70,7 @@ class LightningCliffishSimulator final
     [[nodiscard]] auto observable(ObsIdType key) const
         -> const CoreObservable &;
 
-    using ResultId = Pennylane::LightningCliffish::Program::ResultId;
+    using ResultId = Pennylane::LightningCliffish::Ops::ResultId;
 
     /// Delegated feed-forward: the predicate of each open scope, each the
     /// conjunction of all scopes up to it.
@@ -85,7 +85,7 @@ class LightningCliffishSimulator final
     /// The predicate new ops carry.
     [[nodiscard]] auto predicate() const -> ResultId;
     /// A measurement: a handle on a delegated program, else a value now.
-    auto measurement(Pennylane::LightningCliffish::Program::Op op) -> Result;
+    auto measurement(Pennylane::LightningCliffish::Ops::Op op) -> Result;
 
 #ifdef LIGHTNING_CLIFFISH_DEVICE_EXTENSIONS
     CatalystDelegatedTable delegated_table{};
@@ -102,8 +102,8 @@ class LightningCliffishSimulator final
   public:
     /**
      * @param kwargs The device's keyword arguments: max_dense_qubits,
-     * recompression ("auto", "none", "t1" or "t2"), dense_checks and
-     * gadget_collapse ("measured", "source" or "off").
+     * recompression ("t2" by default, "t1", "none" or "auto"), dense_checks
+     * and gadget_collapse ("measured", "source" or "off").
      */
     explicit LightningCliffishSimulator(const std::string &kwargs = "{}");
     ~LightningCliffishSimulator() noexcept = default;
