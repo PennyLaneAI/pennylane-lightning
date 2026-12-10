@@ -27,16 +27,19 @@ constexpr bool BACKEND_FOUND = true;
 using LSimulator = Catalyst::Runtime::Simulator::LightningSimulator;
 
 #elif _ENABLE_PLKOKKOS == 1
+[[maybe_unused]]
 constexpr bool BACKEND_FOUND = true;
 #include "LightningKokkosSimulator.hpp"
 using LSimulator = Catalyst::Runtime::Simulator::LightningKokkosSimulator;
 
 #elif _ENABLE_PLGPU == 1
+[[maybe_unused]]
 constexpr bool BACKEND_FOUND = true;
 #include "LightningGPUSimulator.hpp"
 using LSimulator = Catalyst::Runtime::Simulator::LightningGPUSimulator;
 
 #else
+[[maybe_unused]]
 constexpr bool BACKEND_FOUND = false;
 using LSimulator = Pennylane::Util::TypeList<void>;
 #endif

@@ -666,3 +666,39 @@ TEST_CASE("Algorithms::adjointJacobian", "[Algorithms]") {
         testAdjointJacobian<TestStateVectorBackends>();
     }
 }
+
+template <typename TypeList> void testOpsDataMatricesConstructor() {
+    if constexpr (!std::is_same_v<TypeList, void>) {
+        using StateVectorT = typename TypeList::Type;
+        using PrecisionT = typename StateVectorT::PrecisionT;
+        using ComplexT = typename StateVectorT::ComplexT;
+
+        DYNAMIC_SECTION("OpsData with matrices and no controlled wires - "
+                        << StateVectorToName<StateVectorT>::name) {
+            const std::vector<std::string> ops_name{"RX", "RY"};
+            const std::vector<std::vector<PrecisionT>> ops_params{{0.3}, {0.7}};
+            const std::vector<std::vector<std::size_t>> ops_wires{{0}, {1}};
+            const std::vector<bool> ops_inverses{false, true};
+            const std::vector<std::vector<ComplexT>> ops_matrices{{}, {}};
+
+            const OpsData<StateVectorT> ops{ops_name, ops_params, ops_wires,
+                                            ops_inverses, ops_matrices};
+
+            REQUIRE(ops.getSize() == ops_name.size());
+            REQUIRE(ops.getOpsControlledWires().size() == ops_name.size());
+            REQUIRE(ops.getOpsControlledValues().size() == ops_name.size());
+            for (std::size_t i = 0; i < ops_name.size(); i++) {
+                CHECK(ops.getOpsControlledWires()[i].empty());
+                CHECK(ops.getOpsControlledValues()[i].empty());
+            }
+        }
+
+        testOpsDataMatricesConstructor<typename TypeList::Next>();
+    }
+}
+
+TEST_CASE("Algorithms::OpsData matrices constructor", "[Algorithms]") {
+    if constexpr (BACKEND_FOUND) {
+        testOpsDataMatricesConstructor<TestStateVectorBackends>();
+    }
+}

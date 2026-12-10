@@ -15,6 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "BasicGateFunctors.hpp"
 #include "BitUtil.hpp"
@@ -361,7 +362,7 @@ void applyGenMultiRZ(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
                      std::size_t num_qubits,
                      const std::vector<std::size_t> &wires,
                      [[maybe_unused]] bool inverse = false) {
-    std::size_t wires_parity = static_cast<std::size_t>(0U);
+    auto wires_parity = static_cast<std::size_t>(0U);
     for (std::size_t wire : wires) {
         wires_parity |= Pennylane::Util::exp2(num_qubits - wire - 1);
     }
@@ -369,7 +370,7 @@ void applyGenMultiRZ(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
         RangePolicy<ExecutionSpace>(0, Pennylane::Util::exp2(num_qubits)),
         KOKKOS_LAMBDA(std::size_t k) {
             arr_(k) *= static_cast<PrecisionT>(
-                1 - 2 * int(Kokkos::popcount(k & wires_parity) % 2));
+                1 - 2 * (Kokkos::popcount(k & wires_parity) % 2));
         });
 }
 
@@ -396,7 +397,7 @@ template <class PrecisionT, class FuncT> class applyNCGenerator1Functor {
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
                              FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t n_wires = wires.size();
         const std::size_t n_contr = controlled_wires.size();
         const std::size_t nw_tot = n_contr + n_wires;
@@ -417,11 +418,11 @@ template <class PrecisionT, class FuncT> class applyNCGenerator1Functor {
             generateBitPatterns(all_wires, num_qubits);
 
         std::size_t k = 0;
-        mask = std::accumulate(
-            controlled_values.rbegin(), controlled_values.rend(),
-            std::size_t{0}, [&k](std::size_t acc, std::size_t value) {
-                return acc | (static_cast<std::size_t>(value) << k++);
-            });
+        mask = std::accumulate(controlled_values.rbegin(),
+                               controlled_values.rend(), std::size_t{0},
+                               [&k](std::size_t acc, std::size_t value) {
+                                   return acc | (value << k++);
+                               });
 
         i0 = indices_[mask << one];
         i1 = indices_[(mask << one) | one];
@@ -594,7 +595,7 @@ template <class PrecisionT, class FuncT> class applyNCGenerator2Functor {
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
                              FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t n_wires = wires.size();
         const std::size_t n_contr = controlled_wires.size();
         const std::size_t nw_tot = n_contr + n_wires;
@@ -615,11 +616,11 @@ template <class PrecisionT, class FuncT> class applyNCGenerator2Functor {
             generateBitPatterns(all_wires, num_qubits);
 
         std::size_t k = 0;
-        mask = std::accumulate(
-            controlled_values.rbegin(), controlled_values.rend(),
-            std::size_t{0}, [&k](std::size_t acc, std::size_t value) {
-                return acc | (static_cast<std::size_t>(value) << k++);
-            });
+        mask = std::accumulate(controlled_values.rbegin(),
+                               controlled_values.rend(), std::size_t{0},
+                               [&k](std::size_t acc, std::size_t value) {
+                                   return acc | (value << k++);
+                               });
         i00 = indices_[mask << two];
         i01 = indices_[(mask << two) | one];
         i10 = indices_[(mask << two) | two];
@@ -830,7 +831,7 @@ template <class PrecisionT, class FuncT> class applyNCGenerator4Functor {
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
                              FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t n_wires = wires.size();
         const std::size_t n_contr = controlled_wires.size();
         const std::size_t nw_tot = n_contr + n_wires;
@@ -851,11 +852,11 @@ template <class PrecisionT, class FuncT> class applyNCGenerator4Functor {
             generateBitPatterns(all_wires, num_qubits);
 
         std::size_t k = 0;
-        mask = std::accumulate(
-            controlled_values.rbegin(), controlled_values.rend(),
-            std::size_t{0}, [&k](std::size_t acc, std::size_t value) {
-                return acc | (static_cast<std::size_t>(value) << k++);
-            });
+        mask = std::accumulate(controlled_values.rbegin(),
+                               controlled_values.rend(), std::size_t{0},
+                               [&k](std::size_t acc, std::size_t value) {
+                                   return acc | (value << k++);
+                               });
         i0011 = indices_[(mask << 4U) + 3U];
         i1100 = indices_[(mask << 4U) + 12U];
         indices = vector2view(indices_);
@@ -972,7 +973,7 @@ void applyNCGenMultiRZ(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
         KOKKOS_LAMBDA(std::size_t k) {
             if (ctrls_mask == (ctrls_parity & k)) {
                 arr_(k) *= static_cast<PrecisionT>(
-                    1 - 2 * int(Kokkos::popcount(k & wires_parity) % 2));
+                    1 - 2 * (Kokkos::popcount(k & wires_parity) % 2));
             } else {
                 arr_(k) = 0.0;
             }

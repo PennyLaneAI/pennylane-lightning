@@ -15,6 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "BitUtil.hpp"
 #include "GateOperation.hpp"
@@ -60,7 +61,7 @@ template <class PrecisionT, class FuncT> class applyNCNFunctor {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t two2N = Pennylane::Util::exp2(
             num_qubits - wires.size() - controlled_wires.size());
         dim = Pennylane::Util::exp2(wires.size());
@@ -112,7 +113,7 @@ class applyNC1Functor<PrecisionT, FuncT, true> {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const auto &[parity_, rev_wires_] =
             reverseWires(num_qubits, wires, controlled_wires);
         parity = parity_;
@@ -152,7 +153,7 @@ class applyNC1Functor<PrecisionT, FuncT, false> {
     applyNC1Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire(num_qubits ? num_qubits - wires[0] - 1 : 0),
           rev_wire_shift((one << rev_wire)),
           wire_parity(fillTrailingOnes(rev_wire)),
@@ -739,7 +740,7 @@ class applyNC2Functor<PrecisionT, FuncT, true> {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const auto &[parity_, rev_wires_] =
             reverseWires(num_qubits, wires, controlled_wires);
         parity = parity_;
@@ -772,8 +773,10 @@ class applyNC2Functor<PrecisionT, FuncT, false> {
     Kokkos::View<Kokkos::complex<PrecisionT> *> arr;
 
     const FuncT core_function;
+    // NOLINTBEGIN(modernize-use-default-member-init): set from ctor arguments
     const std::size_t rev_wire0;
     const std::size_t rev_wire1;
+    // NOLINTEND(modernize-use-default-member-init)
     const std::size_t rev_wire0_shift;
     const std::size_t rev_wire1_shift;
     const std::size_t rev_wire_min;
@@ -787,7 +790,7 @@ class applyNC2Functor<PrecisionT, FuncT, false> {
     applyNC2Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire0(num_qubits - wires[1] - 1),
           rev_wire1(num_qubits - wires[0] - 1),
           rev_wire0_shift(one << rev_wire0), rev_wire1_shift(one << rev_wire1),
@@ -1371,9 +1374,11 @@ template <class PrecisionT, class FuncT> class applyNC3Functor {
 
     KokkosComplexVector arr;
     const FuncT core_function;
+    // NOLINTBEGIN(modernize-use-default-member-init): set from ctor arguments
     const std::size_t rev_wire0;
     const std::size_t rev_wire1;
     const std::size_t rev_wire2;
+    // NOLINTEND(modernize-use-default-member-init)
     const std::size_t rev_wire0_shift;
     const std::size_t rev_wire1_shift;
     const std::size_t rev_wire2_shift;
@@ -1387,7 +1392,7 @@ template <class PrecisionT, class FuncT> class applyNC3Functor {
     applyNC3Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire0(num_qubits - wires[2] - 1),
           rev_wire1(num_qubits - wires[1] - 1),
           rev_wire2(num_qubits - wires[0] - 1),
@@ -1497,7 +1502,7 @@ class applyNC4Functor<PrecisionT, FuncT, true> {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const auto &[parity_, rev_wires_] =
             reverseWires(num_qubits, wires, controlled_wires);
         parity = parity_;
@@ -1545,10 +1550,12 @@ class applyNC4Functor<PrecisionT, FuncT, false> {
 
     KokkosComplexVector arr;
     const FuncT core_function;
+    // NOLINTBEGIN(modernize-use-default-member-init): set from ctor arguments
     const std::size_t rev_wire0;
     const std::size_t rev_wire1;
     const std::size_t rev_wire2;
     const std::size_t rev_wire3;
+    // NOLINTEND(modernize-use-default-member-init)
     const std::size_t rev_wire0_shift;
     const std::size_t rev_wire1_shift;
     const std::size_t rev_wire2_shift;
@@ -1564,7 +1571,7 @@ class applyNC4Functor<PrecisionT, FuncT, false> {
     applyNC4Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire0(num_qubits - wires[3] - 1),
           rev_wire1(num_qubits - wires[2] - 1),
           rev_wire2(num_qubits - wires[1] - 1),
@@ -1846,7 +1853,7 @@ template <typename PrecisionT> class applyMultiRZFunctor {
                         KokkosComplexVector arr_, std::size_t num_qubits,
                         const std::vector<std::size_t> &wires, bool inverse,
                         PrecisionT angle)
-        : arr(arr_) {
+        : arr(std::move(arr_)) {
         shift_0 = Kokkos::complex<PrecisionT>{std::cos(angle / 2),
                                               (inverse) ? std::sin(angle / 2)
                                                         : -std::sin(angle / 2)};
@@ -1917,7 +1924,7 @@ void applyPauliRot(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
                    const std::vector<std::size_t> &wires, bool inverse,
                    const PrecisionT angle, const std::string &word) {
     using ComplexT = Kokkos::complex<PrecisionT>;
-    constexpr auto IMAG = Pennylane::Util::IMAG<PrecisionT>();
+    constexpr auto IMAG = Pennylane::Util::IMAG<Kokkos::complex, PrecisionT>();
     PL_ABORT_IF_NOT(wires.size() == word.size(),
                     "wires and word have incompatible dimensions.")
     if (std::find_if_not(word.begin(), word.end(),

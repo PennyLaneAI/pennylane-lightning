@@ -43,8 +43,7 @@ namespace Pennylane::Util {
  */
 template <class T, class U = T>
     requires std::integral<U> || std::floating_point<U>
-inline static constexpr auto ConstMult(U a, std::complex<T> b)
-    -> std::complex<T> {
+static constexpr auto ConstMult(U a, std::complex<T> b) -> std::complex<T> {
     return {a * b.real(), a * b.imag()};
 }
 
@@ -58,13 +57,13 @@ inline static constexpr auto ConstMult(U a, std::complex<T> b)
  * @return constexpr std::complex<T>
  */
 template <class T, class U = T>
-inline static constexpr auto ConstMult(std::complex<U> a, std::complex<T> b)
+static constexpr auto ConstMult(std::complex<U> a, std::complex<T> b)
     -> std::complex<T> {
     return {a.real() * b.real() - a.imag() * b.imag(),
             a.real() * b.imag() + a.imag() * b.real()};
 }
 template <class T, class U = T>
-inline static constexpr auto ConstMultConj(std::complex<U> a, std::complex<T> b)
+static constexpr auto ConstMultConj(std::complex<U> a, std::complex<T> b)
     -> std::complex<T> {
     return {a.real() * b.real() + a.imag() * b.imag(),
             -a.imag() * b.real() + a.real() * b.imag()};
@@ -80,7 +79,7 @@ inline static constexpr auto ConstMultConj(std::complex<U> a, std::complex<T> b)
  * @return constexpr std::complex<T>
  */
 template <class T, class U = T>
-inline static constexpr auto ConstSum(std::complex<U> a, std::complex<T> b)
+static constexpr auto ConstSum(std::complex<U> a, std::complex<T> b)
     -> std::complex<T> {
     return a + b;
 }
@@ -91,8 +90,20 @@ inline static constexpr auto ConstSum(std::complex<U> a, std::complex<T> b)
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{0.5,0}
  */
-template <class T> inline static constexpr auto HALF() -> std::complex<T> {
-    return {0.5, 0}; // NOLINT(cppcoreguidelines-avoid-magic-numbers)
+template <class T> static constexpr auto HALF() -> std::complex<T> {
+    return {0.5, 0};
+}
+
+/**
+ * @brief Return complex value 0.5+0i in the given precision.
+ *
+ * @tparam ComplexT Complex type.
+ * @tparam T Floating point precision type. Accepts `double` and `float`.
+ * @return constexpr ComplexT<T>{0.5,0}
+ */
+template <template <class> class ComplexT, class T>
+static constexpr auto HALF() -> ComplexT<T> {
+    return {0.5, 0};
 }
 
 /**
@@ -101,7 +112,19 @@ template <class T> inline static constexpr auto HALF() -> std::complex<T> {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{-1,0}
  */
-template <class T> inline static constexpr auto NEGONE() -> std::complex<T> {
+template <class T> static constexpr auto NEGONE() -> std::complex<T> {
+    return {-1, 0};
+}
+
+/**
+ * @brief Return complex value -1+0i in the given precision.
+ *
+ * @tparam ComplexT Complex type.
+ * @tparam T Floating point precision type. Accepts `double` and `float`.
+ * @return constexpr ComplexT<T>{-1,0}
+ */
+template <template <class> class ComplexT, class T>
+static constexpr auto NEGONE() -> ComplexT<T> {
     return {-1, 0};
 }
 
@@ -111,7 +134,7 @@ template <class T> inline static constexpr auto NEGONE() -> std::complex<T> {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{1,0}
  */
-template <class T> inline static constexpr auto ONE() -> std::complex<T> {
+template <class T> static constexpr auto ONE() -> std::complex<T> {
     return {1, 0};
 }
 
@@ -123,7 +146,7 @@ template <class T> inline static constexpr auto ONE() -> std::complex<T> {
  * @return constexpr std::complex<T>{1,0}
  */
 template <template <class> class ComplexT, class T>
-inline static constexpr auto ONE() -> ComplexT<T> {
+static constexpr auto ONE() -> ComplexT<T> {
     return {1, 0};
 }
 
@@ -133,7 +156,7 @@ inline static constexpr auto ONE() -> ComplexT<T> {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{0,0}
  */
-template <class T> inline static constexpr auto ZERO() -> std::complex<T> {
+template <class T> static constexpr auto ZERO() -> std::complex<T> {
     return {0, 0};
 }
 
@@ -145,7 +168,7 @@ template <class T> inline static constexpr auto ZERO() -> std::complex<T> {
  * @return constexpr std::complex<T>{0,0}
  */
 template <template <class> class ComplexT, class T>
-inline static constexpr auto ZERO() -> ComplexT<T> {
+static constexpr auto ZERO() -> ComplexT<T> {
     return {0, 0};
 }
 
@@ -155,7 +178,7 @@ inline static constexpr auto ZERO() -> ComplexT<T> {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{0,1}
  */
-template <class T> inline static constexpr auto IMAG() -> std::complex<T> {
+template <class T> static constexpr auto IMAG() -> std::complex<T> {
     return {0, 1};
 }
 
@@ -167,7 +190,7 @@ template <class T> inline static constexpr auto IMAG() -> std::complex<T> {
  * @return constexpr std::complex<T>{0,1}
  */
 template <template <class> class ComplexT, class T>
-inline static constexpr auto IMAG() -> ComplexT<T> {
+static constexpr auto IMAG() -> ComplexT<T> {
     return {0, 1};
 }
 
@@ -177,7 +200,7 @@ inline static constexpr auto IMAG() -> ComplexT<T> {
  * @tparam T Precision of result. `double`, `float` are accepted values.
  * @return constexpr T sqrt(2)
  */
-template <class T> inline static constexpr auto SQRT2() -> T {
+template <class T> static constexpr auto SQRT2() -> T {
 #if __cpp_lib_math_constants >= 201907L
     return std::numbers::sqrt2_v<T>;
 #else
@@ -197,7 +220,7 @@ template <class T> inline static constexpr auto SQRT2() -> T {
  * @return constexpr T sqrt(2)
  */
 template <template <class> class ComplexT, class T>
-inline static constexpr auto SQRT2() -> ComplexT<T> {
+static constexpr auto SQRT2() -> ComplexT<T> {
 #if __cpp_lib_math_constants >= 201907L
     return std::numbers::sqrt2_v<T>;
 #else
@@ -215,7 +238,7 @@ inline static constexpr auto SQRT2() -> ComplexT<T> {
  * @tparam T Precision of result. `double`, `float` are accepted values.
  * @return constexpr T 1/sqrt(2)
  */
-template <class T> inline static constexpr auto INVSQRT2() -> T {
+template <class T> static constexpr auto INVSQRT2() -> T {
     return {1 / SQRT2<T>()};
 }
 
@@ -227,7 +250,7 @@ template <class T> inline static constexpr auto INVSQRT2() -> T {
  * @return constexpr T 1/sqrt(2)
  */
 template <template <class> class ComplexT, class T>
-inline static constexpr auto INVSQRT2() -> ComplexT<T> {
+static constexpr auto INVSQRT2() -> ComplexT<T> {
     return static_cast<ComplexT<T>>(INVSQRT2<T>());
 }
 
@@ -431,6 +454,7 @@ inline auto
 getIndicesAfterExclusion(const std::vector<std::size_t> &indicesToExclude,
                          std::size_t num_qubits) -> std::vector<std::size_t> {
     std::vector<std::size_t> indices;
+    indices.reserve(num_qubits);
     for (std::size_t i = 0; i < num_qubits; i++) {
         indices.emplace_back(i);
     }
@@ -638,9 +662,8 @@ inline std::size_t getElementIndexInVector(const std::vector<T> &vec,
     auto it = findElementInVector(vec, element);
     if (it != vec.end()) {
         return std::distance(vec.begin(), it);
-    } else {
-        PL_ABORT("Element not in vector");
     }
+    PL_ABORT("Element not in vector");
 }
 
 inline std::size_t getRevWireIndex(const std::vector<std::size_t> &wires,

@@ -25,6 +25,10 @@
 
 <h3>Breaking changes 💔</h3>
 
+- The single-argument `StateVectorKokkos` constructors (`num_qubits` and `hostdata_`) are now
+  `explicit`, disallowing implicit conversions from `std::size_t` or `std::vector`.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
 - The `"tree-traversal"` and `"device"` mid-circuit measurement methods have been removed from
   Lightning devices. Use `mcm_method="deferred"` or `mcm_method="one-shot"` instead.
   [(#1465)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1465)
@@ -59,6 +63,10 @@
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
 <h3>Bug fixes 🐛</h3>
+
+- Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
+  values from an already moved-from vector and left them empty.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - The Linux and macOS wheels are built with their `CMAKE_ARGS` again, restoring Release builds and,
   in the Linux Lightning-Qubit wheels, the OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`).
@@ -149,6 +157,11 @@
   [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
 
 <h3>Internal changes ⚙️</h3>
+
+- Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
+  headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
+  Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - Test Docker images for v0.46.0b3 RC branch.
   [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)

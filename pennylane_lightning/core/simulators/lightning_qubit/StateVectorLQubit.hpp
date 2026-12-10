@@ -133,7 +133,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param gate_op Gate operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto getKernelForGate(GateOperation gate_op) const
+    [[nodiscard]] auto getKernelForGate(GateOperation gate_op) const
         -> KernelType {
         return kernel_for_gates_.at(gate_op);
     }
@@ -144,7 +144,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param gate_op Gate operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getKernelForControlledGate(ControlledGateOperation gate_op) const
         -> KernelType {
         return kernel_for_controlled_gates_.at(gate_op);
@@ -156,8 +156,8 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param gen_op Generator operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto
-    getKernelForGenerator(GeneratorOperation gen_op) const -> KernelType {
+    [[nodiscard]] auto getKernelForGenerator(GeneratorOperation gen_op) const
+        -> KernelType {
         return kernel_for_generators_.at(gen_op);
     }
 
@@ -167,7 +167,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param gen_op Generator operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getKernelForControlledGenerator(ControlledGeneratorOperation gen_op) const
         -> KernelType {
         return kernel_for_controlled_generators_.at(gen_op);
@@ -179,7 +179,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param mat_op Matrix operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto getKernelForMatrix(MatrixOperation mat_op) const
+    [[nodiscard]] auto getKernelForMatrix(MatrixOperation mat_op) const
         -> KernelType {
         return kernel_for_matrices_.at(mat_op);
     }
@@ -190,7 +190,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param mat_op Controlled matrix operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getKernelForControlledMatrix(ControlledMatrixOperation mat_op) const
         -> KernelType {
         return kernel_for_controlled_matrices_.at(mat_op);
@@ -202,7 +202,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param mat_op sparse matrix operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getKernelForSparseMatrix(SparseMatrixOperation mat_op) const -> KernelType {
         return kernel_for_sparse_matrices_.at(mat_op);
     }
@@ -213,7 +213,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param mat_op Controlled matrix operation
      * @return KernelType
      */
-    [[nodiscard]] inline auto getKernelForControlledSparseMatrix(
+    [[nodiscard]] auto getKernelForControlledSparseMatrix(
         ControlledSparseMatrixOperation mat_op) const -> KernelType {
         return kernel_for_controlled_sparse_matrices_.at(mat_op);
     }
@@ -221,24 +221,23 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
     /**
      * @brief Get kernels for all gate operations.
      */
-    [[nodiscard]] inline auto
-    getGateKernelMap() const & -> const GateKernelMap & {
+    [[nodiscard]] auto getGateKernelMap() const & -> const GateKernelMap & {
         return kernel_for_gates_;
     }
 
-    [[nodiscard]] inline auto getGateKernelMap() && -> GateKernelMap {
+    [[nodiscard]] auto getGateKernelMap() && -> GateKernelMap {
         return kernel_for_gates_;
     }
 
     /**
      * @brief Get kernels for all controlled gate operations.
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getControlledGateKernelMap() const & -> const ControlledGateKernelMap & {
         return kernel_for_controlled_gates_;
     }
 
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getControlledGateKernelMap() && -> ControlledGateKernelMap {
         return kernel_for_controlled_gates_;
     }
@@ -246,24 +245,24 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
     /**
      * @brief Get kernels for all generator operations.
      */
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getGeneratorKernelMap() const & -> const GeneratorKernelMap & {
         return kernel_for_generators_;
     }
 
-    [[nodiscard]] inline auto getGeneratorKernelMap() && -> GeneratorKernelMap {
+    [[nodiscard]] auto getGeneratorKernelMap() && -> GeneratorKernelMap {
         return kernel_for_generators_;
     }
 
     /**
      * @brief Get kernels for all controlled generator operations.
      */
-    [[nodiscard]] inline auto getControlledGeneratorKernelMap() const & -> const
+    [[nodiscard]] auto getControlledGeneratorKernelMap() const & -> const
         ControlledGeneratorKernelMap & {
         return kernel_for_controlled_generators_;
     }
 
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getControlledGeneratorKernelMap() && -> ControlledGeneratorKernelMap {
         return kernel_for_controlled_generators_;
     }
@@ -271,24 +270,23 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
     /**
      * @brief Get kernels for all matrix operations.
      */
-    [[nodiscard]] inline auto
-    getMatrixKernelMap() const & -> const MatrixKernelMap & {
+    [[nodiscard]] auto getMatrixKernelMap() const & -> const MatrixKernelMap & {
         return kernel_for_matrices_;
     }
 
-    [[nodiscard]] inline auto getMatrixKernelMap() && -> MatrixKernelMap {
+    [[nodiscard]] auto getMatrixKernelMap() && -> MatrixKernelMap {
         return kernel_for_matrices_;
     }
 
     /**
      * @brief Get kernels for all controlled matrix operations.
      */
-    [[nodiscard]] inline auto getControlledMatrixKernelMap() const & -> const
+    [[nodiscard]] auto getControlledMatrixKernelMap() const & -> const
         ControlledMatrixKernelMap & {
         return kernel_for_controlled_matrices_;
     }
 
-    [[nodiscard]] inline auto
+    [[nodiscard]] auto
     getControlledMatrixKernelMap() && -> ControlledMatrixKernelMap {
         return kernel_for_controlled_matrices_;
     }
@@ -305,14 +303,12 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
     /**
      * @brief Get the statevector's memory model.
      */
-    [[nodiscard]] inline CPUMemoryModel memoryModel() const {
-        return memory_model_;
-    }
+    [[nodiscard]] CPUMemoryModel memoryModel() const { return memory_model_; }
 
     /**
      * @brief Get the statevector's threading mode.
      */
-    [[nodiscard]] inline Threading threading() const { return threading_; }
+    [[nodiscard]] Threading threading() const { return threading_; }
 
     /**
      *  @brief Returns a tuple containing the gate, generator, and controlled
@@ -509,9 +505,10 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param wires Wires to apply gate to.
      * @param adj Indicates whether to use adjoint of operator.
      */
-    [[nodiscard]] inline auto applyGenerator(
-        Pennylane::Gates::KernelType kernel, const std::string &opName,
-        const std::vector<std::size_t> &wires, bool adj = false) -> PrecisionT {
+    [[nodiscard]] auto applyGenerator(Pennylane::Gates::KernelType kernel,
+                                      const std::string &opName,
+                                      const std::vector<std::size_t> &wires,
+                                      bool adj = false) -> PrecisionT {
         auto *arr = BaseType::getData();
         return DynamicDispatcher<PrecisionT>::getInstance().applyGenerator(
             kernel, arr, BaseType::getNumQubits(), opName, wires, adj);
@@ -568,12 +565,11 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param wires Wires to apply gate to.
      * @param inverse Indicate whether inverse should be taken.
      */
-    inline void
-    applyControlledMatrix(const ComplexT *matrix,
-                          const std::vector<std::size_t> &controlled_wires,
-                          const std::vector<bool> &controlled_values,
-                          const std::vector<std::size_t> &wires,
-                          bool inverse = false) {
+    void applyControlledMatrix(const ComplexT *matrix,
+                               const std::vector<std::size_t> &controlled_wires,
+                               const std::vector<bool> &controlled_values,
+                               const std::vector<std::size_t> &wires,
+                               bool inverse = false) {
         const auto &dispatcher = DynamicDispatcher<PrecisionT>::getInstance();
         auto *arr = BaseType::getData();
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
@@ -608,12 +604,11 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param wires Wires to apply gate to.
      * @param inverse Indicate whether inverse should be taken.
      */
-    inline void
-    applyControlledMatrix(const std::vector<ComplexT> matrix,
-                          const std::vector<std::size_t> &controlled_wires,
-                          const std::vector<bool> &controlled_values,
-                          const std::vector<std::size_t> &wires,
-                          bool inverse = false) {
+    void applyControlledMatrix(const std::vector<ComplexT> &matrix,
+                               const std::vector<std::size_t> &controlled_wires,
+                               const std::vector<bool> &controlled_values,
+                               const std::vector<std::size_t> &wires,
+                               bool inverse = false) {
         PL_ABORT_IF_NOT(
             areVecsDisjoint<std::size_t>(controlled_wires, wires),
             "`controlled_wires` and `target wires` must be disjoint.");
@@ -630,10 +625,10 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param wires Wires to apply gate to.
      * @param inverse Indicate whether inverse should be taken.
      */
-    inline void applyMatrix(Pennylane::Gates::KernelType kernel,
-                            const ComplexT *matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(Pennylane::Gates::KernelType kernel,
+                     const ComplexT *matrix,
+                     const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         const auto &dispatcher = DynamicDispatcher<PrecisionT>::getInstance();
         auto *arr = BaseType::getData();
 
@@ -652,10 +647,10 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param wires Wires to apply gate to.
      * @param inverse Indicate whether inverse should be taken.
      */
-    inline void applyMatrix(Pennylane::Gates::KernelType kernel,
-                            const std::vector<ComplexT> &matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(Pennylane::Gates::KernelType kernel,
+                     const std::vector<ComplexT> &matrix,
+                     const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         PL_ABORT_IF(matrix.size() != exp2(2 * wires.size()),
                     "The size of matrix does not match with the given "
                     "number of wires");
@@ -671,9 +666,9 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param wires Wires to apply gate to.
      * @param inverse Indicate whether inverse should be taken.
      */
-    inline void applyMatrix(const ComplexT *matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(const ComplexT *matrix,
+                     const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         using Pennylane::Gates::MatrixOperation;
 
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
@@ -699,9 +694,9 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param inverse Indicate whether inverse should be taken.
      */
     template <typename Alloc>
-    inline void applyMatrix(const std::vector<ComplexT, Alloc> &matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(const std::vector<ComplexT, Alloc> &matrix,
+                     const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         PL_ABORT_IF(matrix.size() != exp2(2 * wires.size()),
                     "The size of matrix does not match with the given "
                     "number of wires");
@@ -722,7 +717,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      *
      */
     template <typename IndexT = std::size_t>
-    inline void applyControlledSparseMatrix(
+    void applyControlledSparseMatrix(
         const IndexT *row_map_ptr, const IndexT *col_idx_ptr,
         const ComplexT *values_ptr,
         const std::vector<std::size_t> &controlled_wires,
@@ -759,7 +754,7 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param inverse Indicate whether inverse should be taken.
      */
     template <typename Alloc, typename IndexT = std::size_t>
-    inline void applyControlledSparseMatrix(
+    void applyControlledSparseMatrix(
         const std::vector<IndexT> &row_map, const std::vector<IndexT> &col_idx,
         const std::vector<ComplexT, Alloc> &values,
         const std::vector<std::size_t> &controlled_wires,
@@ -782,11 +777,11 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param inverse Indicate whether inverse should be taken.
      */
     template <typename IndexT = std::size_t>
-    inline void applySparseMatrix(Pennylane::Gates::KernelType kernel,
-                                  const IndexT *row_map, const IndexT *col_idx,
-                                  const ComplexT *values,
-                                  const std::vector<std::size_t> &wires,
-                                  bool inverse = false) {
+    void applySparseMatrix(Pennylane::Gates::KernelType kernel,
+                           const IndexT *row_map, const IndexT *col_idx,
+                           const ComplexT *values,
+                           const std::vector<std::size_t> &wires,
+                           bool inverse = false) {
         const auto &dispatcher = DynamicDispatcher<PrecisionT>::getInstance();
         auto *arr = BaseType::getData();
 
@@ -808,12 +803,12 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param inverse Indicate whether inverse should be taken.
      */
     template <typename Alloc, typename IndexT = std::size_t>
-    inline void applySparseMatrix(Pennylane::Gates::KernelType kernel,
-                                  const std::vector<IndexT> &row_map,
-                                  const std::vector<IndexT> &col_idx,
-                                  const std::vector<ComplexT, Alloc> &values,
-                                  const std::vector<std::size_t> &wires,
-                                  bool inverse = false) {
+    void applySparseMatrix(Pennylane::Gates::KernelType kernel,
+                           const std::vector<IndexT> &row_map,
+                           const std::vector<IndexT> &col_idx,
+                           const std::vector<ComplexT, Alloc> &values,
+                           const std::vector<std::size_t> &wires,
+                           bool inverse = false) {
         PL_ABORT_IF(row_map.size() - 1 != exp2(wires.size()),
                     "The size of matrix does not match with the given "
                     "number of wires");
@@ -832,10 +827,10 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param inverse Indicate whether inverse should be taken.
      */
     template <typename IndexT = std::size_t>
-    inline void applySparseMatrix(const IndexT *row_map, const IndexT *col_idx,
-                                  const ComplexT *values,
-                                  const std::vector<std::size_t> &wires,
-                                  bool inverse = false) {
+    void applySparseMatrix(const IndexT *row_map, const IndexT *col_idx,
+                           const ComplexT *values,
+                           const std::vector<std::size_t> &wires,
+                           bool inverse = false) {
         using Pennylane::Gates::SparseMatrixOperation;
 
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
@@ -856,11 +851,11 @@ class StateVectorLQubit : public StateVectorBase<PrecisionT, Derived> {
      * @param inverse Indicate whether inverse should be taken.
      */
     template <typename Alloc, typename IndexT = std::size_t>
-    inline void applySparseMatrix(const std::vector<IndexT> &row_map,
-                                  const std::vector<IndexT> &col_idx,
-                                  const std::vector<ComplexT, Alloc> &values,
-                                  const std::vector<std::size_t> &wires,
-                                  bool inverse = false) {
+    void applySparseMatrix(const std::vector<IndexT> &row_map,
+                           const std::vector<IndexT> &col_idx,
+                           const std::vector<ComplexT, Alloc> &values,
+                           const std::vector<std::size_t> &wires,
+                           bool inverse = false) {
         PL_ABORT_IF(row_map.size() - 1 != exp2(wires.size()),
                     "The size of matrix does not match with the given "
                     "number of wires");

@@ -13,6 +13,7 @@
 // limitations under the License.
 #pragma once
 
+#include <utility>
 #include <vector>
 
 #include <Kokkos_Core.hpp>
@@ -57,7 +58,7 @@ class NamedObs final : public NamedObsBase<StateVectorT> {
      */
     NamedObs(std::string obs_name, std::vector<std::size_t> wires,
              std::vector<PrecisionT> params = {})
-        : BaseType{obs_name, wires, params} {
+        : BaseType{std::move(obs_name), std::move(wires), std::move(params)} {
         using Pennylane::Gates::Constant::gate_names;
         using Pennylane::Gates::Constant::gate_num_params;
         using Pennylane::Gates::Constant::gate_wires;
@@ -91,7 +92,7 @@ class HermitianObs final : public HermitianObsBase<StateVectorT> {
      * @param wires Wires the observable applies to.
      */
     HermitianObs(MatrixT matrix, std::vector<std::size_t> wires)
-        : BaseType{matrix, wires} {}
+        : BaseType{std::move(matrix), std::move(wires)} {}
 };
 
 /**
@@ -114,7 +115,7 @@ class TensorProdObs final : public TensorProdObsBase<StateVectorT> {
      * @param wires Wires the observable applies to.
      */
     template <typename... Ts>
-    explicit TensorProdObs(Ts &&...arg) : BaseType{arg...} {}
+    explicit TensorProdObs(Ts &&...arg) : BaseType{std::forward<Ts>(arg)...} {}
 
     /**
      * @brief Convenient wrapper for the constructor as the constructor does not
@@ -162,7 +163,8 @@ class Hamiltonian final : public HamiltonianBase<StateVectorT> {
      * @param obs Arguments to construct observables
      */
     template <typename T1, typename T2>
-    explicit Hamiltonian(T1 &&coeffs, T2 &&obs) : BaseType{coeffs, obs} {}
+    explicit Hamiltonian(T1 &&coeffs, T2 &&obs)
+        : BaseType{std::forward<T1>(coeffs), std::forward<T2>(obs)} {}
 
     /**
      * @brief Convenient wrapper for the constructor as the constructor does not
@@ -228,7 +230,8 @@ class SparseHamiltonian final : public SparseHamiltonianBase<StateVectorT> {
     template <typename T1, typename T2, typename T3 = T2, typename T4>
     explicit SparseHamiltonian(T1 &&data, T2 &&indices, T3 &&offsets,
                                T4 &&wires)
-        : BaseType{data, indices, offsets, wires} {}
+        : BaseType{std::forward<T1>(data), std::forward<T2>(indices),
+                   std::forward<T3>(offsets), std::forward<T4>(wires)} {}
 
     /**
      * @brief Convenient wrapper for the constructor as the constructor does not
