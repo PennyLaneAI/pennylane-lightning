@@ -46,10 +46,10 @@ GENERATE_DEVICE_FACTORY(LightningKokkosSimulator,
  */
 TEST_CASE("LightningKokkosSimulator::constructor", "[constructibility]") {
     SECTION("LightningKokkosSimulator") {
-        REQUIRE(std::is_constructible<LKSimulator>::value);
+        REQUIRE(std::is_constructible_v<LKSimulator>);
     }
     SECTION("LightningKokkosSimulator(string))") {
-        REQUIRE(std::is_constructible<LKSimulator, std::string>::value);
+        REQUIRE(std::is_constructible_v<LKSimulator, std::string>);
     }
 }
 

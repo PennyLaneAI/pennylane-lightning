@@ -202,6 +202,10 @@ if(ENABLE_PYTHON)
     target_compile_definitions("${PL_BACKEND}_ops" PRIVATE VERSION_INFO=${VERSION_STRING})
 endif()
 
+if(ENABLE_CLANG_TIDY)
+    lightning_set_clang_tidy("${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
+
 install(TARGETS pennylane_lightning
         RUNTIME DESTINATION bin
         LIBRARY DESTINATION lib

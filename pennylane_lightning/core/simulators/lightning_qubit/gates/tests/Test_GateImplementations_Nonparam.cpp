@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <complex>
 #include <limits>
+#include <numbers>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -259,7 +260,7 @@ template <typename PrecisionT, class GateImplementation> void testApplyT() {
     const std::size_t num_qubits = 3;
     // Test using |+++> state
 
-    ComplexT r(1.0 / (2.0 * std::sqrt(2)), 0);
+    ComplexT r(1.0 / (2.0 * std::numbers::sqrt2), 0);
     ComplexT i(1.0 / 4, 1.0 / 4);
 
     const std::vector<std::vector<ComplexT>> expected_results = {

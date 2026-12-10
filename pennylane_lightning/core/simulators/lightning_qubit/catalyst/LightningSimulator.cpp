@@ -153,7 +153,7 @@ void LightningSimulator::reduceStateVector() {
 
     for (auto qid : all_qubits) {
         size_t device_wire = this->qubit_manager.getDeviceId(qid);
-        wire_id_pairs.push_back({device_wire, qid});
+        wire_id_pairs.emplace_back(device_wire, qid);
     }
 
     // Sort by device wire index
@@ -162,7 +162,7 @@ void LightningSimulator::reduceStateVector() {
     // Create a new state vector with reduced size
     auto &old_data = this->device_sv->getDataVector();
     size_t num_qubits_after = wire_id_pairs.size();
-    size_t new_size = 1UL << num_qubits_after;
+    size_t new_size = std::size_t{1} << num_qubits_after;
 
     std::vector<std::complex<double>> new_data(new_size);
 
@@ -216,10 +216,10 @@ void LightningSimulator::reduceStateVector() {
             // So device wire 0 corresponds to the MSB (bit n-1)
             size_t new_bit_pos = num_qubits_after - 1 - i;
 
-            if ((new_idx >> new_bit_pos) & 1) {
-                old_idx |= (1UL << old_bit_pos);
+            if (((new_idx >> new_bit_pos) & 1) != 0U) {
+                old_idx |= (std::size_t{1} << old_bit_pos);
             } else {
-                old_idx &= ~(1UL << old_bit_pos);
+                old_idx &= ~(std::size_t{1} << old_bit_pos);
             }
         }
 
@@ -791,7 +791,7 @@ void LightningSimulator::PartialCounts(DataView<double, 1> &eigvals,
 auto LightningSimulator::Measure(QubitIdType wire,
                                  std::optional<int32_t> postselect) -> Result {
     // get a measurement
-    std::vector<QubitIdType> wires = {reinterpret_cast<QubitIdType>(wire)};
+    std::vector<QubitIdType> wires = {wire};
 
     std::vector<double> probs(1U << wires.size());
     DataView<double, 1> buffer_view(probs);
