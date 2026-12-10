@@ -309,6 +309,50 @@ class HybridMethod {
         }
         return engine_->computationalSupport(slots);
     }
+
+    /**
+     * @brief Support of the outcomes of measuring the commuting terms of
+     * `observable` together; bit k is 1 when term k gives -1.
+     *
+     * Each term's outcome is copied onto an ancilla of a copy of the state by
+     * a Hadamard test, so the state is unchanged.
+     */
+    [[nodiscard]] auto pauliSupport(const Observable &observable) const
+        -> GF2::AffineSubspace {
+        PL_ABORT_IF_NOT(planned_width_ == engine_->numQubits(),
+                        "Every lowered plan must run before an output");
+        const std::size_t num_qubits = engine_->numQubits();
+        const std::size_t width = num_qubits + observable.size();
+        auto copy = engine_->clone();
+        copy->addQubits(observable.size());
+        Tableau::EngineBlock block;
+        std::vector<std::size_t> ancillas;
+        ancillas.reserve(observable.size());
+        for (std::size_t k = 0; k < observable.size(); k++) {
+            const auto &term = observable[k];
+            PL_ABORT_IF_NOT(term.pauli.size() == term.wires.size(),
+                            "The Pauli word must have one character per wire");
+            const std::size_t ancilla = num_qubits + k;
+            ancillas.push_back(ancilla);
+            PauliWord pauli(width);
+            for (std::size_t w = 0; w < term.wires.size(); w++) {
+                pauli.set(slotOf(term.wires[w]), term.pauli[w]);
+            }
+            PauliWord y(width);
+            y.set(ancilla, 'Y');
+            PauliWord z(width);
+            z.set(ancilla, 'Z');
+            // RY(pi/2), controlled-P, RY(-pi/2) on the ancilla, up to phases.
+            block.push_back(Tableau::EngineOp::rotation(y, 1));
+            block.push_back(Tableau::EngineOp::rotation(z, 1));
+            block.push_back(Tableau::EngineOp::rotation(pauli, 1));
+            block.push_back(Tableau::EngineOp::rotation(z * pauli, 3));
+            block.push_back(Tableau::EngineOp::rotation(y, 3));
+        }
+        std::mt19937 gen{0};
+        copy->applyBlock(block, gen);
+        return copy->computationalSupport(ancillas);
+    }
 };
 
 } // namespace Pennylane::LightningCliffish::Planner
