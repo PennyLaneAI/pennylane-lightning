@@ -32,7 +32,7 @@ env:
   MACOSX_DEPLOYMENT_TARGET: 15.0
 
 concurrency:
-  group: wheel_macos_arm64-${{ github.ref }}
+  group: wheel_macos_arm64-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
