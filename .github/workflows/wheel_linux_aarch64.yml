@@ -29,7 +29,7 @@ on:
         default: false
 
 concurrency:
-  group: wheel_linux_aarch64-${{ github.ref }}
+  group: wheel_linux_aarch64-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
