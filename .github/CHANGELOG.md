@@ -1,9 +1,9 @@
 # Release 0.46.0b3
 
-.. note::
-
-    This Lightning release is compatible with PennyLane2 (`pennylane=2.0.0b1`). For the changes in
-    PennyLane2, see the [PennyLane2 release notes](https://github.com/PennyLaneAI/pennylane/releases/tag/v2.0.0b1).
+> [!NOTE]
+> This Lightning release is compatible with PennyLane2 (`pennylane2==2.0.0b1`). For the
+> accompanying changes in PennyLane, see the
+> [PennyLane2 release notes](https://docs.pennylane.ai/en/latest/development/release_notes.html).
 
 <h3>New features since last release</h3>
 
