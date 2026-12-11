@@ -537,9 +537,8 @@ class GadgetCollapser {
      * cannot be checked. With `reduce`, the data qubits become one qubit on
      * which the source word is Z.
      */
-    static auto shapeOf(const Ops::Op &begin,
-                        const std::vector<Ops::Op> &span, bool reduce)
-        -> std::optional<Shape> {
+    static auto shapeOf(const Ops::Op &begin, const std::vector<Ops::Op> &span,
+                        bool reduce) -> std::optional<Shape> {
         using Detail::CheckOp;
         using Ops::OpKind;
         Shape shape;
@@ -553,8 +552,7 @@ class GadgetCollapser {
         std::unordered_map<Ops::ResultId, std::size_t> results;
         std::size_t next_qubit = shape.num_data;
 
-        auto localResult =
-            [&](Ops::ResultId id) -> std::optional<std::size_t> {
+        auto localResult = [&](Ops::ResultId id) -> std::optional<std::size_t> {
             const auto it = results.find(id);
             if (it == results.end()) {
                 return std::nullopt;
@@ -778,8 +776,8 @@ class GadgetCollapser {
         const Detail::ShapeCheck &check = checked(*shape);
 
         const double source_theta = begin.params[0];
-        const auto verdict = static_cast<Ops::GadgetVerdict>(
-            static_cast<int>(begin.params[1]));
+        const auto verdict =
+            static_cast<Ops::GadgetVerdict>(static_cast<int>(begin.params[1]));
         const std::string source_word =
             shape->reduced ? std::string{"Z"} : begin.pauli_word;
         const bool is_source =
@@ -822,9 +820,9 @@ class GadgetCollapser {
         if (!cliffordQuarterTurns(theta).has_value() ||
             *cliffordQuarterTurns(theta) != 0) {
             return Ops::Op{.kind = Ops::OpKind::PauliRot,
-                               .params = {theta},
-                               .wires = begin.wires,
-                               .pauli_word = begin.pauli_word};
+                           .params = {theta},
+                           .wires = begin.wires,
+                           .pauli_word = begin.pauli_word};
         }
         return std::nullopt;
     }

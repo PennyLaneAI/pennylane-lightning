@@ -108,8 +108,7 @@ class Core {
      * @brief The device passes on a delegated window, before it is planned:
      * gadget collapse, then a check that nothing conditional is left.
      */
-    auto delegatedWindow(std::vector<Ops::Op> window)
-        -> std::vector<Ops::Op> {
+    auto delegatedWindow(std::vector<Ops::Op> window) -> std::vector<Ops::Op> {
         using Ops::OpKind;
         window = collapser_.run(std::move(window));
         std::vector<Ops::Op> planned;

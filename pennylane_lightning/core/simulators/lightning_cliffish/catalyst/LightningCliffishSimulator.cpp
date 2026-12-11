@@ -169,9 +169,8 @@ auto LightningCliffishSimulator::resultOf(Result handle) const -> ResultId {
 }
 
 auto LightningCliffishSimulator::predicate() const -> ResultId {
-    return predicates.empty()
-               ? Pennylane::LightningCliffish::Ops::result_true
-               : predicates.back();
+    return predicates.empty() ? Pennylane::LightningCliffish::Ops::result_true
+                              : predicates.back();
 }
 
 auto LightningCliffishSimulator::measurement(Op op) -> Result {
