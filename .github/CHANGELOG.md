@@ -10,9 +10,6 @@
 - The Lightning-Kokkos simulator now supports simulation of statevectors with 32 or more qubits when using GPU devices.
   [(#1382)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1382)
 
-- The `lightning.qubit` device now declares dynamic qubit allocation capabilities.
-  [(#1407)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1407)
-
 <h3>Improvements 🛠</h3>
 
 - Adjoint differentiation on Lightning-Qubit and Lightning-Kokkos now decomposes operations to the device
@@ -32,14 +29,18 @@
 - Added `PauliMeasure` to the Lightning devices TOML files.
   [(#1389)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1389)
 
-- `qp.ctrl(qp.GlobalPhase)` now dispatches to `PhaseShift` when possible.
-  [(#1427)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1427)
+- Lightning-Qubit now declares dynamic qubit allocation support in its TOML file.
+  [(#1407)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1407)
+
+- Lightning-Qubit, Lightning-Kokkos and Lightning-GPU now support a controlled `GlobalPhase` whose
+  controls cover every qubit.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
 
 <h3>Breaking changes 💔</h3>
 
-- Lightning now requires `pennylane2>=2.0.0.dev0` and registers devices under `pennylane2.plugins`.
-  Use `import pennylane2 as qp` and `pl2-device-test`. Lightning package names and versions are
-  unchanged; this release does not support Classic PennyLane.
+- Lightning now requires PennyLane2 and registers its devices under `pennylane2.plugins`. Use
+  `import pennylane2 as qp` and `pl2-device-test`. Lightning package names and versions are
+  unchanged; this release does not support PennyLane Classic.
   [(#1455)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1455)
 
 - Python 3.11 is no longer supported. The minimum required Python version is now 3.12.
@@ -56,16 +57,15 @@
 
 - Added a "Multi-threading on CPUs" page explaining which Lightning workloads run in parallel,
   how to set the number of threads, and which settings suit small circuits, large circuits and
-  gradients. The `lightning.qubit` device page now describes `batch_obs=True` correctly (it splits
+  gradients. The Lightning-Qubit device page now describes `batch_obs=True` correctly (it splits
   Hamiltonians across threads and uses more memory, rather than saving memory), and its
   `OMP_NUM_THREADS` examples no longer assign an integer to `os.environ`.
   [(#1478)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1478)
 
-- Updated the Lightning performance kernel tuning document.
+- The Lightning-Qubit kernel tuning page now lists the compile-time CMake options that affect
+  performance, with their defaults and when to change them, and clarifies that `LQ_ENABLE_KERNEL_OMP`
+  is a CMake flag rather than a runtime environment variable.
   [(#1413)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1413)
-
-- Corrected the kernel tuning documentation to clarify that `LQ_ENABLE_KERNEL_OMP` is a
-  compile-time CMake flag rather than a runtime environment variable.
   [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
 
 - Removed the documentation page and build references to `gbenchmarks`.
@@ -73,12 +73,11 @@
 
 <h3>Bug fixes 🐛</h3>
 
-- The Linux and macOS wheels are built with their `CMAKE_ARGS` again, restoring Release builds and,
-  in the Linux Lightning-Qubit wheels, the OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`).
-  A line break in `CIBW_ENVIRONMENT` had made cibuildwheel drop every variable after `PIP_EXTRA_INDEX_URL`.
-  The macOS wheels stay without OpenMP, as a bundled `libomp` conflicts with PyTorch's; the docs now
-  say so and explain how to build from source with OpenMP. The ARM CUDA wheel workflow also gains a
-  GPU check before the build and GPU diagnostics on failure.
+- The Linux and macOS wheels are now Release builds, and the Linux Lightning-Qubit wheels include the
+  OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`), which also makes the wheels smaller.
+  The macOS wheels are built without OpenMP, since a bundled `libomp` conflicts with PyTorch's; the
+  installation docs explain how to build from source with OpenMP on macOS.
+  [(#1386)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1386)
   [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
 
 - Fixed adjoint differentiation of `qp.adjoint(qp.PauliRot(...))`, including nested `Adjoint`/`Pow`
@@ -125,31 +124,9 @@
   as a dynamic argument.
   [(#1408)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1408)
 
-- Fixed controlled-gate dispatch in Lightning-Kokkos and Lightning-GPU to read gate
-  parameters from the base operation instead of the `Controlled` wrapper, restoring compatibility with
-  PennyLane2, where `Controlled.parameters` now includes the control values.
-  [(#1405)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1405)
-
-- Restored compatibility with PennyLane2, where `qp.GlobalPhase` no longer acts on wires and
-  `qp.QuantumPhaseEstimation` has a new signature. Lightning-Qubit, Lightning-Kokkos and Lightning-GPU now
-  support a controlled `GlobalPhase` whose controls cover every qubit.
-  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
-
-- Restored compatibility with the PennyLane2 operator contract for `qp.PauliRot`,
-  `qp.MultiControlledX`, and `qp.DiagonalQubitUnitary`.
-  [(#1415)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1415)
-
-- Measurement basis restoration now uses symbolic adjoints, supporting PennyLane2's
-  removal of the `qp.adjoint` `lazy` argument while preserving inverse gate order.
-  [(#1428)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1428)
-
 - Lightning now finds the scipy-openblas32 library on Windows when it is named `scipy_openblas.dll`
   (scipy-openblas32 >= 0.3.34.481.4) as well as `libscipy_openblas.dll` (older versions).
   [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
-
-- The latest Docker images build again: they now resolve PennyLane2-compatible Catalyst nightlies from
-  TestPyPI, since the PyPI nightlies still pin Classic PennyLane and an older Lightning.
-  [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
 
 <h3>Internal changes ⚙️</h3>
 
@@ -159,6 +136,23 @@
 - Changed Lightning-Qubit and Lightning-GPU to read the `qp.PCPhase` dimension from its
   Operator2 `compilable_args` dictionary.
   [(#1420)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1420)
+
+- Updated Lightning for PennyLane2, where `qp.GlobalPhase` no longer acts on wires and
+  `qp.QuantumPhaseEstimation` has a new signature.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+- Restored compatibility with the PennyLane2 operator contract for `qp.PauliRot`,
+  `qp.MultiControlledX`, and `qp.DiagonalQubitUnitary`.
+  [(#1415)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1415)
+
+- Fixed controlled-gate dispatch in Lightning-Kokkos and Lightning-GPU to read gate
+  parameters from the base operation instead of the `Controlled` wrapper, restoring compatibility with
+  PennyLane2, where `Controlled.parameters` now includes the control values.
+  [(#1405)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1405)
+
+- Measurement basis restoration now uses symbolic adjoints, supporting PennyLane2's
+  removal of the `qp.adjoint` `lazy` argument while preserving inverse gate order.
+  [(#1428)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1428)
 
 - Replaced the remaining uses of `QuantumTape` with `QuantumScript`, since `QuantumTape` is being
   removed from PennyLane2.
@@ -194,6 +188,9 @@
   `qp.SqueezingEmbedding`, and `qp.CVNeuralNetLayers`, following their removal from PennyLane2.
   [(#1406)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1406)
 
+- Updated a Lightning test for `qp.ctrl(qp.GlobalPhase)` now dispatching to `PhaseShift` in PennyLane2.
+  [(#1427)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1427)
+
 - Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
   and comparing their complete key sets.
   [(#1459)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1459)
@@ -216,8 +213,12 @@
 - Updated Sphinx to version 9.0.
   [(#1393)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1393)
 
-- Reduced Lightning-Qubit and Lightning-Kokkos wheel size by fixing a CIBW environment variable.
-  [(#1386)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1386)
+- The ARM CUDA wheel workflow now checks the GPU before the build and collects GPU diagnostics on failure.
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
+
+- The nightly Docker images now resolve PennyLane2-compatible Catalyst nightlies from TestPyPI, since
+  the PyPI nightlies still pin PennyLane Classic and an older Lightning.
+  [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
 
 - Upgraded the Mac runner to macos-15.
   [(#1394)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1394)
@@ -248,9 +249,9 @@
   [(#1385)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1385)
   [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
 
-- Updated the nightly RC builds to upload to TestPyPI from a single workflow, removed the global
-  id-token permission, always trigger Catalyst's nightly RC builds, and fixed a typo in the ROCm wheel
-  workflow that prevented them from running.
+- Updated the nightly RC builds to upload to TestPyPI from a single workflow and always trigger
+  Catalyst's nightly RC builds, removed the global id-token permission, and fixed a typo in the
+  ROCm wheel workflow that prevented nightly RC builds from running.
   [(#1376)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1376)
   [(#1377)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1377)
   [(#1379)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1379)
@@ -294,8 +295,7 @@ Chen Shoval,
 Kalman Szenes,
 Jaume Villasante,
 David Wierichs,
-Jake Zaia,
-Hong-Sheng Zheng.
+Jake Zaia.
 
 ---
 
