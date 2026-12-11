@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > This Lightning release is compatible with PennyLane2 (`pennylane2==2.0.0b1`). For the
-> accompanying changes in PennyLane, see the
+> accompanying changes in PennyLane2, see the
 > [PennyLane2 release notes](https://docs.pennylane.ai/en/latest/development/release_notes.html).
 
 <h3>New features since last release</h3>
@@ -127,19 +127,19 @@
 
 - Fixed controlled-gate dispatch in Lightning-Kokkos and Lightning-GPU to read gate
   parameters from the base operation instead of the `Controlled` wrapper, restoring compatibility with
-  PennyLane where `Controlled.parameters` now includes the control values.
+  PennyLane2, where `Controlled.parameters` now includes the control values.
   [(#1405)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1405)
 
-- Restored compatibility with the latest PennyLane, where `qp.GlobalPhase` no longer acts on wires and
+- Restored compatibility with PennyLane2, where `qp.GlobalPhase` no longer acts on wires and
   `qp.QuantumPhaseEstimation` has a new signature. Lightning-Qubit, Lightning-Kokkos and Lightning-GPU now
   support a controlled `GlobalPhase` whose controls cover every qubit.
   [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
 
-- Restored compatibility with the latest PennyLane operator contract for `qp.PauliRot`,
+- Restored compatibility with the PennyLane2 operator contract for `qp.PauliRot`,
   `qp.MultiControlledX`, and `qp.DiagonalQubitUnitary`.
   [(#1415)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1415)
 
-- Measurement basis restoration now uses symbolic adjoints, supporting PennyLane's
+- Measurement basis restoration now uses symbolic adjoints, supporting PennyLane2's
   removal of the `qp.adjoint` `lazy` argument while preserving inverse gate order.
   [(#1428)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1428)
 
@@ -161,18 +161,18 @@
   [(#1420)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1420)
 
 - Replaced the remaining uses of `QuantumTape` with `QuantumScript`, since `QuantumTape` is being
-  removed from PennyLane.
+  removed from PennyLane2.
   [(#1456)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1456)
 
 - Removed references to the graph decomposition toggle from the tests, since the graph-based system is now the default.
   [(#1447)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1447)
 
 - Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
-  PennyLane's differentiation APIs and NumPy for forward data, preparing for
-  PennyLane's Autograd interface and `qp.numpy` removal.
+  PennyLane2's differentiation APIs and NumPy for forward data, preparing for
+  PennyLane2's Autograd interface and `qp.numpy` removal.
   [(#1466)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1466)
 
-- Updated qchem tests and CI dependencies for the removal of PennyLane's differentiable
+- Updated qchem tests and CI dependencies for the removal of PennyLane2's differentiable
   Hartree-Fock solver.
   [(#1464)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1464)
 
@@ -180,18 +180,18 @@
   [(#1460)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1460)
 
 - Updated the shared test helper to read operator wire counts from `wire_argnames` and
-  `arg_specs` after PennyLane removed `Operator2.wire_sizes`.
+  `arg_specs` after PennyLane2 removed `Operator2.wire_sizes`.
   [(#1458)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1458)
 
 - A deferred-measurement test now builds its expected controlled ops with `qp.ctrl`, so it passes
-  whether or not `qp.ctrl` dispatches to `CNOT` and `CY`, which PennyLane no longer does.
+  whether or not `qp.ctrl` dispatches to `CNOT` and `CY`, which PennyLane2 no longer does.
   [(#1435)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1435)
 
-- Removed a test that relied on `qp.qnn`, which has been removed from PennyLane.
+- Removed a test that relied on `qp.qnn`, which has been removed from PennyLane2.
   [(#1430)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1430)
 
 - Removed tests for the continuous-variable templates `qp.DisplacementEmbedding`,
-  `qp.SqueezingEmbedding`, and `qp.CVNeuralNetLayers`, following their removal from PennyLane.
+  `qp.SqueezingEmbedding`, and `qp.CVNeuralNetLayers`, following their removal from PennyLane2.
   [(#1406)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1406)
 
 - Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
@@ -200,13 +200,13 @@
 
 - Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
   (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to
-  2.9.0 to match PennyLane. Removed the unneeded `tomli` build requirement and `click` development pin.
+  2.9.0 to match PennyLane2. Removed the unneeded `tomli` build requirement and `click` development pin.
   GPU wheels are now repaired with `auditwheel repair --exclude` instead of the `bin/auditwheel` script,
   which patched private auditwheel internals and pinned auditwheel to 5.x.
   [(#1463)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1463)
 
 - Added `tomlkit` to the `dev`, `tests` and `base` dependency groups. It was previously
-  pulled in transitively through PennyLane, which no longer depends on it.
+  pulled in transitively through PennyLane2, which no longer depends on it.
   [(#1422)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1422)
 
 - Bumped `black` to 26.10.1 and `pylint` to 4.1.3.
