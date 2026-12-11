@@ -108,6 +108,8 @@ jobs:
       matrix:
         pl_backend: ["lightning_qubit"]
     runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
 
     steps:
       - uses: actions-ecosystem/action-regex-match@main
@@ -124,7 +126,7 @@ jobs:
           name: pure-python-wheels-${{ matrix.pl_backend }}.zip
           path: dist
 
-      - name: Upload wheels to PyPI
+      - name: Upload wheels to TestPyPI
         if: |
           github.event_name == 'release' || 
           steps.rc_build.outputs.match != ''
