@@ -7,7 +7,7 @@
 
 <h3>New features since last release</h3>
 
-- The Lightning-Kokkos simulator now supports simulation of statevectors with 32 or more qubits when using GPU devices.
+- The Lightning-Kokkos simulator now supports simulation of state vectors with 32 or more qubits when using GPU devices.
   [(#1382)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1382)
 
 <h3>Improvements 🛠</h3>
@@ -46,7 +46,7 @@
 - Python 3.11 is no longer supported. The minimum required Python version is now 3.12.
   [(#1395)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1395)
 
-- The `lightning.tensor` device has been removed.
+- The Lightning-Tensor device has been removed.
   [(#1410)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1410)
 
 - The `"tree-traversal"` and `"device"` mid-circuit measurement methods have been removed from
@@ -220,7 +220,7 @@
   the PyPI nightlies still pin PennyLane Classic and an older Lightning.
   [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
 
-- Upgraded the Mac runner to macos-15.
+- Upgraded the macOS runner to `macos-15`.
   [(#1394)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1394)
 
 - Added a CodeQL workflow.
