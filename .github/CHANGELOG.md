@@ -1,4 +1,4 @@
-# Release 0.46.0b3
+# Release 0.46.0-dev (development release)
 
 > [!NOTE]
 > This Lightning release is compatible with PennyLane2 (`pennylane2==2.0.0b1`). For the
