@@ -16,16 +16,16 @@ set -e
 # Run them in sequence:
 #
 # 1. Create Release Candidate (creates branches and PRs):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --create_rc
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --create_rc
 #
 # 2. Test Lightning Installation (validates RC build):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --lightning_test
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --lightning_test
 #
 # 3. Create Release (creates GitHub release):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --release
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --release
 #
 # 4. Handle Release Assets (upload wheels and source distributions):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0b3 -n 0.47.0 --release_assets
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --release_assets
 #
 # Version flags:
 # -s/--stable_version: Current stable release (e.g., 0.45.0)
@@ -38,9 +38,9 @@ set -e
 # Use the --help option to see all available options.
 
 # Set version numbers
-STABLE_VERSION=0.45.0     # Current stable version | https://github.com/PennyLaneAI/pennylane-lightning/releases
-RELEASE_VERSION=0.46.0b3  # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
-NEXT_VERSION=0.47.0       # Next version to be developed | RELEASE_VERSION + 1
+STABLE_VERSION=0.45.0   # Current stable version | https://github.com/PennyLaneAI/pennylane-lightning/releases
+RELEASE_VERSION=0.46.0  # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
+NEXT_VERSION=0.47.0     # Next version to be developed | RELEASE_VERSION + 1
 
 IS_TEST=true
 
@@ -172,10 +172,12 @@ test_pennylane_version(){
 }
 
 create_release_notes(){
-    # Create the release notes for the release
-    changelog_lower_bound=$(grep -n -- "---" "${CHANGELOG_FILE}" | head -n 1 | cut -d: -f1)
-    sed -n "1,${changelog_lower_bound}p" $CHANGELOG_FILE | sed ':a;N;$!ba;s/\.\n *\[(#/\. \[(#/g' > ${ROOT_DIR}/release_notes.md
-    sed -i 's|^- |* |' ${ROOT_DIR}/release_notes.md
+    # Create the release notes for the release (omit the top # Release heading and trailing ---)
+    changelog_lower_bound=$(grep -n -- "^---$" "${CHANGELOG_FILE}" | head -n 1 | cut -d: -f1)
+    sed -n "2,$((changelog_lower_bound - 1))p" "${CHANGELOG_FILE}" \
+        | sed '1{/^$/d;}' \
+        | sed ':a;N;$!ba;s/\n *\[(#/ \[(#/g' \
+        | sed 's|^- |* |' > "${ROOT_DIR}/release_notes.md"
 }
 
 add_CHANGELOG_entry(){
@@ -528,56 +530,65 @@ create_GitHub_release(){
 
     # upload_wheel_to_pypi.yml only runs on the "released" event, which GitHub does not send for pre-releases
     if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
-        echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it and upload the wheels with:"
-        echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
+        echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI."
+        echo "Once Catalyst and PennyLane are ready, upload to PyPI while still a draft, attach the 35 artifacts, and then publish:"
         echo "    gh workflow run upload_wheel_to_pypi.yml --ref $(branch_name ${RELEASE_VERSION})"
-    else
-        echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it with:"
+        echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -t false --release_assets"
         echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
+    else
+        echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it and attach the release assets:"
+        echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
+        echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -t false --release_assets"
     fi
 }
 
 download_release_artifacts_gh(){
-    # Download the artifacts from the GitHub Actions runs
-    wheels_runners=$(gh run list --event release --branch $(branch_name ${RELEASE_VERSION}) \
-        --json status,workflowName,databaseId | jq '.[] | select(.workflowName | contains("Wheel"))')
+    # Download the 31 wheels and 4 sdists from the successful upload_wheel_to_pypi.yml run for this tag
+    local tag
+    tag="$(branch_name ${RELEASE_VERSION})"
 
-     completed_runners=$(echo "$wheels_runners" | jq -r '. | select(.status == "completed") | .databaseId')
-     incomplete_runners=$(echo "$wheels_runners" | jq -r '. | select(.status != "completed") ')
+    local run_id
+    run_id=$(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
+        --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
 
-     mkdir -p ${ROOT_DIR}/Release_Assets
-
-     for runner in $completed_runners; do
-         echo "Downloading artifacts for runner: $runner"
-         gh run download --dir ${ROOT_DIR}/Release_Assets $runner
-     done
-
-     echo "Incomplete runner found:"
-     echo "$incomplete_runners" | jq .
-}
-
-create_sdist(){
-    # Create the source distribution
-
-    git checkout $(branch_name ${BRANCH_VERSION} "release")
-    if [ "$LOCAL_TEST" == "false" ]; then
-        git pull
+    if [ -z "${run_id}" ]; then
+        echo "❌  No successful upload_wheel_to_pypi.yml run found for tag ${tag}."
+        echo "    Wait for upload_wheel_to_pypi.yml to complete on ${tag} before running --release_assets."
+        exit 1
     fi
 
-    mkdir -p ${ROOT_DIR}/Release_Assets
+    rm -rf "${ROOT_DIR}/Release_Assets"
+    mkdir -p "${ROOT_DIR}/Release_Assets"
 
-    for backend in qubit gpu kokkos amdgpu; do
-        PL_BACKEND=lightning_${backend} python ${ROOT_DIR}/scripts/configure_pyproject_toml.py
-        python setup.py sdist
-    done
-
-    cp dist/*.tar.gz ${ROOT_DIR}/Release_Assets/
+    echo "Downloading release assets from upload_wheel_to_pypi.yml run ${run_id} (${tag})..."
+    gh run download "${run_id}" --dir "${ROOT_DIR}/Release_Assets"
 }
 
 upload_release_assets_gh(){
-    # Upload the release assets
-    gh release upload $(branch_name ${RELEASE_VERSION}) ${ROOT_DIR}/Release_Assets/*.zip/*.whl --clobber
-    gh release upload $(branch_name ${RELEASE_VERSION}) ${ROOT_DIR}/Release_Assets/*.tar.gz --clobber
+    # Upload the downloaded wheels and sdists so the GitHub release assets match PyPI byte-for-byte
+    local tag
+    tag="$(branch_name ${RELEASE_VERSION})"
+
+    local wheels sdists
+    mapfile -t wheels < <(find "${ROOT_DIR}/Release_Assets" -name '*.whl' | sort)
+    mapfile -t sdists < <(find "${ROOT_DIR}/Release_Assets" -name '*.tar.gz' | sort)
+
+    echo "Found ${#wheels[@]} wheels and ${#sdists[@]} sdists."
+
+    if [ "${#wheels[@]}" -eq 0 ] || [ "${#sdists[@]}" -eq 0 ]; then
+        echo "❌  Missing wheels or sdists in ${ROOT_DIR}/Release_Assets."
+        exit 1
+    fi
+
+    if [ "${#wheels[@]}" -ne 31 ] || [ "${#sdists[@]}" -ne 4 ]; then
+        echo "⚠️  Expected 31 wheels and 4 sdists, found ${#wheels[@]} wheels and ${#sdists[@]} sdists."
+    fi
+
+    if [ "$LOCAL_TEST" == "false" ]; then
+        gh release upload "${tag}" "${wheels[@]}" "${sdists[@]}" --clobber
+    else
+        echo "LOCAL_TEST=true: skipping gh release upload for ${tag}."
+    fi
 }
 
 create_merge_PR(){
@@ -776,6 +787,5 @@ fi
 
 if [ "$RELEASE_ASSETS" == "true" ]; then
     download_release_artifacts_gh
-    create_sdist
     upload_release_assets_gh
 fi
