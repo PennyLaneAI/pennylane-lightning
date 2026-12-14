@@ -51,7 +51,13 @@ jobs:
     with:
       skip_upload: true
 
-  # TODO: Re-enable build-linux-x86_64_rocm once pennylane-lightning-amdgpu is moved to the PennyLane PyPI org with Trusted Publishing
+  # TODO: Re-enable build-linux-x86_64_rocm (and add it back to upload.needs) once pennylane-lightning-amdgpu is moved to the PennyLane PyPI org with Trusted Publishing
+  # build-linux-x86_64_rocm:
+  #   if: ${{ !inputs.artifact_run_id }}
+  #   uses: ./.github/workflows/wheel_linux_x86_64_rocm.yml
+  #   with:
+  #     skip_upload: true
+
   build-noarch:
     if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_noarch.yml
