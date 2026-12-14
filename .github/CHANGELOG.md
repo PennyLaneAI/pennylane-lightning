@@ -1,10 +1,5 @@
 # Release 0.46.0-dev (development release)
 
-> [!NOTE]
-> This Lightning release is compatible with PennyLane2 (`pennylane2==2.0.0b1`). For the
-> accompanying changes in PennyLane2, see the
-> [PennyLane2 release notes](https://docs.pennylane.ai/en/latest/development/release_notes.html).
-
 <h3>New features since last release</h3>
 
 - The Lightning-Kokkos simulator now supports simulation of state vectors with 32 or more qubits when using GPU devices.
@@ -132,6 +127,12 @@
 
 - Merge RC v0.46.0b3 rc to main
   [(#1493)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1493)
+
+- Test Docker images for v0.46.0b3 RC branch.
+  [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
+
+- The test workflows now use PennyLane2 when testing the release candidate branches.
+  [(#1476)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1476)
 
 - Added a singleton class that manages MPI initialization and finalization.
   [(#1397)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1397)

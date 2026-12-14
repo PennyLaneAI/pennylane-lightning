@@ -178,7 +178,7 @@ jobs:
     needs: [build-linux-aarch64-cuda, build-linux-x86_64, build-linux-x86_64-cuda, build-linux-aarch64, build-macos-arm64, build-windows-x86_64, build-linux-x86_64_rocm, build-noarch]
     if: ${{ always() && !cancelled() }}
     name: Trigger Catalyst RC workflow
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     
     steps:
       - name: Checkout Lightning repo
