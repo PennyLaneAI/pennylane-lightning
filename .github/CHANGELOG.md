@@ -150,6 +150,12 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (reusing the 35 artifacts from
+  `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish order, and cleaning
+  up generated release notes), gated `trigger-catalyst-rc` in `upload-nightly-rc-release.yml` on an
+  active RC branch, and added an optional `artifact_run_id` input to `upload_wheel_to_pypi.yml`.
+  [(#1496)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1496)
+
 - Test Docker images for v0.46.0b3 RC branch.
   [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
 
