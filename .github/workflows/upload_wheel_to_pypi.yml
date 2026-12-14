@@ -1,57 +1,69 @@
 name: Upload to PyPI
 permissions:
+  actions: read
   contents: read
   id-token: write
 on:
   release:
     types: [released]
   workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Optional workflow run ID to reuse already-built wheel and sdist artifacts from"
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build-linux-aarch64-cuda:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_linux_aarch64_cuda.yml
     with:
       skip_upload: true
 
   build-linux-x86_64:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_linux_x86_64.yml
     with:
       skip_upload: true
 
   build-linux-x86_64-cuda:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_linux_x86_64_cuda.yml
     with:
       skip_upload: true
 
   build-linux-aarch64:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_linux_aarch64.yml
     with:
       skip_upload: true
 
   build-macos-arm64:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_macos_arm64.yml
     with:
       skip_upload: true
 
   build-windows-x86_64:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_win_x86_64.yml
     with:
       skip_upload: true
 
-  build-linux-x86_64_rocm:
-    uses: ./.github/workflows/wheel_linux_x86_64_rocm.yml
-    with:
-      skip_upload: true
-
+  # TODO: Re-enable build-linux-x86_64_rocm once pennylane-lightning-amdgpu is moved to the PennyLane PyPI org with Trusted Publishing
   build-noarch:
+    if: ${{ !inputs.artifact_run_id }}
     uses: ./.github/workflows/wheel_noarch.yml
     with:
       skip_upload: true
 
   build-sdist:
+    if: ${{ !inputs.artifact_run_id }}
     strategy:
       matrix:
-        pl_backend: ["lightning_qubit", "lightning_gpu", "lightning_kokkos", "lightning_amdgpu"]
+        # TODO: Add back "lightning_amdgpu" once pennylane-lightning-amdgpu is moved to the PennyLane PyPI org with Trusted Publishing
+        pl_backend: ["lightning_qubit", "lightning_gpu", "lightning_kokkos"]
     name: sdist - ${{ matrix.pl_backend }}
     runs-on: ubuntu-24.04
     steps:
@@ -74,13 +86,20 @@ jobs:
           retention-days: 1
 
   upload:
-    needs: [build-linux-aarch64-cuda, build-linux-x86_64, build-linux-x86_64-cuda, build-linux-aarch64, build-macos-arm64, build-windows-x86_64, build-linux-x86_64_rocm, build-noarch, build-sdist]
+    needs: [build-linux-aarch64-cuda, build-linux-x86_64, build-linux-x86_64-cuda, build-linux-aarch64, build-macos-arm64, build-windows-x86_64, build-noarch, build-sdist]
     name: Upload wheels to PyPI
     # Only release tags are uploaded, never the wheels built from a branch
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      always() && !cancelled() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      (inputs.artifact_run_id != '' || !contains(needs.*.result, 'skipped'))
     runs-on: ubuntu-24.04
     environment: release
     permissions:
+      actions: read
+      contents: read
       id-token: write
 
     steps:
@@ -90,6 +109,8 @@ jobs:
           pattern: "*-wheels-*"
           path: dist/
           merge-multiple: true
+          run-id: ${{ inputs.artifact_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download all sdist artifacts
         uses: actions/download-artifact@v4
@@ -97,12 +118,17 @@ jobs:
           pattern: "sdist-*"
           path: dist/
           merge-multiple: true
+          run-id: ${{ inputs.artifact_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: List downloaded wheels
+      - name: Remove excluded amdgpu distributions
+        run: rm -f dist/pennylane_lightning_amdgpu*
+
+      - name: List downloaded distributions
         run: |
-          echo "=== All wheels ==="
-          find dist/ -name "*.whl" | sort
-  
+          echo "=== All distributions ==="
+          find dist/ \( -name "*.whl" -o -name "*.tar.gz" \) | sort
+
       - name: Upload to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
