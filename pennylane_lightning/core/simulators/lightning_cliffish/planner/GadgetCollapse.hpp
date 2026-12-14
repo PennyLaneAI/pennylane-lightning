@@ -170,6 +170,7 @@ class CheckState {
     /// down by one.
     auto removeQubit(std::size_t qubit) -> bool {
         const std::size_t bit = std::size_t{1} << qubit;
+        /// The reduced density matrix of the qubit, in the computational basis.
         Complex rho[2][2] = {};
         for (std::size_t k = 0; k < amplitudes_.size(); k++) {
             if ((k & bit) != 0) {
@@ -183,6 +184,11 @@ class CheckState {
             }
         }
         const double trace = (rho[0][0] + rho[1][1]).real();
+        if (trace < collapse_tolerance * collapse_tolerance) {
+            amplitudes_.assign(amplitudes_.size() / 2, Complex{0.0});
+            num_qubits_--;
+            return true;
+        }
         const double det =
             std::abs(rho[0][0] * rho[1][1] - rho[0][1] * rho[1][0]);
         if (det > collapse_tolerance * trace * trace) {
@@ -380,12 +386,13 @@ inline auto checkShape(std::size_t num_data, std::size_t num_local_qubits,
         for (std::size_t e = 0; e < d * d; e++) {
             distance += std::norm(unitary[e] - phase * check.unitary[e]);
         }
-        if (std::sqrt(distance / static_cast<double>(d)) > collapse_tolerance) {
+        if (!(std::sqrt(distance / static_cast<double>(d)) <=
+              collapse_tolerance)) {
             return {.reason = "the outcome branches do not merge to one "
                               "unitary"};
         }
     }
-    if (check.unitary.empty() || std::abs(total_weight - 1.0) > 1e-9) {
+    if (check.unitary.empty() || !(std::abs(total_weight - 1.0) <= 1e-9)) {
         return {.reason = "the branch weights do not sum to one"};
     }
     check.merges = true;

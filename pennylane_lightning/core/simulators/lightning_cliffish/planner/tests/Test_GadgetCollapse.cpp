@@ -33,8 +33,8 @@ using Catch::Matchers::ContainsSubstring;
 using Ops::ResultId;
 
 auto pauliMeasure(const std::string &word, std::vector<QubitId> wires,
-                  bool negated = false,
-                  ResultId predicate = Ops::result_true) -> Op {
+                  bool negated = false, ResultId predicate = Ops::result_true)
+    -> Op {
     return Op{.kind = OpKind::PauliMeasure,
               .wires = std::move(wires),
               .pauli_word = word,
@@ -48,8 +48,7 @@ void releaseResult(Core &core, ResultId result) {
 
 void beginGadget(Core &core, const std::string &word,
                  const std::vector<QubitId> &wires, double theta,
-                 double verdict = 1.0,
-                 ResultId predicate = Ops::result_true) {
+                 double verdict = 1.0, ResultId predicate = Ops::result_true) {
     core.mark(Op{.kind = OpKind::GadgetBegin,
                  .params = {theta, verdict},
                  .wires = wires,
@@ -105,8 +104,7 @@ auto piOverEight(Core &core, const std::string &word,
     const ResultId my = core.measure(pauliMeasure("Y", {magic}, false, m0));
     const ResultId not_m0 =
         core.combine(Op{.kind = OpKind::ResultNot, .operands = {m0}});
-    const ResultId mx =
-        core.measure(pauliMeasure("X", {magic}, false, not_m0));
+    const ResultId mx = core.measure(pauliMeasure("X", {magic}, false, not_m0));
     releaseResult(core, not_m0);
     const ResultId m1 = core.combine(
         Op{.kind = OpKind::ResultSelect, .operands = {m0, my, mx}});
@@ -118,13 +116,13 @@ auto piOverEight(Core &core, const std::string &word,
     // outer AND m1, which is SELECT(outer, m1, false).
     ResultId condition = m1;
     if (options.outer.has_value()) {
-        const ResultId outer = core.combine(
-            Op{.kind = OpKind::ResultConstant,
-               .params = {*options.outer ? 1.0 : 0.0}});
-        const ResultId never = core.combine(
-            Op{.kind = OpKind::ResultConstant, .params = {0.0}});
-        condition = core.combine(Op{.kind = OpKind::ResultSelect,
-                                    .operands = {outer, m1, never}});
+        const ResultId outer =
+            core.combine(Op{.kind = OpKind::ResultConstant,
+                            .params = {*options.outer ? 1.0 : 0.0}});
+        const ResultId never =
+            core.combine(Op{.kind = OpKind::ResultConstant, .params = {0.0}});
+        condition = core.combine(
+            Op{.kind = OpKind::ResultSelect, .operands = {outer, m1, never}});
     }
     core.append(Op{.kind = OpKind::PauliRot,
                    .params = {options.wrong_correction ? M_PI / 2 : M_PI},
@@ -164,13 +162,11 @@ TEST_CASE("A pi/8 gadget collapses to its rotation, for both signs",
     CHECK(report.shapes == 2);
 }
 
-TEST_CASE("A gadget with the wrong correction is refused",
-          "[GadgetCollapse]") {
+TEST_CASE("A gadget with the wrong correction is refused", "[GadgetCollapse]") {
     Core core;
     const QubitId q = core.allocate(1).front();
     core.beginDelegated();
-    piOverEight(core, "Z", {q},
-                {.negative = true, .wrong_correction = true});
+    piOverEight(core, "Z", {q}, {.negative = true, .wrong_correction = true});
     REQUIRE_THROWS_WITH(core.expectation("Z", {q}),
                         ContainsSubstring("do not merge") &&
                             ContainsSubstring("branch-and-merge"));
