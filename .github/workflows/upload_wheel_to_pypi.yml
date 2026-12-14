@@ -51,7 +51,7 @@ jobs:
   build-sdist:
     strategy:
       matrix:
-        pl_backend: ["lightning_qubit", "lightning_gpu", "lightning_kokkos", "lightning_amdgpu"]
+        pl_backend: ["lightning_qubit", "lightning_gpu", "lightning_kokkos"]  # TODO: Add back "lightning_amdgpu" once project moved to PL pypi org
     name: sdist - ${{ matrix.pl_backend }}
     runs-on: ubuntu-24.04
     steps:
