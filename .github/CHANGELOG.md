@@ -130,6 +130,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Merge RC v0.46.0b3 rc to main
+  [(#1493)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1493)
+
 - Added a singleton class that manages MPI initialization and finalization.
   [(#1397)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1397)
 
