@@ -599,10 +599,6 @@ upload_release_assets_gh(){
         exit 1
     fi
 
-    if [ "${#wheels[@]}" -ne 31 ] || [ "${#sdists[@]}" -ne 4 ]; then
-        echo "⚠️  Expected 31 wheels and 4 sdists, found ${#wheels[@]} wheels and ${#sdists[@]} sdists."
-    fi
-
     if [ "$LOCAL_TEST" == "false" ]; then
         gh release upload "${tag}" "${wheels[@]}" "${sdists[@]}" --clobber
     else
