@@ -129,10 +129,10 @@
   to update `pennylane-version` in the Docker compat workflows automatically, reusing the 35 artifacts
   from `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish order, cleaning
   up generated release notes, and enabling `upload-nightly-rc-release.yml` in `--create_rc`), gated
-  `trigger-catalyst-rc` in `upload-nightly-rc-release.yml` on an active RC branch, added an optional
-  `artifact_run_id` input to `upload_wheel_to_pypi.yml`, removed the redundant `release: [published]`
-  trigger from the individual `wheel_*.yml` workflows (and added Python 3.14 to the ROCm job name),
-  and prevented `docker_linux_x86_64.yml` from updating `latest-*` tags for non-final versions.
+  `trigger-catalyst-rc` in `upload-nightly-rc-release.yml` on an active RC branch, removed the redundant
+  `release: [published]` trigger from the individual `wheel_*.yml` workflows (and added Python 3.14 to
+  the ROCm job name), and prevented `docker_linux_x86_64.yml` from updating `latest-*` tags for
+  non-final versions.
   [(#1496)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1496)
 
 - Merge RC v0.46.0b3 rc to main

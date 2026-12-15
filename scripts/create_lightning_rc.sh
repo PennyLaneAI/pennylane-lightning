@@ -556,7 +556,6 @@ download_release_artifacts_gh(){
     local run_id="${ARTIFACT_RUN_ID}"
     if [ -z "${run_id}" ]; then
         # Pick the most recent successful run for this tag that has unexpired artifacts
-        # (if you retried via artifact_run_id, pass the original build run with --run_id)
         local candidates candidate count
         candidates=$(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
             --status success --limit 10 --json databaseId --jq '.[].databaseId')
