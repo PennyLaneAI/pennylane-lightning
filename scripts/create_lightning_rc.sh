@@ -537,7 +537,7 @@ create_GitHub_release(){
     # upload_wheel_to_pypi.yml only runs on the "released" event, which GitHub does not send for pre-releases
     if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
         echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI."
-        echo "Once Catalyst and PennyLane are ready, upload to PyPI while still a draft, wait for it to finish, attach the 35 artifacts, and then publish:"
+        echo "Once Catalyst and PennyLane are ready, upload to PyPI while still a draft, wait for it to finish, attach the release assets, and then publish:"
         echo "    gh workflow run upload_wheel_to_pypi.yml --ref $(branch_name ${RELEASE_VERSION})"
         echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -p ${PENNYLANE_VERSION} -t ${IS_TEST} --release_assets"
         echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
@@ -549,7 +549,7 @@ create_GitHub_release(){
 }
 
 download_release_artifacts_gh(){
-    # Download the 31 wheels and 4 sdists from the upload_wheel_to_pypi.yml run for this tag
+    # Download the wheels and sdists from the upload_wheel_to_pypi.yml run for this tag
     local tag
     tag="$(branch_name ${RELEASE_VERSION})"
 
