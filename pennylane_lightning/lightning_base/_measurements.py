@@ -33,7 +33,7 @@ from pennylane2.measurements import (
     StateMeasurement,
     VarianceMP,
 )
-from pennylane2.operation import Operator
+from pennylane2.operation import LegacyOperator
 from pennylane2.ops import SparseHamiltonian, Sum
 from pennylane2.tape import QuantumScript
 from pennylane2.typing import Result, TensorLike
@@ -86,11 +86,11 @@ class LightningBaseMeasurements(ABC):
         return self._qubit_state.dtype
 
     @staticmethod
-    def _observable_is_sparse(obs: Operator) -> bool:
+    def _observable_is_sparse(obs: LegacyOperator) -> bool:
         """States if the required observable is sparse.
 
         Args:
-            obs (Operator): PennyLane observable to check sparsity.
+            obs (LegacyOperator): PennyLane observable to check sparsity.
 
         Returns:
             True if the measurement process only uses the sparse data representation.
