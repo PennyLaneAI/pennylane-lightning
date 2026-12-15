@@ -769,6 +769,10 @@ if [ "$CREATE_RC" == "true" ]; then
     if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
         create_version_bump_PR
     fi
+    if [ "$LOCAL_TEST" == "false" ]; then
+        # Ensure the nightly RC chain (Lightning -> Catalyst -> PennyLane) is enabled on day 1 of feature freeze
+        gh workflow enable upload-nightly-rc-release.yml
+    fi
     git checkout main
     git pull origin main
 fi
