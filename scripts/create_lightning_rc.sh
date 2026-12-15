@@ -554,26 +554,34 @@ download_release_artifacts_gh(){
     tag="$(branch_name ${RELEASE_VERSION})"
 
     local run_id="${ARTIFACT_RUN_ID}"
+    local all_unexpired
     if [ -z "${run_id}" ]; then
-        # Pick the most recent successful run for this tag that has unexpired artifacts
-        local candidates candidate count
+        # Pick the most recent successful run for this tag whose artifacts are all unexpired
+        local candidates candidate
         candidates=$(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
             --status success --limit 10 --json databaseId --jq '.[].databaseId')
         while read -r candidate; do
             [ -z "${candidate}" ] && continue
-            count=$(gh api "repos/{owner}/{repo}/actions/runs/${candidate}/artifacts?per_page=100" \
-                --jq '[.artifacts[] | select(.expired == false)] | length')
-            if [ "${count}" -gt 0 ]; then
+            all_unexpired=$(gh api "repos/{owner}/{repo}/actions/runs/${candidate}/artifacts?per_page=100" \
+                --jq '(.artifacts | length) > 0 and all(.artifacts[]; .expired == false)')
+            if [ "${all_unexpired}" == "true" ]; then
                 run_id="${candidate}"
                 break
             fi
         done <<< "${candidates}"
-    fi
 
-    if [ -z "${run_id}" ]; then
-        echo "❌  No successful upload_wheel_to_pypi.yml run with unexpired artifacts found for tag ${tag}."
-        echo "    Wait for upload_wheel_to_pypi.yml to succeed on ${tag}, pass --run_id <id>, or download from PyPI."
-        exit 1
+        if [ -z "${run_id}" ]; then
+            echo "❌  No successful upload_wheel_to_pypi.yml run with all artifacts unexpired found for tag ${tag}."
+            echo "    Wait for upload_wheel_to_pypi.yml to succeed on ${tag}, pass --run_id <id>, or download from PyPI."
+            exit 1
+        fi
+    else
+        all_unexpired=$(gh api "repos/{owner}/{repo}/actions/runs/${run_id}/artifacts?per_page=100" \
+            --jq '(.artifacts | length) > 0 and all(.artifacts[]; .expired == false)')
+        if [ "${all_unexpired}" != "true" ]; then
+            echo "❌  Run ${run_id} has missing or expired artifacts. Rerun upload_wheel_to_pypi.yml or download from PyPI."
+            exit 1
+        fi
     fi
 
     rm -rf "${ROOT_DIR}/Release_Assets"
