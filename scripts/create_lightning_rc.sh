@@ -177,9 +177,9 @@ test_pennylane_version(){
 
 create_release_notes(){
     # Create the release notes for the release (omit the top # Release heading and trailing ---)
-    changelog_lower_bound=$(grep -n -- "^---$" "${CHANGELOG_FILE}" | head -n 1 | cut -d: -f1)
-    if [ -z "${changelog_lower_bound}" ]; then
-        echo "❌  Could not find '---' section separator in ${CHANGELOG_FILE}."
+    changelog_lower_bound=$(grep -m 1 -n -- "^---$" "${CHANGELOG_FILE}" | cut -d: -f1)
+    if [ -z "${changelog_lower_bound}" ] || [ "${changelog_lower_bound}" -le 2 ]; then
+        echo "❌  Could not find valid '---' section separator in ${CHANGELOG_FILE}."
         exit 1
     fi
     sed -n "2,$((changelog_lower_bound - 1))p" "${CHANGELOG_FILE}" \
@@ -554,24 +554,61 @@ download_release_artifacts_gh(){
     tag="$(branch_name ${RELEASE_VERSION})"
 
     local run_id="${ARTIFACT_RUN_ID}"
-    if [ -z "${run_id}" ]; then
-        # Pick the most recent run for this tag that has unexpired artifacts
-        # (a retry run via artifact_run_id succeeds with 0 artifacts of its own)
-        local candidate count
-        while read -r candidate; do
+    if [ -n "${run_id}" ]; then
+        if ! [[ "${run_id}" =~ ^[0-9]+$ ]]; then
+            echo "❌  Invalid --run_id '${run_id}' (must be numeric)."
+            exit 1
+        fi
+        local run_meta run_path run_branch run_status bad_jobs_counts bad_jobs
+        run_meta=$(gh api "repos/{owner}/{repo}/actions/runs/${run_id}" \
+            --jq '(.path // ""), (.head_branch // ""), (.status // "")')
+        { read -r run_path; read -r run_branch; read -r run_status; } <<< "${run_meta}"
+        if [[ "${run_path}" != ".github/workflows/upload_wheel_to_pypi.yml" ]]; then
+            echo "❌  Run ${run_id} is from '${run_path}', expected '.github/workflows/upload_wheel_to_pypi.yml'."
+            exit 1
+        fi
+        if [[ "${run_branch}" != "${tag}" ]]; then
+            echo "❌  Run ${run_id} was built for '${run_branch}', expected tag '${tag}'."
+            exit 1
+        fi
+        if [[ "${run_status}" != "completed" ]]; then
+            echo "❌  Run ${run_id} has status '${run_status}', expected 'completed'."
+            exit 1
+        fi
+        bad_jobs_counts=$(gh api --paginate "repos/{owner}/{repo}/actions/runs/${run_id}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name != "Upload wheels to PyPI" and .conclusion != "success" and .conclusion != "skipped")] | length')
+        bad_jobs=$(echo "${bad_jobs_counts}" | awk '{s+=$1} END {print s+0}')
+        if [ "${bad_jobs}" -gt 0 ]; then
+            echo "❌  Run ${run_id} had ${bad_jobs} unsuccessful build job(s)."
+            exit 1
+        fi
+    else
+        # Pick the most recent completed run for this tag whose build jobs succeeded
+        # and that has unexpired artifacts (a retry run via artifact_run_id has 0 artifacts of its own)
+        local candidates candidate conclusion bad_jobs_counts bad_jobs artifact_counts count
+        candidates=$(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
+            --status completed --limit 10 --json databaseId,conclusion \
+            --jq '.[] | select(.conclusion == "success" or .conclusion == "failure") | "\(.databaseId) \(.conclusion)"')
+        while read -r candidate conclusion; do
             [ -z "${candidate}" ] && continue
-            count=$(gh api "repos/{owner}/{repo}/actions/runs/${candidate}/artifacts" \
+            if [ "${conclusion}" != "success" ]; then
+                bad_jobs_counts=$(gh api --paginate "repos/{owner}/{repo}/actions/runs/${candidate}/jobs?per_page=100" \
+                    --jq '[.jobs[] | select(.name != "Upload wheels to PyPI" and .conclusion != "success" and .conclusion != "skipped")] | length')
+                bad_jobs=$(echo "${bad_jobs_counts}" | awk '{s+=$1} END {print s+0}')
+                [ "${bad_jobs}" -gt 0 ] && continue
+            fi
+            artifact_counts=$(gh api --paginate "repos/{owner}/{repo}/actions/runs/${candidate}/artifacts?per_page=100" \
                 --jq '[.artifacts[] | select(.expired == false)] | length')
+            count=$(echo "${artifact_counts}" | awk '{s+=$1} END {print s+0}')
             if [ "${count}" -gt 0 ]; then
                 run_id="${candidate}"
                 break
             fi
-        done < <(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
-            --limit 10 --json databaseId --jq '.[].databaseId')
+        done <<< "${candidates}"
     fi
 
     if [ -z "${run_id}" ]; then
-        echo "❌  No upload_wheel_to_pypi.yml run with unexpired artifacts found for tag ${tag}."
+        echo "❌  No completed upload_wheel_to_pypi.yml run with unexpired artifacts found for tag ${tag}."
         echo "    Wait for upload_wheel_to_pypi.yml to complete on ${tag}, pass --run_id <id>, or download from PyPI."
         exit 1
     fi
@@ -742,6 +779,10 @@ while [[ $# -gt 0 ]]; do
       shift # past argument
       ;;
     --run_id)
+      if [ $# -lt 2 ]; then
+        echo "Option $1 requires a value."
+        exit 1
+      fi
       ARTIFACT_RUN_ID="$2"
       shift # past argument
       shift # past value

@@ -118,12 +118,29 @@ jobs:
           run_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${ARTIFACT_RUN_ID}")
           run_path=$(echo "$run_json" | jq -r '.path')
           run_branch=$(echo "$run_json" | jq -r '.head_branch')
+          run_sha=$(echo "$run_json" | jq -r '.head_sha')
+          run_status=$(echo "$run_json" | jq -r '.status')
           if [[ "$run_path" != ".github/workflows/upload_wheel_to_pypi.yml" ]]; then
             echo "::error::Run ${ARTIFACT_RUN_ID} is from '${run_path}', expected '.github/workflows/upload_wheel_to_pypi.yml'."
             exit 1
           fi
           if [[ "$run_branch" != "$GITHUB_REF_NAME" ]]; then
             echo "::error::Run ${ARTIFACT_RUN_ID} was built for '${run_branch}', expected tag '${GITHUB_REF_NAME}'."
+            exit 1
+          fi
+          if [[ "$run_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::Run ${ARTIFACT_RUN_ID} was built from commit '${run_sha}', expected '${GITHUB_SHA}'."
+            exit 1
+          fi
+          if [[ "$run_status" != "completed" ]]; then
+            echo "::error::Run ${ARTIFACT_RUN_ID} has status '${run_status}', expected 'completed'."
+            exit 1
+          fi
+          bad_jobs_counts=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${ARTIFACT_RUN_ID}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name != "Upload wheels to PyPI" and .conclusion != "success" and .conclusion != "skipped")] | length')
+          bad_jobs=$(echo "$bad_jobs_counts" | awk '{s+=$1} END {print s+0}')
+          if [ "$bad_jobs" -gt 0 ]; then
+            echo "::error::Run ${ARTIFACT_RUN_ID} had ${bad_jobs} unsuccessful build job(s)."
             exit 1
           fi
 
@@ -149,6 +166,7 @@ jobs:
         env:
           ARTIFACT_RUN_ID: ${{ inputs.artifact_run_id || github.run_id }}
         run: |
+          mkdir -p dist
           echo "=== All distributions (run ${ARTIFACT_RUN_ID}) ==="
           find dist/ \( -name "*.whl" -o -name "*.tar.gz" \) | sort
           whl_count=$(find dist/ -name "*.whl" | wc -l)
