@@ -555,12 +555,11 @@ download_release_artifacts_gh(){
 
     local run_id="${ARTIFACT_RUN_ID}"
     if [ -z "${run_id}" ]; then
-        # Pick the most recent completed run for this tag that has unexpired artifacts
-        # (a retry run via artifact_run_id succeeds with 0 artifacts of its own)
+        # Pick the most recent successful run for this tag that has unexpired artifacts
+        # (if you retried via artifact_run_id, pass the original build run with --run_id)
         local candidates candidate count
         candidates=$(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
-            --status completed --limit 10 --json databaseId,conclusion \
-            --jq '.[] | select(.conclusion == "success" or .conclusion == "failure") | .databaseId')
+            --status success --limit 10 --json databaseId --jq '.[].databaseId')
         while read -r candidate; do
             [ -z "${candidate}" ] && continue
             count=$(gh api "repos/{owner}/{repo}/actions/runs/${candidate}/artifacts?per_page=100" \
@@ -573,8 +572,8 @@ download_release_artifacts_gh(){
     fi
 
     if [ -z "${run_id}" ]; then
-        echo "❌  No completed upload_wheel_to_pypi.yml run with unexpired artifacts found for tag ${tag}."
-        echo "    Wait for upload_wheel_to_pypi.yml to complete on ${tag}, pass --run_id <id>, or download from PyPI."
+        echo "❌  No successful upload_wheel_to_pypi.yml run with unexpired artifacts found for tag ${tag}."
+        echo "    Wait for upload_wheel_to_pypi.yml to succeed on ${tag}, pass --run_id <id>, or download from PyPI."
         exit 1
     fi
 
