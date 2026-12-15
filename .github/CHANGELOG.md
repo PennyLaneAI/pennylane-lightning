@@ -150,6 +150,12 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Constrained `main` CI, wheel smoke tests, `latest` Docker builds, and non-tag ReadTheDocs builds
+  via `.github/ci-dev-constraints.txt` so `pip` continues resolving `pennylane2` and
+  `pennylane-catalyst` `.dev` builds while `2.0.0`/`0.16.0` beta and RC wheels exist on PyPI and
+  TestPyPI.
+  [(#1497)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1497)
+
 - Test Docker images for v0.46.0b3 RC branch.
   [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
 
