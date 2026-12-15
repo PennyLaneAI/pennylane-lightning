@@ -11,9 +11,19 @@ build:
     - graphviz
   jobs:
     post_install:
-      - SKIP_COMPILATION=True python -m pip install --extra-index-url https://test.pypi.org/simple/ . --group docs
+      - |
+        case "${READTHEDOCS_VERSION_TYPE}:${READTHEDOCS_GIT_IDENTIFIER}" in
+          tag:*|*:v*) ;;
+          *) export PIP_CONSTRAINT=.github/ci-dev-constraints.txt ;;
+        esac
+        SKIP_COMPILATION=True python -m pip install --extra-index-url https://test.pypi.org/simple/ . --group docs
       - PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
       - rm -rf ./build && PL_BACKEND="lightning_gpu" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
       - rm -rf ./build && PL_BACKEND="lightning_amdgpu" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
       - rm -rf ./build && PL_BACKEND="lightning_kokkos" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
-      - python -m pip install --extra-index-url https://test.pypi.org/simple/ ./dist/*.whl
+      - |
+        case "${READTHEDOCS_VERSION_TYPE}:${READTHEDOCS_GIT_IDENTIFIER}" in
+          tag:*|*:v*) ;;
+          *) export PIP_CONSTRAINT=.github/ci-dev-constraints.txt ;;
+        esac
+        python -m pip install --extra-index-url https://test.pypi.org/simple/ ./dist/*.whl

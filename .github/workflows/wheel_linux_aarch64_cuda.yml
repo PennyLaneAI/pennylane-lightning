@@ -172,6 +172,9 @@ jobs:
           echo "pip=$pip_path" >> $GITHUB_OUTPUT
 
       - name: Test wheels
+        env:
+          # Constrain main CI to .dev builds so beta/RC wheels of the same version series are not selected.
+          PIP_CONSTRAINT: ${{ (!startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref_name, 'v') && !startsWith(inputs.branch, 'v') && !startsWith(github.base_ref, 'v') && github.event_name != 'release') && format('{0}/.github/ci-dev-constraints.txt', github.workspace) || '' }}
         run: |
           python -m pip install --upgrade pip
           python -m ensurepip --upgrade

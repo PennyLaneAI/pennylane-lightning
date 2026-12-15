@@ -173,9 +173,11 @@ jobs:
             source /opt/rh/gcc-toolset-13/enable -y
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
-          # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
+          # Resolve pennylane2 from TestPyPI until published on PyPI; constrain main CI to .dev builds
+          # so beta/RC wheels of the same version series (which outrank .dev under PEP 440) are not selected.
           CIBW_ENVIRONMENT: |
             PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/" \
+            PIP_CONSTRAINT="${{ (!startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref_name, 'v') && !startsWith(inputs.branch, 'v') && !startsWith(github.base_ref, 'v') && github.event_name != 'release') && '/project/.github/ci-dev-constraints.txt' || '' }}" \
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH" CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_BUILD_TYPE=Release' }}"
 
           CIBW_BEFORE_TEST: |

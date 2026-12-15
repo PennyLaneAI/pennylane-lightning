@@ -1,0 +1,4 @@
+# Keep main CI on development builds even when beta/RC wheels of the same
+# version series exist on PyPI or TestPyPI (PEP 440 ranks b/rc above .dev).
+pennylane2>=2.0.0.dev0,<2.0.0a0
+pennylane-catalyst>=0.16.0.dev0,<0.16.0a0

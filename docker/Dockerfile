@@ -90,7 +90,11 @@ ARG PENNYLANE_VERSION
 COPY --from=build-wheel-lightning-qubit /opt/pennylane-lightning/dist/ /
 # Install both together until pip selects PennyLane2-compatible Lightning.
 # TestPyPI hosts the PennyLane2-compatible Catalyst nightlies (PyPI ones still pin Classic + old Lightning).
-RUN pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" && rm pennylane_lightning*.whl
+COPY .github/ci-dev-constraints.txt /tmp/ci-dev-constraints.txt
+RUN CONSTRAINT_ARGS=""; \
+    if [ "${PENNYLANE_VERSION}" = "main" ]; then CONSTRAINT_ARGS="-c /tmp/ci-dev-constraints.txt"; fi; \
+    pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ ${CONSTRAINT_ARGS} pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" \
+    && rm -f pennylane_lightning*.whl /tmp/ci-dev-constraints.txt
 
 # Download Lightning release and build lightning-kokkos backend with Kokkos-OpenMP
 FROM base-build-python AS build-wheel-lightning-kokkos-openmp
@@ -107,7 +111,11 @@ COPY --from=build-wheel-lightning-kokkos-openmp /opt/pennylane-lightning/dist/ /
 COPY --from=build-wheel-lightning-qubit /opt/pennylane-lightning/dist/ /
 # Install both together until pip selects PennyLane2-compatible Lightning.
 # TestPyPI hosts the PennyLane2-compatible Catalyst nightlies (PyPI ones still pin Classic + old Lightning).
-RUN pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" && rm pennylane_lightning*.whl
+COPY .github/ci-dev-constraints.txt /tmp/ci-dev-constraints.txt
+RUN CONSTRAINT_ARGS=""; \
+    if [ "${PENNYLANE_VERSION}" = "main" ]; then CONSTRAINT_ARGS="-c /tmp/ci-dev-constraints.txt"; fi; \
+    pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ ${CONSTRAINT_ARGS} pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" \
+    && rm -f pennylane_lightning*.whl /tmp/ci-dev-constraints.txt
 
 # Install CUDA-12 in build venv image
 FROM base-build-python AS base-build-cuda
@@ -157,7 +165,11 @@ COPY --from=build-wheel-lightning-kokkos-cuda /opt/pennylane-lightning/dist/ /
 COPY --from=build-wheel-lightning-qubit /opt/pennylane-lightning/dist/ /
 # Install both together until pip selects PennyLane2-compatible Lightning.
 # TestPyPI hosts the PennyLane2-compatible Catalyst nightlies (PyPI ones still pin Classic + old Lightning).
-RUN pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" && rm pennylane_lightning*.whl
+COPY .github/ci-dev-constraints.txt /tmp/ci-dev-constraints.txt
+RUN CONSTRAINT_ARGS=""; \
+    if [ "${PENNYLANE_VERSION}" = "main" ]; then CONSTRAINT_ARGS="-c /tmp/ci-dev-constraints.txt"; fi; \
+    pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ ${CONSTRAINT_ARGS} pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" \
+    && rm -f pennylane_lightning*.whl /tmp/ci-dev-constraints.txt
 
 # Download and build Lightning-GPU release
 FROM base-build-cuda AS build-wheel-lightning-gpu
@@ -192,7 +204,11 @@ COPY --from=build-wheel-lightning-gpu /opt/pennylane-lightning/dist/ /
 COPY --from=build-wheel-lightning-qubit /opt/pennylane-lightning/dist/ /
 # Install both together until pip selects PennyLane2-compatible Lightning.
 # TestPyPI hosts the PennyLane2-compatible Catalyst nightlies (PyPI ones still pin Classic + old Lightning).
-RUN pip install --no-cache-dir --force-reinstall --extra-index-url https://test.pypi.org/simple/ pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" && rm pennylane_lightning*.whl
+COPY .github/ci-dev-constraints.txt /tmp/ci-dev-constraints.txt
+RUN CONSTRAINT_ARGS=""; \
+    if [ "${PENNYLANE_VERSION}" = "main" ]; then CONSTRAINT_ARGS="-c /tmp/ci-dev-constraints.txt"; fi; \
+    pip install --no-cache-dir --force-reinstall --extra-index-url https://test.pypi.org/simple/ ${CONSTRAINT_ARGS} pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" \
+    && rm -f pennylane_lightning*.whl /tmp/ci-dev-constraints.txt
 
 # Install ROCm in build venv image
 FROM base-build-python AS base-build-rocm
@@ -245,4 +261,8 @@ COPY --from=build-wheel-lightning-kokkos-rocm /opt/pennylane-lightning/dist/ /
 COPY --from=build-wheel-lightning-qubit /opt/pennylane-lightning/dist/ /
 # Install both together until pip selects PennyLane2-compatible Lightning.
 # TestPyPI hosts the PennyLane2-compatible Catalyst nightlies (PyPI ones still pin Classic + old Lightning).
-RUN pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" && rm pennylane_lightning*.whl
+COPY .github/ci-dev-constraints.txt /tmp/ci-dev-constraints.txt
+RUN CONSTRAINT_ARGS=""; \
+    if [ "${PENNYLANE_VERSION}" = "main" ]; then CONSTRAINT_ARGS="-c /tmp/ci-dev-constraints.txt"; fi; \
+    pip install --force-reinstall --no-cache-dir --extra-index-url https://test.pypi.org/simple/ ${CONSTRAINT_ARGS} pennylane_lightning*.whl "git+https://github.com/PennyLaneAI/pennylane.git@${PENNYLANE_VERSION}" \
+    && rm -f pennylane_lightning*.whl /tmp/ci-dev-constraints.txt

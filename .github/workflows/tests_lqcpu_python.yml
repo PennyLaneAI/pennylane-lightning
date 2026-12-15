@@ -22,8 +22,14 @@ on:
 
 env:
   DEVICE_TEST_COMMAND: ${{ inputs.lightning-version != 'stable' && 'pl2-device-test' || 'pl-device-test' }}
-  # Resolve pennylane2 dev builds from TestPyPI for non-Classic Lightning runs.
-  PENNYLANE2_PIP_ARGS: ${{ inputs.lightning-version != 'stable' && '--extra-index-url=https://test.pypi.org/simple/' || '' }}
+  # Resolve pennylane2 from TestPyPI for non-Classic runs; constrain main/latest CI to .dev builds
+  # so beta/RC wheels of the same version series (which outrank .dev under PEP 440) are not selected.
+  PENNYLANE2_PIP_ARGS: >-
+    ${{ inputs.lightning-version != 'stable' &&
+        ((inputs.lightning-version == 'release' || inputs.pennylane-version == 'release' || inputs.pennylane-version == 'stable' || startsWith(github.base_ref, 'v') || startsWith(github.ref_name, 'v'))
+        && '--extra-index-url=https://test.pypi.org/simple/'
+        || '--extra-index-url=https://test.pypi.org/simple/ -c .github/ci-dev-constraints.txt')
+        || '' }}
   TORCH_VERSION: 2.9.0
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
