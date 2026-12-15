@@ -16,21 +16,22 @@ set -e
 # Run them in sequence:
 #
 # 1. Create Release Candidate (creates branches and PRs):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --create_rc
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 -p 2.0.0 --create_rc
 #
 # 2. Test Lightning Installation (validates RC build):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --lightning_test
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 -p 2.0.0 --lightning_test
 #
 # 3. Create Release (creates GitHub release):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --release
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 -p 2.0.0 --release
 #
 # 4. Handle Release Assets (upload wheels and source distributions):
-#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 --release_assets
+#    bash scripts/create_lightning_rc.sh -s 0.45.0 -r 0.46.0 -n 0.47.0 -p 2.0.0 --release_assets
 #
 # Version flags:
 # -s/--stable_version: Current stable release (e.g., 0.45.0)
 # -r/--release_version: Version being released (e.g., 0.46.0, or a pre-release such as 0.46.0b3)
 # -n/--next_version: Next development version (e.g., 0.47.0). Not used for pre-releases, since main keeps its version
+# -p/--pennylane_version: Matching PennyLane release version (e.g., 2.0.0) for Docker compat workflows
 #
 # Branches are named after the X.Y.Z part of the release version (e.g., v0.46.0_rc for 0.46.0b3),
 # while the tag and the package version use the full release version (e.g., v0.46.0b3).
@@ -38,9 +39,10 @@ set -e
 # Use the --help option to see all available options.
 
 # Set version numbers
-STABLE_VERSION=0.45.0   # Current stable version | https://github.com/PennyLaneAI/pennylane-lightning/releases
-RELEASE_VERSION=0.46.0  # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
-NEXT_VERSION=0.47.0     # Next version to be developed | RELEASE_VERSION + 1
+STABLE_VERSION=0.45.0      # Current stable version | https://github.com/PennyLaneAI/pennylane-lightning/releases
+RELEASE_VERSION=0.46.0     # Upcoming release version | https://test.pypi.org/project/pennylane-lightning/#history
+NEXT_VERSION=0.47.0        # Next version to be developed | RELEASE_VERSION + 1
+PENNYLANE_VERSION=2.0.0    # Matching PennyLane release version | https://github.com/PennyLaneAI/pennylane/releases
 
 IS_TEST=true
 
@@ -87,6 +89,7 @@ help(){
     echo "  -s, --stable_version [version]    Specify the stable version. Default $STABLE_VERSION"
     echo "  -r, --release_version [version]   Specify the release version (X.Y.Z or a pre-release like X.Y.ZbN). Default $RELEASE_VERSION"
     echo "  -n, --next_version [version]      Specify the new version. Default $NEXT_VERSION"
+    echo "  -p, --pennylane_version [version] Specify the matching PennyLane version (e.g. 2.0.0). Default $PENNYLANE_VERSION"
     echo "  -t, --test [bool]                 Run on test version, gh pr create with --dry-run. Default $IS_TEST"
     echo "  --create_rc                       Create a release candidate"
     echo "  --lightning_test                  Run Lightning tests"
@@ -261,27 +264,25 @@ create_docker_PR(){
     git pull origin main
     git checkout -b $(branch_name ${BRANCH_VERSION} docker)
 
-    # PennyLane and Lightning versions differ, so the PennyLane RC branch has to be set by hand
-    sed -i "s|lightning-version: v[^ ]*_rc|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    sed -i "s|lightning-version: .*|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    sed -i "s|pennylane-version: .*|pennylane-version: ${PENNYLANE_RC_BRANCH}|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
 
     git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
     # Already up to date when an earlier pre-release of the same version updated it
     if ! git diff --cached --quiet; then
-        git commit -m "Update compat-docker-release.yml to use v${BRANCH_VERSION}_rc"
+        git commit -m "Update compat-docker-release.yml to use v${BRANCH_VERSION}_rc and ${PENNYLANE_RC_BRANCH}"
     fi
 
     add_CHANGELOG_entry "Test Docker images for v${RELEASE_VERSION} RC branch." "0000"
     git add $CHANGELOG_FILE
     git commit -m "Add CHANGELOG entry for Docker test"
 
-    echo "⚠️  Set pennylane-version in compat-docker-release.yml to the PennyLane RC branch"
-
     if [ "$LOCAL_TEST" == "false" ]; then
     git push --set-upstream origin $(branch_name ${BRANCH_VERSION} docker)
 
     gh pr create $(use_dry_run) \
         --title "Docker test for v${RELEASE_VERSION} RC branch" \
-        --body "Docker test for v${RELEASE_VERSION} RC branch. Set \`pennylane-version\` in \`compat-docker-release.yml\` to the PennyLane RC branch before merging. This PR was created by an automated script." \
+        --body "Docker test for v${RELEASE_VERSION} RC branch (PennyLane \`${PENNYLANE_RC_BRANCH}\`). This PR was created by an automated script." \
         --head $(branch_name ${BRANCH_VERSION} docker) \
         --base main \
         --label 'urgent'
@@ -624,18 +625,18 @@ create_merge_PR(){
     git add ${ROOT_DIR}/cmake/support_catalyst.cmake
     git commit -m "Restore Catalyst GIT_TAG to main"
 
-    # PennyLane and Lightning versions differ, so the PennyLane versions have to be set by hand
-    sed -i "s|lightning-version: v[^ ]*_rc|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    sed -i "s|lightning-version: .*|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    sed -i "s|pennylane-version: .*|pennylane-version: ${PENNYLANE_RC_BRANCH}|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
     git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
-    # The stable CI still targets Classic PennyLane, so a pre-release does not replace the stable version
+    # The stable CI still targets the previous stable release during pre-releases
     if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
-        sed -i "s|lightning-version: v[^ ]*|lightning-version: v${RELEASE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
+        sed -i "s|lightning-version: .*|lightning-version: v${RELEASE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
+        sed -i "s|pennylane-version: .*|pennylane-version: v${PENNYLANE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
         git add ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
     fi
     if ! git diff --cached --quiet; then
         git commit -m "Update Docker workflows for new release version"
     fi
-    echo "⚠️  Check pennylane-version in compat-docker-release.yml and compat-docker-stable.yml"
 
     # Create a PR to merge the RC into main
     if [ "$LOCAL_TEST" == "true" ]; then
@@ -695,6 +696,11 @@ while [[ $# -gt 0 ]]; do
       shift # past argument
       shift # past value
       ;;
+    -p|--pennylane_version)
+      PENNYLANE_VERSION="$2"
+      shift # past argument
+      shift # past value
+      ;;
     -t|--test)
       IS_TEST="$2"
       shift # past argument
@@ -740,13 +746,21 @@ if ! [[ "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; th
     exit 1
 fi
 
+if ! [[ "${PENNYLANE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
+    echo "Invalid PennyLane version '${PENNYLANE_VERSION}'. Use X.Y.Z or a pre-release such as X.Y.ZbN."
+    exit 1
+fi
+
 # The CI workflows look for vX.Y.Z_rc branches, so pre-releases keep the X.Y.Z branch names
 BRANCH_VERSION=$(echo "${RELEASE_VERSION}" | sed -E 's/(a|b|rc)[0-9]+$//')
+PENNYLANE_BRANCH_VERSION=$(echo "${PENNYLANE_VERSION}" | sed -E 's/(a|b|rc)[0-9]+$//')
+PENNYLANE_RC_BRANCH="v${PENNYLANE_BRANCH_VERSION}-rc0"
 
 echo "STABLE_VERSION: $STABLE_VERSION"
 echo "RELEASE_VERSION: $RELEASE_VERSION"
 echo "BRANCH_VERSION: $BRANCH_VERSION"
 echo "NEXT_VERSION: $NEXT_VERSION"
+echo "PENNYLANE_VERSION: $PENNYLANE_VERSION (RC branch: $PENNYLANE_RC_BRANCH)"
 echo "IS_TEST: $IS_TEST"
 echo "CREATE_RC: $CREATE_RC"
 echo "LIGHTNING_TEST: $LIGHTNING_TEST"

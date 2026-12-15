@@ -125,8 +125,9 @@
 
 <h3>Internal changes ⚙️</h3>
 
-- Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (reusing the 35 artifacts from
-  `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish order, cleaning
+- Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (adding `-p`/`--pennylane_version`
+  to update `pennylane-version` in the Docker compat workflows automatically, reusing the 35 artifacts
+  from `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish order, cleaning
   up generated release notes, and enabling `upload-nightly-rc-release.yml` in `--create_rc`), gated
   `trigger-catalyst-rc` in `upload-nightly-rc-release.yml` on an active RC branch, added an optional
   `artifact_run_id` input to `upload_wheel_to_pypi.yml`, removed the redundant `release: [published]`
