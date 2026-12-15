@@ -1,6 +1,5 @@
 name: Upload to PyPI
 permissions:
-  actions: read
   contents: read
   id-token: write
 on:
@@ -103,10 +102,31 @@ jobs:
     environment: release
     permissions:
       actions: read
-      contents: read
       id-token: write
 
     steps:
+      - name: Validate artifact_run_id
+        if: ${{ inputs.artifact_run_id != '' }}
+        env:
+          ARTIFACT_RUN_ID: ${{ inputs.artifact_run_id }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! [[ "$ARTIFACT_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid artifact_run_id '$ARTIFACT_RUN_ID' (must be numeric)."
+            exit 1
+          fi
+          run_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${ARTIFACT_RUN_ID}")
+          run_path=$(echo "$run_json" | jq -r '.path')
+          run_branch=$(echo "$run_json" | jq -r '.head_branch')
+          if [[ "$run_path" != ".github/workflows/upload_wheel_to_pypi.yml" ]]; then
+            echo "::error::Run ${ARTIFACT_RUN_ID} is from '${run_path}', expected '.github/workflows/upload_wheel_to_pypi.yml'."
+            exit 1
+          fi
+          if [[ "$run_branch" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Run ${ARTIFACT_RUN_ID} was built for '${run_branch}', expected tag '${GITHUB_REF_NAME}'."
+            exit 1
+          fi
+
       - name: Download all wheel artifacts
         uses: actions/download-artifact@v4
         with:
@@ -125,10 +145,18 @@ jobs:
           run-id: ${{ inputs.artifact_run_id || github.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: List downloaded distributions
+      - name: List and verify downloaded distributions
+        env:
+          ARTIFACT_RUN_ID: ${{ inputs.artifact_run_id || github.run_id }}
         run: |
-          echo "=== All distributions (run ${{ inputs.artifact_run_id || github.run_id }}) ==="
+          echo "=== All distributions (run ${ARTIFACT_RUN_ID}) ==="
           find dist/ \( -name "*.whl" -o -name "*.tar.gz" \) | sort
+          whl_count=$(find dist/ -name "*.whl" | wc -l)
+          sdist_count=$(find dist/ -name "*.tar.gz" | wc -l)
+          if [ "$whl_count" -eq 0 ] || [ "$sdist_count" -eq 0 ]; then
+            echo "::error::Expected wheel and sdist artifacts from run ${ARTIFACT_RUN_ID}, found ${whl_count} wheels and ${sdist_count} sdists."
+            exit 1
+          fi
 
       - name: Upload to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

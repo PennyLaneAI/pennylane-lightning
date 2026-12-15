@@ -95,6 +95,7 @@ help(){
     echo "  --lightning_test                  Run Lightning tests"
     echo "  --release                         Perform release actions on GitHub"
     echo "  --release_assets                  Handle release assets to upload"
+    echo "  --run_id [id]                     Optional upload_wheel_to_pypi.yml run ID for --release_assets"
     echo "  -h, --help                        Show this help message"
 }
 
@@ -177,6 +178,10 @@ test_pennylane_version(){
 create_release_notes(){
     # Create the release notes for the release (omit the top # Release heading and trailing ---)
     changelog_lower_bound=$(grep -n -- "^---$" "${CHANGELOG_FILE}" | head -n 1 | cut -d: -f1)
+    if [ -z "${changelog_lower_bound}" ]; then
+        echo "❌  Could not find '---' section separator in ${CHANGELOG_FILE}."
+        exit 1
+    fi
     sed -n "2,$((changelog_lower_bound - 1))p" "${CHANGELOG_FILE}" \
         | sed '1{/^$/d;}' \
         | sed ':a;N;$!ba;s/\n *\[(#/ \[(#/g' \
@@ -264,10 +269,10 @@ create_docker_PR(){
     git pull origin main
     git checkout -b $(branch_name ${BRANCH_VERSION} docker)
 
-    sed -i "s|lightning-version: .*|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
-    sed -i "s|pennylane-version: .*|pennylane-version: ${PENNYLANE_RC_BRANCH}|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    sed -i "s|lightning-version: .*|lightning-version: v${BRANCH_VERSION}_rc|g" "${ROOT_DIR}/.github/workflows/compat-docker-release.yml"
+    sed -i "s|pennylane-version: .*|pennylane-version: ${PENNYLANE_RC_BRANCH}|g" "${ROOT_DIR}/.github/workflows/compat-docker-release.yml"
 
-    git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    git add "${ROOT_DIR}/.github/workflows/compat-docker-release.yml"
     # Already up to date when an earlier pre-release of the same version updated it
     if ! git diff --cached --quiet; then
         git commit -m "Update compat-docker-release.yml to use v${BRANCH_VERSION}_rc and ${PENNYLANE_RC_BRANCH}"
@@ -532,29 +537,42 @@ create_GitHub_release(){
     # upload_wheel_to_pypi.yml only runs on the "released" event, which GitHub does not send for pre-releases
     if [ "${BRANCH_VERSION}" != "${RELEASE_VERSION}" ]; then
         echo "⚠️  Publishing a pre-release does not upload the wheels to PyPI."
-        echo "Once Catalyst and PennyLane are ready, upload to PyPI while still a draft, attach the 35 artifacts, and then publish:"
+        echo "Once Catalyst and PennyLane are ready, upload to PyPI while still a draft, wait for it to finish, attach the 35 artifacts, and then publish:"
         echo "    gh workflow run upload_wheel_to_pypi.yml --ref $(branch_name ${RELEASE_VERSION})"
-        echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -t false --release_assets"
+        echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -p ${PENNYLANE_VERSION} -t ${IS_TEST} --release_assets"
         echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
     else
-        echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it and attach the release assets:"
+        echo "⚠️  Publishing the release uploads the wheels to PyPI. Once Catalyst and PennyLane are ready, publish it, wait for upload_wheel_to_pypi.yml to finish, and attach the release assets:"
         echo "    gh release edit $(branch_name ${RELEASE_VERSION}) --draft=false"
-        echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -t false --release_assets"
+        echo "    bash scripts/create_lightning_rc.sh -s ${STABLE_VERSION} -r ${RELEASE_VERSION} -n ${NEXT_VERSION} -p ${PENNYLANE_VERSION} -t ${IS_TEST} --release_assets"
     fi
 }
 
 download_release_artifacts_gh(){
-    # Download the 31 wheels and 4 sdists from the successful upload_wheel_to_pypi.yml run for this tag
+    # Download the 31 wheels and 4 sdists from the upload_wheel_to_pypi.yml run for this tag
     local tag
     tag="$(branch_name ${RELEASE_VERSION})"
 
-    local run_id
-    run_id=$(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
-        --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+    local run_id="${ARTIFACT_RUN_ID}"
+    if [ -z "${run_id}" ]; then
+        # Pick the most recent run for this tag that has unexpired artifacts
+        # (a retry run via artifact_run_id succeeds with 0 artifacts of its own)
+        local candidate count
+        while read -r candidate; do
+            [ -z "${candidate}" ] && continue
+            count=$(gh api "repos/{owner}/{repo}/actions/runs/${candidate}/artifacts" \
+                --jq '[.artifacts[] | select(.expired == false)] | length')
+            if [ "${count}" -gt 0 ]; then
+                run_id="${candidate}"
+                break
+            fi
+        done < <(gh run list --workflow upload_wheel_to_pypi.yml --branch "${tag}" \
+            --limit 10 --json databaseId --jq '.[].databaseId')
+    fi
 
     if [ -z "${run_id}" ]; then
-        echo "❌  No successful upload_wheel_to_pypi.yml run found for tag ${tag}."
-        echo "    Wait for upload_wheel_to_pypi.yml to complete on ${tag} before running --release_assets."
+        echo "❌  No upload_wheel_to_pypi.yml run with unexpired artifacts found for tag ${tag}."
+        echo "    Wait for upload_wheel_to_pypi.yml to complete on ${tag}, pass --run_id <id>, or download from PyPI."
         exit 1
     fi
 
@@ -625,14 +643,14 @@ create_merge_PR(){
     git add ${ROOT_DIR}/cmake/support_catalyst.cmake
     git commit -m "Restore Catalyst GIT_TAG to main"
 
-    sed -i "s|lightning-version: .*|lightning-version: v${BRANCH_VERSION}_rc|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
-    sed -i "s|pennylane-version: .*|pennylane-version: ${PENNYLANE_RC_BRANCH}|g" ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
-    git add ${ROOT_DIR}/.github/workflows/compat-docker-release.yml
+    sed -i "s|lightning-version: .*|lightning-version: v${BRANCH_VERSION}_rc|g" "${ROOT_DIR}/.github/workflows/compat-docker-release.yml"
+    sed -i "s|pennylane-version: .*|pennylane-version: ${PENNYLANE_RC_BRANCH}|g" "${ROOT_DIR}/.github/workflows/compat-docker-release.yml"
+    git add "${ROOT_DIR}/.github/workflows/compat-docker-release.yml"
     # The stable CI still targets the previous stable release during pre-releases
     if [ "${BRANCH_VERSION}" == "${RELEASE_VERSION}" ]; then
-        sed -i "s|lightning-version: .*|lightning-version: v${RELEASE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
-        sed -i "s|pennylane-version: .*|pennylane-version: v${PENNYLANE_VERSION}|g" ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
-        git add ${ROOT_DIR}/.github/workflows/compat-docker-stable.yml
+        sed -i "s|lightning-version: .*|lightning-version: v${RELEASE_VERSION}|g" "${ROOT_DIR}/.github/workflows/compat-docker-stable.yml"
+        sed -i "s|pennylane-version: .*|pennylane-version: v${PENNYLANE_VERSION}|g" "${ROOT_DIR}/.github/workflows/compat-docker-stable.yml"
+        git add "${ROOT_DIR}/.github/workflows/compat-docker-stable.yml"
     fi
     if ! git diff --cached --quiet; then
         git commit -m "Update Docker workflows for new release version"
@@ -674,6 +692,7 @@ CREATE_RC="false"
 LIGHTNING_TEST="false"
 RELEASE_ACTION="false"
 RELEASE_ASSETS="false"
+ARTIFACT_RUN_ID=""
 
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -722,6 +741,11 @@ while [[ $# -gt 0 ]]; do
       RELEASE_ASSETS="true"
       shift # past argument
       ;;
+    --run_id)
+      ARTIFACT_RUN_ID="$2"
+      shift # past argument
+      shift # past value
+      ;;
     -*|--*)
       echo "Unknown option $1"
       echo "Use the option --help' for more information."
@@ -748,6 +772,11 @@ fi
 
 if ! [[ "${PENNYLANE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
     echo "Invalid PennyLane version '${PENNYLANE_VERSION}'. Use X.Y.Z or a pre-release such as X.Y.ZbN."
+    exit 1
+fi
+
+if [ -n "${ARTIFACT_RUN_ID}" ] && ! [[ "${ARTIFACT_RUN_ID}" =~ ^[0-9]+$ ]]; then
+    echo "Invalid run ID '${ARTIFACT_RUN_ID}' (must be numeric)."
     exit 1
 fi
 
