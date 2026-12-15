@@ -144,7 +144,7 @@ jobs:
           path: dist/
           merge-multiple: true
           run-id: ${{ inputs.artifact_run_id || github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ inputs.artifact_run_id && secrets.GITHUB_TOKEN || '' }}
 
       - name: Download all sdist artifacts
         uses: actions/download-artifact@v4
@@ -153,7 +153,7 @@ jobs:
           path: dist/
           merge-multiple: true
           run-id: ${{ inputs.artifact_run_id || github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ inputs.artifact_run_id && secrets.GITHUB_TOKEN || '' }}
 
       - name: List and verify downloaded distributions
         env:
