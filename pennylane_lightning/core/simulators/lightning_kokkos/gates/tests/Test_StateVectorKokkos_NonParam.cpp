@@ -234,10 +234,9 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyPauliY",
         kokkos_sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                                   {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
-        const auto p = HALF<Kokkos::complex, TestType>() *
-                       ComplexT{INVSQRT2<TestType>()} *
+        const auto p = ComplexT{0.5, 0} * ComplexT{INVSQRT2<TestType>()} *
                        IMAG<Kokkos::complex, TestType>();
-        const auto m = NEGONE<Kokkos::complex, TestType>() * p;
+        const auto m = ComplexT{-1, 0} * p;
 
         const std::vector<std::vector<ComplexT>> expected_results = {
             {m, m, m, m, p, p, p, p},
@@ -279,9 +278,8 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyPauliZ",
         kokkos_sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                                   {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
-        const auto p =
-            HALF<Kokkos::complex, TestType>() * ComplexT{INVSQRT2<TestType>()};
-        const auto m = NEGONE<Kokkos::complex, TestType>() * p;
+        const auto p = ComplexT{0.5, 0} * ComplexT{INVSQRT2<TestType>()};
+        const auto m = ComplexT{-1, 0} * p;
 
         const std::vector<std::vector<ComplexT>> expected_results = {
             {p, p, p, p, m, m, m, m},
@@ -323,8 +321,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyS", "[StateVectorKokkos_Nonparam]",
         kokkos_sv.applyOperations({{"Hadamard"}, {"Hadamard"}, {"Hadamard"}},
                                   {{0}, {1}, {2}}, {{false}, {false}, {false}});
 
-        auto r =
-            HALF<Kokkos::complex, TestType>() * ComplexT{INVSQRT2<TestType>()};
+        auto r = ComplexT{0.5, 0} * ComplexT{INVSQRT2<TestType>()};
         auto i = r * IMAG<Kokkos::complex, TestType>();
 
         const std::vector<std::vector<ComplexT>> expected_results = {
@@ -406,10 +403,8 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyT", "[StateVectorKokkos_Nonparam]",
                                   {{0}, {1}, {2}},
                                   {{inverse}, {inverse}, {inverse}});
 
-        auto r =
-            HALF<Kokkos::complex, TestType>() * ComplexT{INVSQRT2<TestType>()};
-        auto i = HALF<Kokkos::complex, TestType>() *
-                 HALF<Kokkos::complex, TestType>() *
+        auto r = ComplexT{0.5, 0} * ComplexT{INVSQRT2<TestType>()};
+        auto i = ComplexT{0.5, 0} * ComplexT{0.5, 0} *
                  (IMAG<Kokkos::complex, TestType>() +
                   ONE<Kokkos::complex, TestType>());
         if (inverse) {

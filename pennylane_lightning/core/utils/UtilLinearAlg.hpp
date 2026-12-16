@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <complex>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "Error.hpp"
@@ -73,9 +72,10 @@ void compute_diagonalizing_gates(int n, int lda,
     std::vector<std::complex<T>> ah(n * lda, {0.0, 0.0});
 
     // TODO optmize transpose
-    for (std::size_t i = 0; std::cmp_less(i, n); i++) {
+    const auto n_size = static_cast<std::size_t>(n);
+    for (std::size_t i = 0; i < n_size; i++) {
         for (std::size_t j = 0; j <= i; j++) {
-            ah[j * n + i] = Ah[i * lda + j];
+            ah[j * n_size + i] = Ah[i * lda + j];
         }
     }
 
