@@ -126,7 +126,8 @@
 <h3>Internal changes ⚙️</h3>
 
 - Kept `main` CI, wheel tests, `latest` Docker images and documentation previews on development
-  builds of `pennylane2` and `pennylane-catalyst` when beta and RC wheels are available.
+  builds of `pennylane2` and, where nightly wheels are published (Linux x86_64 and macOS arm64),
+  `pennylane-catalyst` even when beta and RC wheels are available.
   [(#1497)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1497)
 
 - Merge RC v0.46.0b3 rc to main
