@@ -65,6 +65,18 @@ auto parseOptions(const std::string &kwargs) -> HybridOptions {
     }
     return options;
 }
+
+#ifdef LIGHTNING_CLIFFISH_DEVICE_EXTENSIONS
+using Pennylane::LightningCliffish::Ops::GadgetVerdict;
+static_assert(static_cast<int>(GadgetVerdict::Unchecked) ==
+                      CATALYST_GADGET_UNCHECKED &&
+                  static_cast<int>(GadgetVerdict::Verified) ==
+                      CATALYST_GADGET_VERIFIED &&
+                  static_cast<int>(GadgetVerdict::Mismatch) ==
+                      CATALYST_GADGET_MISMATCH,
+              "GadgetVerdict must match Catalyst's CatalystGadgetVerdict");
+#endif
+
 } // namespace
 
 namespace Catalyst::Runtime::Simulator {

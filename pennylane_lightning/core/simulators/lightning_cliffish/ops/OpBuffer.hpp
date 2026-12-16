@@ -237,6 +237,13 @@ class OpBuffer {
             PL_ABORT_IF(op.pauli_word.size() != op.wires.size() ||
                             op.params.size() != 2,
                         "A gadget names its Pauli word, angle and verdict");
+            PL_ABORT_IF(op.pauli_word.find_first_not_of("IXYZ") !=
+                            std::string::npos,
+                        "A gadget's Pauli word may only contain I, X, Y and Z");
+            PL_ABORT_IF(op.params[1] != 0.0 && op.params[1] != 1.0 &&
+                            op.params[1] != 2.0,
+                        "Unknown gadget verdict: expected 0 (unchecked), "
+                        "1 (verified) or 2 (mismatch)");
         }
         op.result = no_result;
         window_.push_back(std::move(op));
