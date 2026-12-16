@@ -151,13 +151,12 @@ class MeasurementsMPI final
 
         // create new MPI communicator groups
         std::size_t subCommGroupId = 0;
-        for (std::size_t i = 0; i < wires_global.size(); i++) {
-            std::size_t mask =
-                1 << (wires_global[i] - this->_statevector.getNumLocalQubits());
+        for (int wire : wires_global) {
+            const auto local_bit = static_cast<std::size_t>(wire) -
+                                   this->_statevector.getNumLocalQubits();
+            std::size_t mask = std::size_t{1} << local_bit;
             std::size_t bitValue = mpi_manager_.getRank() & mask;
-            subCommGroupId += bitValue
-                              << (wires_global[i] -
-                                  this->_statevector.getNumLocalQubits());
+            subCommGroupId += bitValue << local_bit;
         }
         auto sub_mpi_manager0 =
             mpi_manager_.split(subCommGroupId, mpi_manager_.getRank());
@@ -209,6 +208,7 @@ class MeasurementsMPI final
      */
     auto probs() -> std::vector<PrecisionT> {
         std::vector<std::size_t> wires;
+        wires.reserve(this->_statevector.getNumQubits());
         for (std::size_t i = 0; i < this->_statevector.getNumQubits(); i++) {
             wires.push_back(i);
         }
@@ -320,9 +320,10 @@ class MeasurementsMPI final
             /* uint32_t */ num_samples,
             /* std::size_t* */ &extraWorkspaceSizeInBytes));
 
-        if (extraWorkspaceSizeInBytes > 0)
+        if (extraWorkspaceSizeInBytes > 0) {
             PL_CUDA_IS_SUCCESS(
                 cudaMalloc(&extraWorkspace, extraWorkspaceSizeInBytes));
+        }
 
         PL_CUSTATEVEC_IS_SUCCESS(custatevecSamplerPreprocess(
             /* custatevecHandle_t */ this->_statevector.getCusvHandle(),
@@ -413,7 +414,7 @@ class MeasurementsMPI final
         for (std::size_t i = 0; i < num_samples; i++) {
             for (std::size_t j = 0; j < bitStringLen; j++) {
                 samples[order[i] * bitStringLen + (bitStringLen - 1 - j)] =
-                    (globalBitStrings[i] >> j) & 1U;
+                    (static_cast<std::size_t>(globalBitStrings[i]) >> j) & 1U;
             }
         }
         mpi_manager_.Barrier();
@@ -624,9 +625,9 @@ class MeasurementsMPI final
                             stream_id, this->_statevector.getCublasCaller())
                 .x;
 
-        PrecisionT mean_square =
+        auto mean_square =
             mpi_manager_.allreduce<PrecisionT>(mean_square_local, "sum");
-        PrecisionT squared_mean =
+        auto squared_mean =
             mpi_manager_.allreduce<PrecisionT>(squared_mean_local, "sum");
 
         return mean_square - squared_mean * squared_mean;
@@ -658,9 +659,9 @@ class MeasurementsMPI final
                             stream_id, this->_statevector.getCublasCaller())
                 .x;
 
-        PrecisionT mean_square =
+        auto mean_square =
             mpi_manager_.allreduce<PrecisionT>(mean_square_local, "sum");
-        PrecisionT squared_mean =
+        auto squared_mean =
             mpi_manager_.allreduce<PrecisionT>(squared_mean_local, "sum");
 
         return mean_square - squared_mean * squared_mean;
@@ -692,9 +693,9 @@ class MeasurementsMPI final
                             stream_id, this->_statevector.getCublasCaller())
                 .x;
 
-        PrecisionT mean_square =
+        auto mean_square =
             mpi_manager_.allreduce<PrecisionT>(mean_square_local, "sum");
-        PrecisionT squared_mean =
+        auto squared_mean =
             mpi_manager_.allreduce<PrecisionT>(squared_mean_local, "sum");
 
         return mean_square - squared_mean * squared_mean;
@@ -720,6 +721,7 @@ class MeasurementsMPI final
 
         std::vector<PrecisionT> var_list;
 
+        var_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             var_list.emplace_back(
                 var(operations_list[index], wires_list[index]));
@@ -788,9 +790,9 @@ class MeasurementsMPI final
                             stream_id, this->_statevector.getCublasCaller())
                 .x;
 
-        PrecisionT mean_square =
+        auto mean_square =
             mpi_manager_.allreduce<PrecisionT>(mean_square_local, "sum");
-        PrecisionT squared_mean =
+        auto squared_mean =
             mpi_manager_.allreduce<PrecisionT>(squared_mean_local, "sum");
 
         return mean_square - squared_mean * squared_mean;

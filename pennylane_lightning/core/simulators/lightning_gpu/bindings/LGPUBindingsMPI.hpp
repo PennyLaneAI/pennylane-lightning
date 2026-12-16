@@ -197,8 +197,7 @@ void registerBackendSpecificMeasurementsMPI(PyClass &pyclass) {
 
     using ArrayComplexT = nb::ndarray<ComplexT, nb::c_contig>;
     using IndexT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
     using ArrayIndexT = nb::ndarray<IndexT, nb::c_contig>;
 
     pyclass.def(
@@ -278,7 +277,7 @@ void registerBackendSpecificMeasurementsMPI(PyClass &pyclass) {
  * @param m Nanobind module
  */
 template <class StateVectorT>
-void registerBackendSpecificAlgorithmsMPI(nb::module_ &m) {}
+void registerBackendSpecificAlgorithmsMPI(nb::module_ & /*unused*/) {}
 
 /**
  * @brief Register bindings for backend-specific info.
@@ -296,15 +295,15 @@ void registerBackendSpecificInfoMPI(nb::module_ &m) {
     mpi_manager_class.def("getRank", &MPIManagerGPU::getRank);
     mpi_manager_class.def("getSize", &MPIManagerGPU::getSize);
     mpi_manager_class.def("getSizeNode", &MPIManagerGPU::getSizeNode);
-    mpi_manager_class.def("getTime", &MPIManagerGPU::getTime);
+    mpi_manager_class.def_static("getTime", &MPIManagerGPU::getTime);
     mpi_manager_class.def("getVendor", &MPIManagerGPU::getVendor);
     mpi_manager_class.def("getVersion", &MPIManagerGPU::getVersion);
     mpi_manager_class.def(
         "Scatter",
         [](MPIManagerGPU &mpi_manager, ArrayComplex64T &sendBuf,
            ArrayComplex64T &recvBuf, int root) {
-            auto send_ptr = static_cast<std::complex<float> *>(sendBuf.data());
-            auto recv_ptr = static_cast<std::complex<float> *>(recvBuf.data());
+            auto *send_ptr = static_cast<std::complex<float> *>(sendBuf.data());
+            auto *recv_ptr = static_cast<std::complex<float> *>(recvBuf.data());
             mpi_manager.template Scatter<std::complex<float>>(
                 send_ptr, recv_ptr, static_cast<std::size_t>(recvBuf.size()),
                 root);
@@ -314,8 +313,10 @@ void registerBackendSpecificInfoMPI(nb::module_ &m) {
         "Scatter",
         [](MPIManagerGPU &mpi_manager, ArrayComplex128T &sendBuf,
            ArrayComplex128T &recvBuf, int root) {
-            auto send_ptr = static_cast<std::complex<double> *>(sendBuf.data());
-            auto recv_ptr = static_cast<std::complex<double> *>(recvBuf.data());
+            auto *send_ptr =
+                static_cast<std::complex<double> *>(sendBuf.data());
+            auto *recv_ptr =
+                static_cast<std::complex<double> *>(recvBuf.data());
             mpi_manager.template Scatter<std::complex<double>>(
                 send_ptr, recv_ptr, static_cast<std::size_t>(recvBuf.size()),
                 root);

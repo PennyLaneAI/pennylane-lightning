@@ -15,6 +15,7 @@
 #pragma once
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "CSRMatrix.hpp"
@@ -59,7 +60,7 @@ class NamedObsMPI final : public NamedObsBase<StateVectorT> {
      */
     NamedObsMPI(std::string obs_name, std::vector<std::size_t> wires,
                 std::vector<PrecisionT> params = {})
-        : BaseType{obs_name, wires, params} {
+        : BaseType{std::move(obs_name), std::move(wires), std::move(params)} {
         using Pennylane::Gates::Constant::gate_names;
         using Pennylane::Gates::Constant::gate_num_params;
         using Pennylane::Gates::Constant::gate_wires;
@@ -94,9 +95,9 @@ class HermitianObsMPI final : public HermitianObsBase<StateVectorT> {
      * @param wires Wires the observable applies to.
      */
     HermitianObsMPI(MatrixT matrix, std::vector<std::size_t> wires)
-        : BaseType{matrix, wires} {}
+        : BaseType{std::move(matrix), std::move(wires)} {}
 
-    auto getObsName() const -> std::string final {
+    [[nodiscard]] auto getObsName() const -> std::string final {
         // To avoid collisions on cached GPU data, use matrix elements to
         // uniquely identify Hermitian
         // TODO: Replace with a performant hash function
@@ -122,7 +123,8 @@ class TensorProdObsMPI final : public TensorProdObsBase<StateVectorT> {
      * @param arg Arguments perfect forwarded to vector of observables.
      */
     template <typename... Ts>
-    explicit TensorProdObsMPI(Ts &&...arg) : BaseType{arg...} {}
+    explicit TensorProdObsMPI(Ts &&...arg)
+        : BaseType{std::forward<Ts>(arg)...} {}
 
     /**
      * @brief Convenient wrapper for the constructor as the constructor does not
@@ -168,7 +170,8 @@ class HamiltonianMPI final : public HamiltonianBase<StateVectorT> {
      * @param obs Arguments to construct observables
      */
     template <typename T1, typename T2>
-    explicit HamiltonianMPI(T1 &&coeffs, T2 &&obs) : BaseType{coeffs, obs} {}
+    explicit HamiltonianMPI(T1 &&coeffs, T2 &&obs)
+        : BaseType{std::forward<T1>(coeffs), std::forward<T2>(obs)} {}
 
     /**
      * @brief Convenient wrapper for the constructor as the constructor does not
@@ -228,8 +231,7 @@ class SparseHamiltonianMPI final : public SparseHamiltonianBase<StateVectorT> {
     using ComplexT = typename StateVectorT::ComplexT;
     // cuSparse required index type
     using IdxT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
 
   private:
     using BaseType = SparseHamiltonianBase<StateVectorT>;
@@ -247,7 +249,8 @@ class SparseHamiltonianMPI final : public SparseHamiltonianBase<StateVectorT> {
     template <typename T1, typename T2, typename T3 = T2, typename T4>
     explicit SparseHamiltonianMPI(T1 &&data, T2 &&indices, T3 &&offsets,
                                   T4 &&wires)
-        : BaseType{data, indices, offsets, wires} {}
+        : BaseType{std::forward<T1>(data), std::forward<T2>(indices),
+                   std::forward<T3>(offsets), std::forward<T4>(wires)} {}
 
     /**
      * @brief Convenient wrapper for the constructor as the constructor does not

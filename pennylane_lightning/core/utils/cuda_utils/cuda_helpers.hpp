@@ -24,6 +24,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <numeric>
 #include <type_traits>
 #include <unordered_map>
@@ -75,7 +76,7 @@ inline static auto Div(const CFP_t_T &a, const CFP_t_U &b) -> CFP_t_T {
  * @return CFP_t The conjugated complex number
  */
 template <class CFP_t>
-__host__ __device__ inline static constexpr auto Conj(CFP_t a) -> CFP_t {
+__host__ __device__ static constexpr auto Conj(CFP_t a) -> CFP_t {
     if constexpr (std::is_same_v<CFP_t, cuComplex> ||
                   std::is_same_v<CFP_t, float2>) {
         return cuConjf(a);
@@ -94,8 +95,7 @@ __host__ __device__ inline static constexpr auto Conj(CFP_t a) -> CFP_t {
  * @return CFP_t The multiplication result
  */
 template <class CFP_t>
-__host__ __device__ inline static constexpr auto Cmul(CFP_t a, CFP_t b)
-    -> CFP_t {
+__host__ __device__ static constexpr auto Cmul(CFP_t a, CFP_t b) -> CFP_t {
     if constexpr (std::is_same_v<CFP_t, cuComplex> ||
                   std::is_same_v<CFP_t, float2>) {
         return cuCmulf(a, b);
@@ -114,7 +114,7 @@ __host__ __device__ inline static constexpr auto Cmul(CFP_t a, CFP_t b)
  * @return constexpr std::complex<T>
  */
 template <class Real_t, class CFP_t = cuDoubleComplex>
-inline static constexpr auto ConstMultSC(Real_t a, CFP_t b) -> CFP_t {
+static constexpr auto ConstMultSC(Real_t a, CFP_t b) -> CFP_t {
     if constexpr (std::is_same_v<CFP_t, cuDoubleComplex>) {
         return make_cuDoubleComplex(a * b.x, a * b.y);
     } else {
@@ -130,8 +130,7 @@ inline static constexpr auto ConstMultSC(Real_t a, CFP_t b) -> CFP_t {
  * @return std::complex converted a
  */
 template <class CFP_t = cuDoubleComplex>
-inline static constexpr auto cuToComplex(CFP_t a)
-    -> std::complex<decltype(a.x)> {
+static constexpr auto cuToComplex(CFP_t a) -> std::complex<decltype(a.x)> {
     return std::complex<decltype(a.x)>{a.x, a.y};
 }
 
@@ -143,7 +142,7 @@ inline static constexpr auto cuToComplex(CFP_t a)
  * @return cuComplex converted a
  */
 template <class ComplexT = std::complex<double>>
-inline static constexpr auto complexToCu(ComplexT a) {
+static constexpr auto complexToCu(ComplexT a) {
     if constexpr (std::is_same_v<ComplexT, std::complex<double>>) {
         return make_cuDoubleComplex(a.real(), a.imag());
     } else {
@@ -177,7 +176,7 @@ inline auto complexToCu(const std::vector<ComplexT> &vec) {
  * @return constexpr std::complex<T>
  */
 template <class CFP_t_T, class CFP_t_U = CFP_t_T>
-inline static constexpr auto ConstMult(CFP_t_T a, CFP_t_U b) -> CFP_t_T {
+static constexpr auto ConstMult(CFP_t_T a, CFP_t_U b) -> CFP_t_T {
     if constexpr (is_cxx_complex(b)) {
         return {a.real() * b.real() - a.imag() * b.imag(),
                 a.real() * b.imag() + a.imag() * b.real()};
@@ -196,7 +195,7 @@ inline static constexpr auto ConstMult(CFP_t_T a, CFP_t_U b) -> CFP_t_T {
  * @return constexpr std::complex<T>
  */
 template <class CFP_t_T, class CFP_t_U = CFP_t_T>
-inline static constexpr auto ConstSum(CFP_t_T a, CFP_t_U b) -> CFP_t_T {
+static constexpr auto ConstSum(CFP_t_T a, CFP_t_U b) -> CFP_t_T {
     if constexpr (std::is_same_v<CFP_t_T, cuComplex> ||
                   std::is_same_v<CFP_t_T, float2>) {
         return cuCaddf(a, b);
@@ -211,9 +210,7 @@ inline static constexpr auto ConstSum(CFP_t_T a, CFP_t_U b) -> CFP_t_T {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{1,0}
  */
-template <class CFP_t> inline static constexpr auto ONE() -> CFP_t {
-    return {1, 0};
-}
+template <class CFP_t> static constexpr auto ONE() -> CFP_t { return {1, 0}; }
 
 /**
  * @brief Return complex value 0+0i in the given precision.
@@ -221,9 +218,7 @@ template <class CFP_t> inline static constexpr auto ONE() -> CFP_t {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{0,0}
  */
-template <class CFP_t> inline static constexpr auto ZERO() -> CFP_t {
-    return {0, 0};
-}
+template <class CFP_t> static constexpr auto ZERO() -> CFP_t { return {0, 0}; }
 
 /**
  * @brief Return complex value 0+1i in the given precision.
@@ -231,9 +226,7 @@ template <class CFP_t> inline static constexpr auto ZERO() -> CFP_t {
  * @tparam T Floating point precision type. Accepts `double` and `float`.
  * @return constexpr std::complex<T>{0,1}
  */
-template <class CFP_t> inline static constexpr auto IMAG() -> CFP_t {
-    return {0, 1};
-}
+template <class CFP_t> static constexpr auto IMAG() -> CFP_t { return {0, 1}; }
 
 /**
  * @brief Returns sqrt(2) as a compile-time constant.
@@ -241,18 +234,17 @@ template <class CFP_t> inline static constexpr auto IMAG() -> CFP_t {
  * @tparam T Precision of result. `double`, `float` are accepted values.
  * @return constexpr T sqrt(2)
  */
-template <class CFP_t> inline static constexpr auto SQRT2() {
+template <class CFP_t> static constexpr auto SQRT2() {
     if constexpr (std::is_same_v<CFP_t, float2> ||
                   std::is_same_v<CFP_t, cuFloatComplex>) {
-        return CFP_t{0x1.6a09e6p+0F, 0}; // NOLINT: To be replaced in C++20
+        return CFP_t{std::numbers::sqrt2_v<float>, 0};
     } else if constexpr (std::is_same_v<CFP_t, double2> ||
                          std::is_same_v<CFP_t, cuDoubleComplex>) {
-        return CFP_t{0x1.6a09e667f3bcdp+0,
-                     0}; // NOLINT: To be replaced in C++20
+        return CFP_t{std::numbers::sqrt2_v<double>, 0};
     } else if constexpr (std::is_same_v<CFP_t, double>) {
-        return 0x1.6a09e667f3bcdp+0; // NOLINT: To be replaced in C++20
+        return std::numbers::sqrt2_v<double>;
     } else {
-        return 0x1.6a09e6p+0F; // NOLINT: To be replaced in C++20
+        return std::numbers::sqrt2_v<float>;
     }
 }
 
@@ -262,7 +254,7 @@ template <class CFP_t> inline static constexpr auto SQRT2() {
  * @tparam T Precision of result. `double`, `float` are accepted values.
  * @return constexpr T 1/sqrt(2)
  */
-template <class CFP_t> inline static constexpr auto INVSQRT2() -> CFP_t {
+template <class CFP_t> static constexpr auto INVSQRT2() -> CFP_t {
     if constexpr (std::is_same_v<CFP_t, std::complex<float>> ||
                   std::is_same_v<CFP_t, std::complex<double>>) {
         return CFP_t(1 / M_SQRT2, 0);
@@ -277,7 +269,7 @@ template <class CFP_t> inline static constexpr auto INVSQRT2() -> CFP_t {
  * @tparam T Precision of result. `double`, `float` are accepted values.
  * @return constexpr T 1/sqrt(2)i
  */
-template <class CFP_t> inline static constexpr auto INVSQRT2IMAG() -> CFP_t {
+template <class CFP_t> static constexpr auto INVSQRT2IMAG() -> CFP_t {
     if constexpr (std::is_same_v<CFP_t, std::complex<float>> ||
                   std::is_same_v<CFP_t, std::complex<double>>) {
         return CFP_t(0, 1 / M_SQRT2);
@@ -354,7 +346,7 @@ inline static void deviceReset() { PL_CUDA_IS_SUCCESS(cudaDeviceReset()); }
  * @return bool
  */
 static bool isCuQuantumSupported(int device_number = 0) {
-    cudaDeviceProp deviceProp;
+    cudaDeviceProp deviceProp{};
     cudaGetDeviceProperties(&deviceProp, device_number);
     return deviceProp.major >= 7;
 }
@@ -366,7 +358,7 @@ static bool isCuQuantumSupported(int device_number = 0) {
  * @return std::pair<int,int>
  */
 static std::pair<int, int> getGPUArch(int device_number = 0) {
-    cudaDeviceProp deviceProp;
+    cudaDeviceProp deviceProp{};
     cudaGetDeviceProperties(&deviceProp, device_number);
     return std::make_pair(deviceProp.major, deviceProp.minor);
 }
@@ -377,7 +369,8 @@ static std::pair<int, int> getGPUArch(int device_number = 0) {
  * @return std::size_t
  */
 inline std::size_t getFreeMemorySize() {
-    std::size_t freeBytes{0}, totalBytes{0};
+    std::size_t freeBytes{0};
+    std::size_t totalBytes{0};
     PL_CUDA_IS_SUCCESS(cudaMemGetInfo(&freeBytes, &totalBytes));
     return freeBytes;
 }

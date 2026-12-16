@@ -50,7 +50,10 @@ template <class fp_t> class GateCache {
     GateCache() = delete;
     GateCache(const GateCache &other) = delete;
     GateCache(GateCache &&other) = delete;
-    GateCache(bool populate, int device_id = 0, cudaStream_t stream_id = 0)
+    auto operator=(const GateCache &other) -> GateCache & = delete;
+    auto operator=(GateCache &&other) -> GateCache & = delete;
+    explicit GateCache(bool populate, int device_id = 0,
+                       cudaStream_t stream_id = nullptr)
         : device_tag_(device_id, stream_id), total_alloc_bytes_{0} {
         if (populate) {
             defaultPopulateCache();
@@ -62,7 +65,7 @@ template <class fp_t> class GateCache {
             defaultPopulateCache();
         }
     }
-    virtual ~GateCache() {};
+    virtual ~GateCache() = default;
 
     /**
      * @brief Add a default gate-set to the given cache. Assumes

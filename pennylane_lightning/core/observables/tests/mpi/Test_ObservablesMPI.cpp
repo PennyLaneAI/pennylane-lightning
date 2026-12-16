@@ -276,7 +276,7 @@ template <typename TypeList> void testTensorProdObsBase() {
                                            mpi_manager.getSize())) -
                                        1;
                 int nLocalIndexBits = num_qubits - nGlobalIndexBits;
-                std::size_t subSvLength = 1 << nLocalIndexBits;
+                std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
                 mpi_manager.Barrier();
 
                 int nDevices = 0; // Number of GPU devices per node
@@ -322,7 +322,7 @@ template <typename TypeList> void testTensorProdObsBase() {
                                            mpi_manager.getSize())) -
                                        1;
                 int nLocalIndexBits = num_qubits - nGlobalIndexBits;
-                std::size_t subSvLength = 1 << nLocalIndexBits;
+                std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
                 mpi_manager.Barrier();
 
                 int nDevices = 0; // Number of GPU devices per node
@@ -552,7 +552,7 @@ template <typename TypeList> void testSparseHamiltonianBase() {
         std::size_t nGlobalIndexBits =
             std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
         std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-        std::size_t subSvLength = 1 << nLocalIndexBits;
+        std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
 
         int nDevices = 0;
         cudaGetDeviceCount(&nDevices);

@@ -77,10 +77,10 @@ class AdjointJacobianMPI final
      * @param host_buffer_jac_single_param a workspace buffer on the host of
      * size num_observables elements. Data will be ignored and overwritten.
      */
-    inline void updateJacobian(const StateVectorT &sv1, const StateVectorT &sv2,
-                               std::span<PrecisionT> &jac,
-                               PrecisionT scaling_coeff, std::size_t obs_idx,
-                               std::size_t param_index, std::size_t tp_size) {
+    void updateJacobian(const StateVectorT &sv1, const StateVectorT &sv2,
+                        std::span<PrecisionT> &jac, PrecisionT scaling_coeff,
+                        std::size_t obs_idx, std::size_t param_index,
+                        std::size_t tp_size) {
         PL_ABORT_IF_NOT(sv1.getDataBuffer().getDevTag().getDeviceID() ==
                             sv2.getDataBuffer().getDevTag().getDeviceID(),
                         "Data exists on different GPUs. Aborting.");

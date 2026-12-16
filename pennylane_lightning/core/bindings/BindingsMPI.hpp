@@ -196,8 +196,7 @@ template <class StateVectorT> void registerObservablesMPI(nb::module_ &m) {
 
 #if _ENABLE_PLGPU == 1
     using SparseIndexT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
 
     // Register SparseHamiltonianMPI class
     class_name = "SparseHamiltonianMPIC" + bitsize;

@@ -50,7 +50,7 @@ void registerCudaUtils(nb::module_ &m) {
 
     /* allToAllAccess function */
     m.def("allToAllAccess", []() {
-        for (int i = 0; i < static_cast<int>(getGPUCount()); i++) {
+        for (int i = 0; i < getGPUCount(); i++) {
             cudaDeviceEnablePeerAccess(i, 0);
         }
     });
@@ -87,7 +87,7 @@ void registerCudaUtils(nb::module_ &m) {
         });
     pyclass_devpool.def("__setstate__", [](DevicePool<int> &self,
                                            nb::tuple &t) { // __setstate__
-        if (t.size() != 0) {
+        if (!t.empty()) {
             throw std::runtime_error("Invalid state!");
         }
 

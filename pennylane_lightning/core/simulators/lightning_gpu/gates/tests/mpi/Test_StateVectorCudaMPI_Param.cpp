@@ -38,7 +38,7 @@ using namespace Pennylane;
 using namespace Pennylane::LightningGPU;
 using namespace Pennylane::LightningGPU::MPI;
 
-#define num_qubits 8
+constexpr std::size_t num_qubits = 8;
 #define lsb_1qbit {0}
 #define msb_1qbit {num_qubits - 1}
 
@@ -71,8 +71,8 @@ using namespace Pennylane::LightningGPU::MPI;
             std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) -  \
             1;                                                                 \
         std::size_t nLocalIndexBits = NUM_QUBITS - nGlobalIndexBits;           \
-        std::size_t subSvLength = 1 << nLocalIndexBits;                        \
-        std::size_t svLength = 1 << NUM_QUBITS;                                \
+        std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;           \
+        std::size_t svLength = std::size_t{1} << NUM_QUBITS;                   \
         mpi_manager.Barrier();                                                 \
         std::vector<cp_t> expected_sv(svLength);                               \
         std::vector<cp_t> local_state(subSvLength);                            \
@@ -386,7 +386,7 @@ TEMPLATE_TEST_CASE("LightningGPUMPI:applyOperation", "[LightningGPUMPI_Param]",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
 
     SECTION("Catch failures caused by unsupported named gates") {
         std::string obs = "paulix";

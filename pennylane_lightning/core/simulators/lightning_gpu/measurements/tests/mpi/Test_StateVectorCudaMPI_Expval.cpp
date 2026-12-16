@@ -67,7 +67,7 @@ TEMPLATE_TEST_CASE("[Identity]", "[StateVectorCudaMPI_Expval]", float, double) {
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     StateVectorT sv(mpi_manager, dt_local, mpi_buffersize, nGlobalIndexBits,
@@ -106,7 +106,7 @@ TEMPLATE_TEST_CASE("[PauliX]", "[StateVectorCudaMPI_Expval]", float, double) {
         REQUIRE(nDevices >= 2);
         int deviceId = mpi_manager.getRank() % nDevices;
         cudaSetDevice(deviceId);
-        DevTag<int> dt_local(deviceId, 0);
+        DevTag<int> dt_local(deviceId, nullptr);
         mpi_manager.Barrier();
 
         SECTION("Using expval") {
@@ -176,7 +176,7 @@ TEMPLATE_TEST_CASE("[PauliY]", "[StateVectorCudaMPI_Expval]", float, double) {
         REQUIRE(nDevices >= 2);
         int deviceId = mpi_manager.getRank() % nDevices;
         cudaSetDevice(deviceId);
-        DevTag<int> dt_local(deviceId, 0);
+        DevTag<int> dt_local(deviceId, nullptr);
         mpi_manager.Barrier();
 
         SECTION("Using expval") {
@@ -241,7 +241,7 @@ TEMPLATE_TEST_CASE("[PauliZ]", "[StateVectorCudaMPI_Expval]", float, double) {
         REQUIRE(nDevices >= 2);
         int deviceId = mpi_manager.getRank() % nDevices;
         cudaSetDevice(deviceId);
-        DevTag<int> dt_local(deviceId, 0);
+        DevTag<int> dt_local(deviceId, nullptr);
         mpi_manager.Barrier();
 
         auto sv_data_local = mpi_manager.scatter(statevector_data, 0);
@@ -281,7 +281,7 @@ TEMPLATE_TEST_CASE("[Hadamard]", "[StateVectorCudaMPI_Expval]", float, double) {
         REQUIRE(nDevices >= 2);
         int deviceId = mpi_manager.getRank() % nDevices;
         cudaSetDevice(deviceId);
-        DevTag<int> dt_local(deviceId, 0);
+        DevTag<int> dt_local(deviceId, nullptr);
         mpi_manager.Barrier();
 
         SECTION("Using expval") {
@@ -316,7 +316,7 @@ TEMPLATE_TEST_CASE("Test expectation value of HamiltonianObs",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Using expval") {
@@ -364,7 +364,7 @@ TEMPLATE_TEST_CASE("Test expectation value of TensorProdObs",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Using expval") {
@@ -394,8 +394,8 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::Hamiltonian_expval_Sparse",
                    "[StateVectorCudaMPI_Expval]", double) {
     using StateVectorT = StateVectorCudaMPI<TestType>;
     using ComplexT = StateVectorT::ComplexT;
-    using IdxT = typename std::conditional<std::is_same<TestType, float>::value,
-                                           int32_t, int64_t>::type;
+    using IdxT =
+        std::conditional_t<std::is_same_v<TestType, float>, int32_t, int64_t>;
 
     MPIManagerGPU mpi_manager(MPI_COMM_WORLD);
     REQUIRE(mpi_manager.getSize() == 2);
@@ -412,7 +412,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::Hamiltonian_expval_Sparse",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Sparse expval") {

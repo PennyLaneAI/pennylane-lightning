@@ -63,7 +63,7 @@ TEMPLATE_TEST_CASE("Expected Values", "[MeasurementsMPI]", float, double) {
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     auto sv_data_local = mpi_manager.scatter(statevector_data, 0);
@@ -237,7 +237,7 @@ TEMPLATE_TEST_CASE("Pauliwords base on expval", "[MeasurementsMPI]", float,
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     StateVectorT sv(mpi_manager, dt_local, mpi_buffersize, nGlobalIndexBits,
@@ -330,7 +330,7 @@ TEMPLATE_TEST_CASE("Variances", "[MeasurementsMPI]", double) {
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     auto sv_data_local = mpi_manager.scatter(statevector_data, 0);
@@ -448,7 +448,7 @@ TEMPLATE_TEST_CASE("Probabilities", "[MeasuresMPI]", double) {
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     auto sv_data_local = mpi_manager.scatter(statevector_data, 0);

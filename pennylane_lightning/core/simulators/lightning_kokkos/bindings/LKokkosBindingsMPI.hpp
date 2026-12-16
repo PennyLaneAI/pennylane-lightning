@@ -333,7 +333,7 @@ void registerBackendSpecificInfoMPI(nb::module_ &m) {
     mpi_manager_class.def("getRank", &MPIManagerKokkos::getRank);
     mpi_manager_class.def("getSize", &MPIManagerKokkos::getSize);
     mpi_manager_class.def("getSizeNode", &MPIManagerKokkos::getSizeNode);
-    mpi_manager_class.def("getTime", &MPIManagerKokkos::getTime);
+    mpi_manager_class.def_static("getTime", &MPIManagerKokkos::getTime);
     mpi_manager_class.def("getVendor", &MPIManagerKokkos::getVendor);
     mpi_manager_class.def("getVersion", &MPIManagerKokkos::getVersion);
     mpi_manager_class.def(

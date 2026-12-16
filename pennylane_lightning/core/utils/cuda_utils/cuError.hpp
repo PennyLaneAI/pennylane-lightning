@@ -44,31 +44,43 @@ using namespace Pennylane::Util;
  * @param err CUDA function error-code.
  */
 #define PL_CUDA_IS_SUCCESS(err)                                                \
-    PL_ABORT_IF_NOT(err == cudaSuccess, cudaGetErrorString(err))
+    do {                                                                       \
+        const cudaError_t pl_cuda_status = (err);                              \
+        PL_ABORT_IF_NOT(pl_cuda_status == cudaSuccess,                         \
+                        cudaGetErrorString(pl_cuda_status))                    \
+    } while (false)
 
 #define PL_CUBLAS_IS_SUCCESS(err)                                              \
-    PL_ABORT_IF_NOT(err == CUBLAS_STATUS_SUCCESS, GetCuBlasErrorString(err))
+    do {                                                                       \
+        const cublasStatus_t pl_cublas_status = (err);                         \
+        PL_ABORT_IF_NOT(pl_cublas_status == CUBLAS_STATUS_SUCCESS,             \
+                        GetCuBlasErrorString(pl_cublas_status))                \
+    } while (false)
 
 #define PL_CUSPARSE_IS_SUCCESS(err)                                            \
-    PL_ABORT_IF_NOT(err == CUSPARSE_STATUS_SUCCESS, GetCuSparseErrorString(err))
+    do {                                                                       \
+        const cusparseStatus_t pl_cusparse_status = (err);                     \
+        PL_ABORT_IF_NOT(pl_cusparse_status == CUSPARSE_STATUS_SUCCESS,         \
+                        GetCuSparseErrorString(pl_cusparse_status))            \
+    } while (false)
 
 #else
 #define PL_CUDA_IS_SUCCESS(err)                                                \
-    {                                                                          \
+    do {                                                                       \
         static_cast<void>(err);                                                \
-    }
+    } while (false)
 #define PL_CUBLAS_IS_SUCCESS(err)                                              \
-    {                                                                          \
+    do {                                                                       \
         static_cast<void>(err);                                                \
-    }
+    } while (false)
 #define PL_CUSPARSE_IS_SUCCESS(err)                                            \
-    {                                                                          \
+    do {                                                                       \
         static_cast<void>(err);                                                \
-    }
+    } while (false)
 #endif
 
 namespace Pennylane::LightningGPU::Util {
-static const std::string GetCuBlasErrorString(const cublasStatus_t &err) {
+static std::string GetCuBlasErrorString(const cublasStatus_t &err) {
     std::string result;
     switch (err) {
     case CUBLAS_STATUS_SUCCESS:
@@ -107,7 +119,7 @@ static const std::string GetCuBlasErrorString(const cublasStatus_t &err) {
     return result;
 }
 
-static const std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
+static std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
     std::string result;
     switch (err) {
     case CUSPARSE_STATUS_SUCCESS:

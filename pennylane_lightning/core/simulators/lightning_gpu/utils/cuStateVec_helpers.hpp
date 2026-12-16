@@ -92,7 +92,7 @@ struct handleDeleter {
 
 /// @cond DEV
 using SharedCusvHandle =
-    std::shared_ptr<std::remove_pointer<custatevecHandle_t>::type>;
+    std::shared_ptr<std::remove_pointer_t<custatevecHandle_t>>;
 /// @endcond
 
 /**
