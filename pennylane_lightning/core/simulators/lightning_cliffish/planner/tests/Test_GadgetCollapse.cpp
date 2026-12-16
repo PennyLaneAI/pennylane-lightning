@@ -351,3 +351,26 @@ TEST_CASE("A gadget bracket with a bad verdict or word is refused",
                             ContainsSubstring("only contain I, X, Y and Z"));
     }
 }
+
+TEST_CASE("A controlled global phase inside a gadget is not dropped",
+          "[GadgetCollapse]") {
+    Core core;
+    const QubitId q = core.allocate(1).front();
+    core.beginDelegated();
+    core.append(gate("Hadamard", {q}));
+    beginGadget(core, "Z", {q}, M_PI / 4);
+    core.append(Op{.kind = OpKind::PauliRot,
+                   .params = {M_PI / 4},
+                   .wires = {q},
+                   .pauli_word = "Z"});
+    // GlobalPhase(pi/2) controlled on q is S^dagger on q, so the span is
+    // T^dagger.
+    Op phase = gate("GlobalPhase", {}, {M_PI / 2});
+    phase.controlled_wires = {q};
+    phase.controlled_values = {true};
+    core.append(phase);
+    endGadget(core);
+    REQUIRE_THROWS_WITH(core.expectation("Y", {q}),
+                        ContainsSubstring("controlled operations"));
+    CHECK(core.gadgetReport().collapsed == 0);
+}

@@ -614,7 +614,7 @@ class GadgetCollapser {
             switch (op.kind) {
             case OpKind::Gate:
             case OpKind::PauliRot: {
-                if (op.wires.empty()) {
+                if (op.wires.empty() && op.controlled_wires.empty()) {
                     // A global phase.
                     continue;
                 }
