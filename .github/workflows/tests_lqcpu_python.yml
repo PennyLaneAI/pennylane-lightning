@@ -256,11 +256,9 @@ jobs:
           git status
 
       - name: Verify installed PennyLane2 and Catalyst development versions
-        if: steps.pennylane.outputs.constraints != ''
-        env:
-          CONSTRAINTS: ${{ steps.pennylane.outputs.constraints }}
+        if: steps.pennylane.outputs.group != ''
         # With no index, pip can only satisfy these requirements from the test environment.
-        run: python -m pip install --dry-run --no-index --no-deps -r "$CONSTRAINTS"
+        run: python -m pip install --dry-run --no-index --no-deps --group "${{ steps.pennylane.outputs.group }}"
 
       - name: Run PennyLane-Lightning integration tests
         run: |

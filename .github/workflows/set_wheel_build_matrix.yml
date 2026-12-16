@@ -21,9 +21,9 @@ on:
         required: false
         type: string
     outputs:
-      constraints:
-        description: Pip constraints for wheel tests, relative to the checkout.
-        value: ${{ jobs.set-builder-matrix.outputs.constraints }}
+      group:
+        description: Dependency group to install with the wheel under test.
+        value: ${{ jobs.set-builder-matrix.outputs.group }}
       python_version:
         description: "Python versions."
         value: ${{ jobs.set-builder-matrix.outputs.python_version }}
@@ -103,7 +103,7 @@ jobs:
         run: echo "kokkos_version=[\"5.1.0\"]" >> $GITHUB_OUTPUT
 
     outputs:
-      constraints: ${{ steps.pennylane.outputs.constraints }}
+      group: ${{ steps.pennylane.outputs.group }}
       python_version: ${{ steps.pyver.outputs.python_version }}
       python_version_gpu: ${{ steps.pyvergpu.outputs.python_version_gpu }}
       exec_model: ${{ steps.exec_model.outputs.exec_model }}

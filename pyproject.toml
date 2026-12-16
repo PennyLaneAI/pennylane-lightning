@@ -31,9 +31,13 @@ dynamic = [ "version",]
 name = "Xanadu Quantum Technologies Inc."
 email = "software@xanadu.ai"
 
-# Temporary until pip selects PennyLane2-compatible Lightning: install them together,
-# not through these tool groups, which would otherwise pull released Lightning and Classic.
 [dependency-groups]
+# Install this group together with local Lightning, never with the tool groups
+# alone: PennyLane2 also depends on Lightning. Exclude beta and RC wheels on main.
+ci-ecosystem = [
+    "pennylane2>=2.0.0.dev0,<2.0.0a0",
+    "pennylane-catalyst>=0.16.0.dev0,<0.16.0a0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and platform_machine == 'arm64')",
+]
 dev = [
     "build",
     "ninja",

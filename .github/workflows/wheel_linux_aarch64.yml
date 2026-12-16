@@ -173,7 +173,7 @@ jobs:
 
           CIBW_TEST_ENVIRONMENT: >-
             PIP_EXTRA_INDEX_URL=https://test.pypi.org/simple/
-            PIP_CONSTRAINT="${{ needs.set_wheel_build_matrix.outputs.constraints }}"
+            PIP_GROUP="${{ needs.set_wheel_build_matrix.outputs.group }}"
 
           CIBW_ENVIRONMENT: |
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH" CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_BUILD_TYPE=Release' }}"
@@ -183,11 +183,13 @@ jobs:
           CIBW_BUILD_VERBOSITY: 3
 
           CIBW_BEFORE_TEST: |
+            # Let cibuildwheel resolve the group with the built wheel, not with the test tools.
+            unset PIP_GROUP
             python -m pip install --group tests
             if ${{ matrix.pl_backend == 'lightning_kokkos'}}
             then
               PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-              SKIP_COMPILATION=True python -m pip install . -vv
+              SKIP_COMPILATION=True python -m pip install --no-deps . -vv
             fi
 
           CIBW_TEST_COMMAND: |

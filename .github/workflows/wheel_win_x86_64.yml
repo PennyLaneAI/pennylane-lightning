@@ -196,12 +196,11 @@ jobs:
           cd ..
 
       - name: Test wheels
-        env:
-          PIP_CONSTRAINT: ${{ needs.set_wheel_build_matrix.outputs.constraints }}
         run: |
           python -m ensurepip --upgrade
           python -m pip install setuptools
           python -m pip install --group tests
+          $env:PIP_GROUP = "${{ needs.set_wheel_build_matrix.outputs.group }}"
           foreach ($wheel in Get-ChildItem ./wheelhouse -Filter *.whl) {
             python -m pip install --extra-index-url https://test.pypi.org/simple/ $wheel.FullName
           }
