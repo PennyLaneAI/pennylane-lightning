@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -128,6 +129,14 @@ class OpBuffer {
         }
     }
 
+    static void checkPauliWord(const Op &op) {
+        PL_ABORT_IF(op.pauli_word.size() != op.wires.size(),
+                    "The Pauli word must have one character per wire");
+        PL_ABORT_IF(op.pauli_word.find_first_not_of("IXYZ") !=
+                        std::string::npos,
+                    "A Pauli word may only contain I, X, Y and Z");
+    }
+
     void checkResults(const std::vector<ResultId> &results) const {
         for (auto result : results) {
             PL_ABORT_IF_NOT(result < next_result_,
@@ -171,9 +180,9 @@ class OpBuffer {
                         "op");
         checkWires(op.wires);
         checkWires(op.controlled_wires);
-        PL_ABORT_IF(op.kind == OpKind::PauliRot &&
-                        op.pauli_word.size() != op.wires.size(),
-                    "The Pauli word must have one character per wire");
+        if (op.kind == OpKind::PauliRot) {
+            checkPauliWord(op);
+        }
         op.result = no_result;
         window_.push_back(std::move(op));
     }
@@ -190,9 +199,9 @@ class OpBuffer {
         checkWires(op.wires);
         PL_ABORT_IF(op.kind == OpKind::Measure && op.wires.size() != 1,
                     "Measure acts on exactly one qubit");
-        PL_ABORT_IF(op.kind == OpKind::PauliMeasure &&
-                        op.pauli_word.size() != op.wires.size(),
-                    "The Pauli word must have one character per wire");
+        if (op.kind == OpKind::PauliMeasure) {
+            checkPauliWord(op);
+        }
         op.result = next_result_++;
         const ResultId result = op.result;
         window_.push_back(std::move(op));
@@ -240,6 +249,8 @@ class OpBuffer {
             PL_ABORT_IF(op.pauli_word.find_first_not_of("IXYZ") !=
                             std::string::npos,
                         "A gadget's Pauli word may only contain I, X, Y and Z");
+            PL_ABORT_IF_NOT(std::isfinite(op.params[0]),
+                            "A gadget's angle must be finite");
             PL_ABORT_IF(op.params[1] != 0.0 && op.params[1] != 1.0 &&
                             op.params[1] != 2.0,
                         "Unknown gadget verdict: expected 0 (unchecked), "

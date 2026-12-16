@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -350,6 +351,12 @@ TEST_CASE("A gadget bracket with a bad verdict or word is refused",
         REQUIRE_THROWS_WITH(beginGadget(core, "z", {q}, M_PI / 4),
                             ContainsSubstring("only contain I, X, Y and Z"));
     }
+    SECTION("a non-finite angle") {
+        REQUIRE_THROWS_WITH(
+            beginGadget(core, "Z", {q},
+                        std::numeric_limits<double>::quiet_NaN()),
+            ContainsSubstring("angle must be finite"));
+    }
 }
 
 TEST_CASE("A controlled global phase inside a gadget is not dropped",
@@ -373,4 +380,23 @@ TEST_CASE("A controlled global phase inside a gadget is not dropped",
     REQUIRE_THROWS_WITH(core.expectation("Y", {q}),
                         ContainsSubstring("controlled operations"));
     CHECK(core.gadgetReport().collapsed == 0);
+}
+
+TEST_CASE("A gate or measurement with a letter outside IXYZ is refused",
+    "[GadgetCollapse]") {
+Core core;
+const QubitId q = core.allocate(1).front();
+core.beginDelegated();
+beginGadget(core, "Z", {q}, M_PI / 4);
+SECTION("a rotation") {
+  REQUIRE_THROWS_WITH(core.append(Op{.kind = OpKind::PauliRot,
+                                     .params = {M_PI / 4},
+                                     .wires = {q},
+                                     .pauli_word = "W"}),
+                      ContainsSubstring("only contain I, X, Y and Z"));
+}
+SECTION("a measurement") {
+  REQUIRE_THROWS_WITH(core.measure(pauliMeasure("W", {q})),
+                      ContainsSubstring("only contain I, X, Y and Z"));
+}
 }
