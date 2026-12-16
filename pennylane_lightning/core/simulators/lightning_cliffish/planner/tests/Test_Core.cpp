@@ -237,7 +237,8 @@ TEST_CASE("Core fails loudly on what it cannot run", "[Core]") {
         REQUIRE_THROWS_WITH(core.flush(),
                             ContainsSubstring("dense register of 3 qubits") &&
                                 ContainsSubstring("max_dense_qubits = 2") &&
-                                ContainsSubstring("lightning.qubit"));
+                                ContainsSubstring("lightning.qubit") &&
+                                ContainsSubstring("3.58e-07 GiB"));
     }
 
     SECTION("Conditional ops") {
