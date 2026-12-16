@@ -383,20 +383,20 @@ TEST_CASE("A controlled global phase inside a gadget is not dropped",
 }
 
 TEST_CASE("A gate or measurement with a letter outside IXYZ is refused",
-    "[GadgetCollapse]") {
-Core core;
-const QubitId q = core.allocate(1).front();
-core.beginDelegated();
-beginGadget(core, "Z", {q}, M_PI / 4);
-SECTION("a rotation") {
-  REQUIRE_THROWS_WITH(core.append(Op{.kind = OpKind::PauliRot,
-                                     .params = {M_PI / 4},
-                                     .wires = {q},
-                                     .pauli_word = "W"}),
-                      ContainsSubstring("only contain I, X, Y and Z"));
-}
-SECTION("a measurement") {
-  REQUIRE_THROWS_WITH(core.measure(pauliMeasure("W", {q})),
-                      ContainsSubstring("only contain I, X, Y and Z"));
-}
+          "[GadgetCollapse]") {
+    Core core;
+    const QubitId q = core.allocate(1).front();
+    core.beginDelegated();
+    beginGadget(core, "Z", {q}, M_PI / 4);
+    SECTION("a rotation") {
+        REQUIRE_THROWS_WITH(core.append(Op{.kind = OpKind::PauliRot,
+                                           .params = {M_PI / 4},
+                                           .wires = {q},
+                                           .pauli_word = "W"}),
+                            ContainsSubstring("only contain I, X, Y and Z"));
+    }
+    SECTION("a measurement") {
+        REQUIRE_THROWS_WITH(core.measure(pauliMeasure("W", {q})),
+                            ContainsSubstring("only contain I, X, Y and Z"));
+    }
 }
