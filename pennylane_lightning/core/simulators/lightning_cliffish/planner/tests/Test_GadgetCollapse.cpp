@@ -338,16 +338,16 @@ TEST_CASE("A delegated measurement outside a gadget fails",
 }
 
 TEST_CASE("A gadget bracket with a bad verdict or word is refused",
-    "[GadgetCollapse]") {
-Core core;
-const QubitId q = core.allocate(1).front();
-core.beginDelegated();
-SECTION("an unknown verdict") {
-  REQUIRE_THROWS_WITH(beginGadget(core, "Z", {q}, M_PI / 4, 3.0),
-                      ContainsSubstring("Unknown gadget verdict"));
-}
-SECTION("a letter outside IXYZ") {
-  REQUIRE_THROWS_WITH(beginGadget(core, "z", {q}, M_PI / 4),
-                      ContainsSubstring("only contain I, X, Y and Z"));
-}
+          "[GadgetCollapse]") {
+    Core core;
+    const QubitId q = core.allocate(1).front();
+    core.beginDelegated();
+    SECTION("an unknown verdict") {
+        REQUIRE_THROWS_WITH(beginGadget(core, "Z", {q}, M_PI / 4, 3.0),
+                            ContainsSubstring("Unknown gadget verdict"));
+    }
+    SECTION("a letter outside IXYZ") {
+        REQUIRE_THROWS_WITH(beginGadget(core, "z", {q}, M_PI / 4),
+                            ContainsSubstring("only contain I, X, Y and Z"));
+    }
 }
