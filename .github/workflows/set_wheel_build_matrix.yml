@@ -16,7 +16,14 @@ on:
       workflow_name:
         required: false
         type: string
+      branch:
+        description: Checkout override for nightly builds.
+        required: false
+        type: string
     outputs:
+      constraints:
+        description: Pip constraints for wheel tests, relative to the checkout.
+        value: ${{ jobs.set-builder-matrix.outputs.constraints }}
       python_version:
         description: "Python versions."
         value: ${{ jobs.set-builder-matrix.outputs.python_version }}
@@ -41,6 +48,11 @@ jobs:
     steps:
       - name: Checkout PennyLane-Lightning
         uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-pennylane-ci
+        id: pennylane
+        with:
+          branch: ${{ inputs.branch }}
 
       - name: Python version
         id: pyver
@@ -91,6 +103,7 @@ jobs:
         run: echo "kokkos_version=[\"5.1.0\"]" >> $GITHUB_OUTPUT
 
     outputs:
+      constraints: ${{ steps.pennylane.outputs.constraints }}
       python_version: ${{ steps.pyver.outputs.python_version }}
       python_version_gpu: ${{ steps.pyvergpu.outputs.python_version_gpu }}
       exec_model: ${{ steps.exec_model.outputs.exec_model }}

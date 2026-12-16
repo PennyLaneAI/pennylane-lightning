@@ -1,0 +1,41 @@
+name: Set up PennyLane CI
+description: Select the PennyLane test command and pip options for Lightning CI.
+inputs:
+  lightning-version:
+    description: Lightning compatibility target (latest, release or stable).
+    required: false
+  pennylane-version:
+    description: PennyLane compatibility target (latest, release or stable).
+    required: false
+  branch:
+    description: Explicit checkout ref for wheel builds, including nightly RC builds.
+    required: false
+outputs:
+  constraints:
+    description: Repository-relative pip constraints file, or empty for unconstrained runs.
+    value: ${{ steps.setup.outputs.constraints }}
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        LIGHTNING_VERSION: ${{ inputs.lightning-version || 'latest' }}
+        PENNYLANE_VERSION: ${{ inputs.pennylane-version || 'latest' }}
+        TARGET_BRANCH: ${{ inputs.branch || github.base_ref || github.ref_name }}
+      run: |
+        args="--extra-index-url=https://test.pypi.org/simple/"
+        command=pl2-device-test
+        constraints=""
+        if [[ $LIGHTNING_VERSION == stable ]]; then
+          # Classic Lightning uses PennyLane from PyPI.
+          args=""
+          command=pl-device-test
+        elif [[ $TARGET_BRANCH == main && $GITHUB_REF_TYPE != tag &&
+                $LIGHTNING_VERSION == latest && $PENNYLANE_VERSION == latest ]]; then
+          constraints=requirements/ci-dev.txt
+          args+=" -c $constraints"
+        fi
+        echo "PENNYLANE2_PIP_ARGS=$args" >> "$GITHUB_ENV"
+        echo "DEVICE_TEST_COMMAND=$command" >> "$GITHUB_ENV"
+        echo "constraints=$constraints" >> "$GITHUB_OUTPUT"
