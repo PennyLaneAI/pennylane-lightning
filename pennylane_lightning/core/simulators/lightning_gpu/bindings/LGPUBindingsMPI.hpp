@@ -295,7 +295,7 @@ void registerBackendSpecificInfoMPI(nb::module_ &m) {
     mpi_manager_class.def("getRank", &MPIManagerGPU::getRank);
     mpi_manager_class.def("getSize", &MPIManagerGPU::getSize);
     mpi_manager_class.def("getSizeNode", &MPIManagerGPU::getSizeNode);
-    mpi_manager_class.def_static("getTime", &MPIManagerGPU::getTime);
+    mpi_manager_class.def("getTime", &MPIManagerGPU::getTime);
     mpi_manager_class.def("getVendor", &MPIManagerGPU::getVendor);
     mpi_manager_class.def("getVersion", &MPIManagerGPU::getVersion);
     mpi_manager_class.def(

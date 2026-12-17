@@ -459,10 +459,10 @@ class MPIManager {
     /**
      * @brief Get an elapsed time.
      */
-    static double getTime() {
-        MPIRuntime::getInstance().ensureInitialized();
-        return MPI_Wtime();
-    }
+    // MPI_Wtime() requires an initialized MPI runtime, which an MPIManager
+    // instance guarantees.
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
+    double getTime() const { return MPI_Wtime(); }
 
     /**
      * @brief Get the MPI vendor.
