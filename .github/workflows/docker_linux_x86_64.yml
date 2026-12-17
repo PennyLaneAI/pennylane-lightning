@@ -82,6 +82,22 @@ jobs:
         run: |
           docker run --rm test:${{ inputs.lightning-version }}-${{ matrix.pl_backend }}
 
+      - name: Compute Docker tags
+        id: docker_tags
+        if: ${{ inputs.push-to-dockerhub }}
+        env:
+          LIGHTNING_VERSION: ${{ inputs.lightning-version }}
+          PENNYLANE_VERSION: ${{ inputs.pennylane-version }}
+          PL_BACKEND: ${{ matrix.pl_backend }}
+        run: |
+          tags="pennylaneai/pennylane:${LIGHTNING_VERSION}-${PL_BACKEND}"
+          # Only update latest-* tags for final release tags (never pre-releases or branches)
+          if [[ "${LIGHTNING_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && \
+             [[ "${PENNYLANE_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tags="${tags},pennylaneai/pennylane:latest-${PL_BACKEND}"
+          fi
+          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
+
       - name: Build and push version
         uses: docker/build-push-action@v6
         if: ${{ inputs.push-to-dockerhub }}
@@ -89,7 +105,7 @@ jobs:
           push: ${{ inputs.push-to-dockerhub }}
           context: .
           file: docker/Dockerfile
-          tags: pennylaneai/pennylane:${{ inputs.lightning-version }}-${{ matrix.pl_backend }},pennylaneai/pennylane:latest-${{ matrix.pl_backend }}
+          tags: ${{ steps.docker_tags.outputs.tags }}
           target: wheel-${{ matrix.pl_backend }}
           build-args: |
             LIGHTNING_VERSION=${{ inputs.lightning-version }}
