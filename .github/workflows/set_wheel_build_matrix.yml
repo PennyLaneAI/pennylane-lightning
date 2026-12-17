@@ -49,7 +49,7 @@ jobs:
       - name: Checkout PennyLane-Lightning
         uses: actions/checkout@v4
 
-      - uses: ./.github/actions/setup-pennylane-ci
+      - uses: ./.github/actions/set-pennylane-ci-vars
         id: pennylane
         with:
           branch: ${{ inputs.branch }}

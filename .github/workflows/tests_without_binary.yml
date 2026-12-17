@@ -55,7 +55,7 @@ jobs:
         with:
           fetch-tags: true
 
-      - uses: ./.github/actions/setup-pennylane-ci
+      - uses: ./.github/actions/set-pennylane-ci-vars
         with:
           lightning-version: ${{ inputs.lightning-version }}
           pennylane-version: ${{ inputs.pennylane-version }}

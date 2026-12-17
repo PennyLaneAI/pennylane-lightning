@@ -13,15 +13,15 @@ build:
     post_install:
       - |
         set -e
-        set -- --extra-index-url https://test.pypi.org/simple/
+        pip_args="--extra-index-url https://test.pypi.org/simple/"
         case "${READTHEDOCS_VERSION_TYPE}:${READTHEDOCS_VERSION}" in
-          branch:latest|external:*) set -- "$@" --group ci-ecosystem ;;
+          branch:latest|external:*) pip_args="$pip_args --group ci-ecosystem" ;;
         esac
         export SKIP_COMPILATION=True
-        python -m pip install "$@" . --group docs
+        python -m pip install $pip_args . --group docs
         for backend in lightning_qubit lightning_gpu lightning_amdgpu lightning_kokkos; do
           rm -rf ./build
           PL_BACKEND="$backend" python scripts/configure_pyproject_toml.py
           python -m build
         done
-        python -m pip install "$@" ./dist/*.whl
+        python -m pip install $pip_args ./dist/*.whl

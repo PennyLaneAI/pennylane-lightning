@@ -1,5 +1,5 @@
-name: Set up PennyLane CI
-description: Select the PennyLane test command and pip options for Lightning CI.
+name: Set PennyLane install and test variables
+description: Set the PennyLane pip options, dependency group, and device test command for Lightning CI.
 inputs:
   lightning-version:
     description: Lightning compatibility target (latest, release or stable).
