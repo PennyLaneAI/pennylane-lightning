@@ -233,7 +233,9 @@ jobs:
     strategy:
       matrix:
         arch: [aarch64]
-        pl_backend: ["lightning_qubit", "lightning_kokkos", "lightning_cliffish"]
+        # TODO : Add lightning_cliffish back when it is released, currently it is not available on PyPI. Uncomment and remove the line below after merging cliffish-hybdrid branch onto main.
+        # pl_backend: ["lightning_qubit", "lightning_kokkos", "lightning_cliffish"]
+        pl_backend: ["lightning_qubit", "lightning_kokkos"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version) }}
     runs-on: ubuntu-24.04
     permissions:
