@@ -57,9 +57,12 @@ if(ENABLE_CLANG_TIDY)
     # keeps clang's own builtin headers first.
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=include
+                        RESULT_VARIABLE _gcc_include_rc
                         OUTPUT_VARIABLE GCC_BUILTIN_INCLUDE_DIR
                         OUTPUT_STRIP_TRAILING_WHITESPACE)
-        list(APPEND LIGHTNING_CLANG_TIDY -extra-arg=-idirafter${GCC_BUILTIN_INCLUDE_DIR})
+        if(_gcc_include_rc EQUAL 0 AND IS_DIRECTORY "${GCC_BUILTIN_INCLUDE_DIR}")
+            list(APPEND LIGHTNING_CLANG_TIDY -extra-arg=-idirafter${GCC_BUILTIN_INCLUDE_DIR})
+        endif()
     endif()
 endif()
 

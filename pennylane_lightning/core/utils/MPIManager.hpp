@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <bit>
 #include <complex>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -460,7 +459,10 @@ class MPIManager {
     /**
      * @brief Get an elapsed time.
      */
-    static double getTime() { return MPI_Wtime(); }
+    static double getTime() {
+        MPIRuntime::getInstance().ensureInitialized();
+        return MPI_Wtime();
+    }
 
     /**
      * @brief Get the MPI vendor.

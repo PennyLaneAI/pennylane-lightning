@@ -36,51 +36,8 @@ using namespace Pennylane::Util;
 } // namespace
 /// @endcond
 
-#ifndef CUDA_UNSAFE
-
-/**
- * @brief Macro that throws Exception from CUDA failure error codes.
- *
- * @param err CUDA function error-code.
- */
-#define PL_CUDA_IS_SUCCESS(err)                                                \
-    do {                                                                       \
-        const cudaError_t pl_cuda_status = (err);                              \
-        PL_ABORT_IF_NOT(pl_cuda_status == cudaSuccess,                         \
-                        cudaGetErrorString(pl_cuda_status))                    \
-    } while (false)
-
-#define PL_CUBLAS_IS_SUCCESS(err)                                              \
-    do {                                                                       \
-        const cublasStatus_t pl_cublas_status = (err);                         \
-        PL_ABORT_IF_NOT(pl_cublas_status == CUBLAS_STATUS_SUCCESS,             \
-                        GetCuBlasErrorString(pl_cublas_status))                \
-    } while (false)
-
-#define PL_CUSPARSE_IS_SUCCESS(err)                                            \
-    do {                                                                       \
-        const cusparseStatus_t pl_cusparse_status = (err);                     \
-        PL_ABORT_IF_NOT(pl_cusparse_status == CUSPARSE_STATUS_SUCCESS,         \
-                        GetCuSparseErrorString(pl_cusparse_status))            \
-    } while (false)
-
-#else
-#define PL_CUDA_IS_SUCCESS(err)                                                \
-    do {                                                                       \
-        static_cast<void>(err);                                                \
-    } while (false)
-#define PL_CUBLAS_IS_SUCCESS(err)                                              \
-    do {                                                                       \
-        static_cast<void>(err);                                                \
-    } while (false)
-#define PL_CUSPARSE_IS_SUCCESS(err)                                            \
-    do {                                                                       \
-        static_cast<void>(err);                                                \
-    } while (false)
-#endif
-
 namespace Pennylane::LightningGPU::Util {
-static std::string GetCuBlasErrorString(const cublasStatus_t &err) {
+inline std::string GetCuBlasErrorString(const cublasStatus_t &err) {
     std::string result;
     switch (err) {
     case CUBLAS_STATUS_SUCCESS:
@@ -119,7 +76,7 @@ static std::string GetCuBlasErrorString(const cublasStatus_t &err) {
     return result;
 }
 
-static std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
+inline std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
     std::string result;
     switch (err) {
     case CUSPARSE_STATUS_SUCCESS:
@@ -158,5 +115,51 @@ static std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
     return result;
 }
 
+inline void checkCudaStatus(cudaError_t err, const char *file, int line,
+                            const char *func) {
+    if (err != cudaSuccess) {
+        Pennylane::Util::Abort(cudaGetErrorString(err), file, line, func);
+    }
+}
+
+inline void checkCuBlasStatus(cublasStatus_t err, const char *file, int line,
+                              const char *func) {
+    if (err != CUBLAS_STATUS_SUCCESS) {
+        Pennylane::Util::Abort(GetCuBlasErrorString(err), file, line, func);
+    }
+}
+
+inline void checkCuSparseStatus(cusparseStatus_t err, const char *file,
+                                int line, const char *func) {
+    if (err != CUSPARSE_STATUS_SUCCESS) {
+        Pennylane::Util::Abort(GetCuSparseErrorString(err), file, line, func);
+    }
+}
+
 } // namespace Pennylane::LightningGPU::Util
-  // LCOV_EXCL_STOP
+
+#ifndef CUDA_UNSAFE
+
+/**
+ * @brief Macro that throws Exception from CUDA failure error codes.
+ *
+ * @param err CUDA function error-code.
+ */
+#define PL_CUDA_IS_SUCCESS(err)                                                \
+    Pennylane::LightningGPU::Util::checkCudaStatus((err), __FILE__, __LINE__,  \
+                                                   __func__)
+
+#define PL_CUBLAS_IS_SUCCESS(err)                                              \
+    Pennylane::LightningGPU::Util::checkCuBlasStatus((err), __FILE__,          \
+                                                     __LINE__, __func__)
+
+#define PL_CUSPARSE_IS_SUCCESS(err)                                            \
+    Pennylane::LightningGPU::Util::checkCuSparseStatus((err), __FILE__,        \
+                                                       __LINE__, __func__)
+
+#else
+#define PL_CUDA_IS_SUCCESS(err) static_cast<void>(err)
+#define PL_CUBLAS_IS_SUCCESS(err) static_cast<void>(err)
+#define PL_CUSPARSE_IS_SUCCESS(err) static_cast<void>(err)
+#endif
+// LCOV_EXCL_STOP

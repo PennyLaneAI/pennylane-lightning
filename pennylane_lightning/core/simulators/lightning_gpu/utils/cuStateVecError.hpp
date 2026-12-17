@@ -36,31 +36,8 @@ using namespace Pennylane::Util;
 } // namespace
 /// @endcond
 
-#ifndef CUDA_UNSAFE
-
-/**
- * @brief Macro that throws Exception from cuStateVec failure error codes.
- *
- * @param err cuStateVec function error-code.
- */
-#define PL_CUSTATEVEC_IS_SUCCESS(err)                                          \
-    do {                                                                       \
-        const custatevecStatus_t pl_custatevec_status = (err);                 \
-        PL_ABORT_IF_NOT(                                                       \
-            pl_custatevec_status == CUSTATEVEC_STATUS_SUCCESS,                 \
-            Pennylane::LightningGPU::Util::GetCuStateVecErrorString(           \
-                pl_custatevec_status)                                          \
-                .c_str())                                                      \
-    } while (false)
-
-#else
-#define PL_CUSTATEVEC_IS_SUCCESS(err)                                          \
-    do {                                                                       \
-        static_cast<void>(err);                                                \
-    } while (false)
-#endif
 namespace Pennylane::LightningGPU::Util {
-static std::string GetCuStateVecErrorString(const custatevecStatus_t &err) {
+inline std::string GetCuStateVecErrorString(const custatevecStatus_t &err) {
     using namespace std::string_literals;
 
     switch (err) {
@@ -97,5 +74,27 @@ static std::string GetCuStateVecErrorString(const custatevecStatus_t &err) {
                std::to_string(err);
     }
 }
+
+inline void checkCuStateVecStatus(custatevecStatus_t err, const char *file,
+                                  int line, const char *func) {
+    if (err != CUSTATEVEC_STATUS_SUCCESS) {
+        Pennylane::Util::Abort(GetCuStateVecErrorString(err), file, line, func);
+    }
+}
 } // namespace Pennylane::LightningGPU::Util
+
+#ifndef CUDA_UNSAFE
+
+/**
+ * @brief Macro that throws Exception from cuStateVec failure error codes.
+ *
+ * @param err cuStateVec function error-code.
+ */
+#define PL_CUSTATEVEC_IS_SUCCESS(err)                                          \
+    Pennylane::LightningGPU::Util::checkCuStateVecStatus((err), __FILE__,      \
+                                                         __LINE__, __func__)
+
+#else
+#define PL_CUSTATEVEC_IS_SUCCESS(err) static_cast<void>(err)
+#endif
 // LCOV_EXCL_STOP

@@ -95,8 +95,9 @@ jobs:
       - name: Install dependencies
         run: |
           CUDA_PKG_VERSION=${CUDA_VERSION_MAJ}-${CUDA_VERSION_MIN}
-          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
-          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          wget -q -O /tmp/cuda-keyring_1.1-1_all.deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i /tmp/cuda-keyring_1.1-1_all.deb
+          rm -f /tmp/cuda-keyring_1.1-1_all.deb
           sudo apt update
           sudo apt -y install cmake gcc-$GCC_VERSION g++-$GCC_VERSION ninja-build libomp-14-dev \
             openmpi-bin libopenmpi-dev \

@@ -2166,8 +2166,7 @@ class StateVectorCudaMPI final
         //
         // the main loop of index bit swaps
         //
-        constexpr std::size_t nLoops = 2;
-        for (std::size_t loop = 0; loop < nLoops; loop++) {
+        auto execute_swap_batches = [&]() {
             for (uint32_t swapBatchIndex = 0; swapBatchIndex < nSwapBatches;
                  swapBatchIndex++) {
                 // get parameters
@@ -2208,14 +2207,20 @@ class StateVectorCudaMPI final
                 PL_CUDA_IS_SUCCESS(cudaDeviceSynchronize());
                 mpi_manager_.Barrier();
             }
-            if (loop == 0) {
-                std::invoke(functor, this, args...);
-            }
+        };
+        auto sync_and_barrier = [&]() {
             // synchronize all operations on device
             PL_CUDA_IS_SUCCESS(cudaStreamSynchronize(localStream_.get()));
             PL_CUDA_IS_SUCCESS(cudaDeviceSynchronize());
             mpi_manager_.Barrier();
-        }
+        };
+
+        execute_swap_batches();
+        std::invoke(std::forward<F>(functor), this,
+                    std::forward<Args>(args)...);
+        sync_and_barrier();
+        execute_swap_batches();
+        sync_and_barrier();
 
         PL_CUSTATEVEC_IS_SUCCESS(custatevecDistIndexBitSwapSchedulerDestroy(
             handle_.get(), scheduler));

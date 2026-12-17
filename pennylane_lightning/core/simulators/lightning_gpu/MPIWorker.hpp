@@ -16,6 +16,7 @@
 #include <bit>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "MPIManagerGPU.hpp"
@@ -309,7 +310,8 @@ make_shared_mpi_worker(custatevecHandle_t handle, MPIManagerGPU &mpi_manager,
 
     return {svSegSwapWorker,
             [handle, communicator, d_extraWorkspace, d_transferWorkspace,
-             d_subSVsP2P, remoteEvents,
+             d_subSVsP2P = std::move(d_subSVsP2P),
+             remoteEvents = std::move(remoteEvents),
              localEvent](custatevecSVSwapWorkerDescriptor_t worker) {
                 MPIWorkerDeleter()(worker, handle, communicator,
                                    d_extraWorkspace, d_transferWorkspace,
