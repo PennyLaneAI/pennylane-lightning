@@ -18,7 +18,7 @@ on:
       - ready_for_review
     paths-ignore:
       - .github/**
-      - '!.github/actions/set-pennylane-ci-vars/**'
+      - '!.github/actions/set-pennylane-install-test-vars/**'
       - '!.github/workflows/tests_lkcuda_python.yml'
       - pennylane_lightning/core/_version.py
       - pennylane_lightning/core/simulators/lightning_gpu/**
@@ -158,7 +158,7 @@ jobs:
           path: main
           fetch-tags: true
 
-      - uses: ./main/.github/actions/set-pennylane-ci-vars
+      - uses: ./main/.github/actions/set-pennylane-install-test-vars
         with:
           lightning-version: ${{ inputs.lightning-version }}
           pennylane-version: ${{ inputs.pennylane-version }}
