@@ -18,8 +18,6 @@ on:
   push:
     branches:
       - main
-  release:
-    types: [published]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -113,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_kokkos", "lightning_qubit"]
+        pl_backend: ["lightning_kokkos", "lightning_qubit", "lightning_cliffish"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version) }}
         exec_model: ${{ fromJson(needs.set_wheel_build_matrix.outputs.exec_model) }}
         kokkos_version: ${{ fromJson(needs.set_wheel_build_matrix.outputs.kokkos_version) }}
@@ -185,7 +183,7 @@ jobs:
             # Let cibuildwheel resolve the group with the built wheel, not with the test tools.
             unset PIP_GROUP
             python -m pip install --group tests
-            if ${{ matrix.pl_backend == 'lightning_kokkos'}}
+            if ${{ matrix.pl_backend != 'lightning_qubit'}}
             then
               PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
               SKIP_COMPILATION=True python -m pip install --no-deps . -vv
@@ -193,7 +191,13 @@ jobs:
 
           CIBW_TEST_COMMAND: |
             DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
-            pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+            if ${{ matrix.pl_backend == 'lightning_cliffish'}}
+            then
+              # lightning.cliffish runs only under Catalyst: check that the wheel ships its device library
+              python -c "import os, pennylane2 as qp; dev = qp.device('lightning.cliffish', wires=2); assert os.path.isfile(dev.get_c_interface()[1])"
+            else
+              pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+            fi
 
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
 
@@ -231,7 +235,7 @@ jobs:
     strategy:
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_qubit", "lightning_kokkos"]
+        pl_backend: ["lightning_qubit", "lightning_kokkos", "lightning_cliffish"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version) }}
     runs-on: ubuntu-24.04
     permissions:
@@ -246,7 +250,6 @@ jobs:
 
       - uses: actions/download-artifact@v4
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
@@ -257,7 +260,6 @@ jobs:
       - name: Upload wheels to TestPyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''

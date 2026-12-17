@@ -2,6 +2,13 @@
 
 <h3>New features since last release</h3>
 
+- A new backend, `lightning_cliffish`, adds the build, wheel packaging, CI and Catalyst device
+  library for `lightning.cliffish`, a near-Clifford simulator that runs only under
+  `qp.qjit(capture=True)` and has no Python simulation path. It also adds the bit-packed Pauli-word
+  layer, on Kokkos, that the simulator core builds on. The device loads through Catalyst but does
+  not simulate yet: every operation fails with an error.
+  [(#1433)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1433)
+
 - The Lightning-Kokkos simulator now supports simulation of state vectors with 32 or more qubits when using GPU devices.
   [(#1382)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1382)
 
@@ -129,6 +136,16 @@
   builds of `pennylane2` and, where nightly wheels are published (Linux x86_64 and macOS arm64),
   `pennylane-catalyst` even when beta and RC wheels are available.
   [(#1497)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1497)
+
+- Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (adding `-p`/`--pennylane_version`
+  to update `pennylane-version` in the Docker compat workflows automatically, reusing the built
+  artifacts from `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish
+  order, cleaning up generated release notes, and enabling `upload-nightly-rc-release.yml` in
+  `--create_rc`), gated `trigger-catalyst-rc` in `upload-nightly-rc-release.yml` on an active RC
+  branch, removed the redundant `release: [published]` trigger from the individual `wheel_*.yml`
+  workflows (and added Python 3.14 to the ROCm job name), and prevented `docker_linux_x86_64.yml`
+  from updating `latest-*` tags for non-final versions.
+  [(#1496)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1496)
 
 - Merge RC v0.46.0b3 rc to main
   [(#1493)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1493)
