@@ -18,8 +18,6 @@ on:
   push:
     branches:
       - main
-  release:
-    types: [published]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -249,7 +247,6 @@ jobs:
 
       - uses: actions/download-artifact@v4
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
@@ -260,7 +257,6 @@ jobs:
       - name: Upload wheels to TestPyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
