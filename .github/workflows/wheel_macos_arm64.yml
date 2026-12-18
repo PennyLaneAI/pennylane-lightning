@@ -15,8 +15,6 @@ on:
   push:
     branches:
       - main
-  release:
-    types: [published]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -48,6 +46,7 @@ jobs:
     with:
       event_name: ${{ github.event_name }}
       workflow_name: wheel_macos_arm64
+      branch: ${{ inputs.branch }}
 
   mac-wheels-arm64:
     needs: [set_wheel_build_matrix]
@@ -56,7 +55,7 @@ jobs:
       matrix:
         os: [macos-15]
         arch: [arm64]
-        pl_backend: ["lightning_kokkos", "lightning_qubit"]
+        pl_backend: ["lightning_kokkos", "lightning_qubit", "lightning_cliffish"]
         cibw_build: ${{fromJson(needs.set_wheel_build_matrix.outputs.python_version)}}
     timeout-minutes: 30
     name: macos-latest::arm64 - ${{ matrix.pl_backend }} (Python ${{ fromJson('{ "cp312-*":"3.12", "cp313-*":"3.13", "cp314-*":"3.14" }')[matrix.cibw_build] }})
@@ -97,21 +96,31 @@ jobs:
           # KMP_DUPLICATE_LIB_OK=TRUE is not a safe workaround. -DENABLE_OPENMP=OFF stops setup.py
           # from picking up a Homebrew libomp on the runner. Users who want OpenMP on macOS can
           # build from source (see doc/lightning_qubit/installation.rst).
-          # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
           CIBW_ENVIRONMENT: |
-            PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/" \
             CMAKE_ARGS="-DCMAKE_CXX_COMPILER_TARGET=arm64-apple-macos11 -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_BUILD_TYPE=Release -DENABLE_OPENMP=OFF"
 
+          CIBW_TEST_ENVIRONMENT: >-
+            PIP_EXTRA_INDEX_URL=https://test.pypi.org/simple/
+            PIP_GROUP="${{ needs.set_wheel_build_matrix.outputs.group }}"
+
           CIBW_BEFORE_TEST: |
+            # Let cibuildwheel resolve the group with the built wheel, not with the test tools.
+            unset PIP_GROUP
             python -m pip install --group tests
-            if ${{ matrix.pl_backend == 'lightning_kokkos'}}
+            if ${{ matrix.pl_backend != 'lightning_qubit'}}
             then
               PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-              SKIP_COMPILATION=True python -m pip install . -vv
+              SKIP_COMPILATION=True python -m pip install --no-deps . -vv
             fi
           CIBW_TEST_COMMAND: |
             DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
-            pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+            if ${{ matrix.pl_backend == 'lightning_cliffish'}}
+            then
+              # lightning.cliffish runs only under Catalyst: check that the wheel ships its device library
+              python -c "import os, pennylane2 as qp; dev = qp.device('lightning.cliffish', wires=2); assert os.path.isfile(dev.get_c_interface()[1])"
+            else
+              pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+            fi
 
           CIBW_BUILD_VERBOSITY: 3
 
@@ -150,6 +159,8 @@ jobs:
     strategy:
       matrix:
         arch: [arm64]
+        # TODO : Add lightning_cliffish back when it is released, currently it is not available on PyPI. Uncomment and remove the line below after merging cliffish-hybdrid branch onto main.
+        # pl_backend: ["lightning_qubit", "lightning_kokkos", "lightning_cliffish"]
         pl_backend: ["lightning_qubit", "lightning_kokkos"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version) }}
     runs-on: ubuntu-24.04
@@ -165,7 +176,6 @@ jobs:
 
       - uses: actions/download-artifact@v4
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.ref == 'refs/heads/main' || 
           steps.rc_build.outputs.match != ''
@@ -176,7 +186,6 @@ jobs:
       - name: Upload wheels to TestPyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.ref == 'refs/heads/main' || 
           steps.rc_build.outputs.match != ''
