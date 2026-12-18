@@ -391,17 +391,20 @@ auto allocateAlignedArray(std::size_t size, const nb::object &dtype,
     auto memory_model = bestCPUMemoryModel();
 
     // Convert dtype to string representation
-    std::string dtype_str = nb::cast<std::string>(dtype.attr("name"));
+    auto dtype_str = nb::cast<std::string>(dtype.attr("name"));
 
     if (dtype_str == "complex64") {
         return nb::cast(
             alignedArray<std::complex<float>>(memory_model, size, zeroInit));
-    } else if (dtype_str == "complex128") {
+    }
+    if (dtype_str == "complex128") {
         return nb::cast(
             alignedArray<std::complex<double>>(memory_model, size, zeroInit));
-    } else if (dtype_str == "float32") {
+    }
+    if (dtype_str == "float32") {
         return nb::cast(alignedArray<float>(memory_model, size, zeroInit));
-    } else if (dtype_str == "float64") {
+    }
+    if (dtype_str == "float64") {
         return nb::cast(alignedArray<double>(memory_model, size, zeroInit));
     }
 
@@ -448,7 +451,7 @@ void registerBackendAgnosticObservables(nb::module_ &m) {
     using TensorProdObsT = TensorProdObs<StateT>;
     using HamiltonianT = Hamiltonian<StateT>;
 
-    const std::string prefix = "";
+    const std::string prefix;
 
     using ObsPtr = std::shared_ptr<ObservableT>;
 
@@ -917,7 +920,7 @@ template <class StateT> void lightningClassBindings(nb::module_ &m) {
     using MeasurementsT = Measurements<StateT>;
     using ObservableT = Observable<StateT>;
 
-    const std::string prefix = "";
+    const std::string prefix;
 
     /* Measurements class */
     class_name = prefix + "MeasurementsC" + bitsize;

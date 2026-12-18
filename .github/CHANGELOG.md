@@ -47,6 +47,10 @@
 
 <h3>Breaking changes 💔</h3>
 
+- The single-argument `StateVectorKokkos` constructors (`num_qubits` and `hostdata_`) are now
+  `explicit`, disallowing implicit conversions from `std::size_t` or `std::vector`.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
 - Lightning now requires PennyLane2 and registers its devices under `pennylane2.plugins`. Use
   `import pennylane2 as qp` and `pl2-device-test`. Lightning package names and versions are
   unchanged; this release does not support PennyLane Classic.
@@ -81,6 +85,10 @@
   [(#1412)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1412)
 
 <h3>Bug fixes 🐛</h3>
+
+- Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
+  values from an already moved-from vector and left them empty.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - The Linux and macOS wheels are now Release builds, and the Linux Lightning-Qubit wheels include the
   OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`), which also makes the wheels smaller.
@@ -138,6 +146,11 @@
   [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
 
 <h3>Internal changes ⚙️</h3>
+
+- Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
+  headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
+  Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
 - Kept `main` CI, wheel tests, `latest` Docker images and documentation previews on development
   builds of `pennylane2` and, where nightly wheels are published (Linux x86_64 and macOS arm64),

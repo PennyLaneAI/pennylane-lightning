@@ -19,6 +19,7 @@
 #pragma once
 
 #include <Kokkos_Core.hpp>
+#include <utility>
 
 #include "Error.hpp"
 #include "UtilKokkos.hpp"
@@ -79,11 +80,11 @@ template <class PrecisionT> struct SparseMV_KokkosFunctor {
     KokkosSizeTVector indptr;
 
     SparseMV_KokkosFunctor(KokkosVector x_, KokkosVector y_,
-                           const KokkosVector data_,
-                           const KokkosSizeTVector indices_,
-                           const KokkosSizeTVector indptr_) {
-        x = x_;
-        y = y_;
+                           const KokkosVector &data_,
+                           const KokkosSizeTVector &indices_,
+                           const KokkosSizeTVector &indptr_) {
+        x = std::move(x_);
+        y = std::move(y_);
         data = data_;
         indices = indices_;
         indptr = indptr_;

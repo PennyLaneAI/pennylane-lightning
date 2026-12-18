@@ -96,7 +96,7 @@ inline auto bestCPUMemoryModel() -> CPUMemoryModel {
  * @tparam T Data type
  */
 template <class T>
-constexpr inline auto getAlignment(CPUMemoryModel memory_model) -> uint32_t {
+constexpr auto getAlignment(CPUMemoryModel memory_model) -> uint32_t {
     switch (memory_model) {
     case CPUMemoryModel::Aligned256:
         return BitWidth::b32;

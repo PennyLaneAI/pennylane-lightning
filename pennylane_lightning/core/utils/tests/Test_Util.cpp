@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #include <cmath>
+#include <numbers>
 #include <random>
 #include <unordered_set>
 #include <vector>
@@ -360,8 +361,8 @@ TEMPLATE_TEST_CASE("Util::computePurityFromParts", "[Util][DensityMatrix]",
 
     SECTION("Single part corresponding to pure state |+>") {
         // |+> = (|0> + |1>)/sqrt(2)
-        const PrecisionT inv_sqrt2 =
-            static_cast<PrecisionT>(1.0 / std::sqrt(2.0));
+        const auto inv_sqrt2 =
+            static_cast<PrecisionT>(1.0 / std::numbers::sqrt2);
         std::vector<std::vector<ComplexT>> released_parts = {
             {ComplexT{inv_sqrt2, 0.0}, ComplexT{inv_sqrt2, 0.0}}};
         PrecisionT purity = computePurityFromParts(released_parts);
@@ -371,8 +372,8 @@ TEMPLATE_TEST_CASE("Util::computePurityFromParts", "[Util][DensityMatrix]",
     SECTION("Two parts with mixed state") {
         // released_parts = [[1/sqrt(2), 0], [0, 1/sqrt(2)]]
         // corresponds to ρ = (|0><0| + |1><1|)/2 = I/2
-        const PrecisionT inv_sqrt2 =
-            static_cast<PrecisionT>(1.0 / std::sqrt(2.0));
+        const auto inv_sqrt2 =
+            static_cast<PrecisionT>(1.0 / std::numbers::sqrt2);
         std::vector<std::vector<ComplexT>> released_parts = {
             {ComplexT{inv_sqrt2, 0.0}, ComplexT{0.0, 0.0}},
             {ComplexT{0.0, 0.0}, ComplexT{inv_sqrt2, 0.0}}};

@@ -8,12 +8,23 @@ on:
       - ready_for_review
     paths:
       - .github/workflows/tidy.yml
+      - CMakeLists.txt
+      - cmake/**
+      - pyproject.toml
+      - pennylane_lightning/.clang-tidy
       - pennylane_lightning/core/**
       - '!pennylane_lightning/core/simulators/lightning_gpu/**'
-      - '!pennylane_lightning/core/simulators/lightning_kokkos/**'
   push:
     branches:
       - main
+    paths:
+      - .github/workflows/tidy.yml
+      - CMakeLists.txt
+      - cmake/**
+      - pyproject.toml
+      - pennylane_lightning/.clang-tidy
+      - pennylane_lightning/core/**
+      - '!pennylane_lightning/core/simulators/lightning_gpu/**'
 
 env:
   GCC_VERSION: 13
@@ -28,10 +39,11 @@ permissions:
 jobs:
 
   tidy-cpp:
-    if: github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     strategy:
+      fail-fast: false
       matrix:
-        pl_backend: ["lightning_qubit"]
+        pl_backend: ["lightning_qubit", "lightning_kokkos"]
 
     name: Tidy (C++)
     runs-on: ubuntu-24.04
