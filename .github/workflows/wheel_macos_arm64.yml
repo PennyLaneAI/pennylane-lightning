@@ -46,6 +46,7 @@ jobs:
     with:
       event_name: ${{ github.event_name }}
       workflow_name: wheel_macos_arm64
+      branch: ${{ inputs.branch }}
 
   mac-wheels-arm64:
     needs: [set_wheel_build_matrix]
@@ -95,17 +96,21 @@ jobs:
           # KMP_DUPLICATE_LIB_OK=TRUE is not a safe workaround. -DENABLE_OPENMP=OFF stops setup.py
           # from picking up a Homebrew libomp on the runner. Users who want OpenMP on macOS can
           # build from source (see doc/lightning_qubit/installation.rst).
-          # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
           CIBW_ENVIRONMENT: |
-            PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/" \
             CMAKE_ARGS="-DCMAKE_CXX_COMPILER_TARGET=arm64-apple-macos11 -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_BUILD_TYPE=Release -DENABLE_OPENMP=OFF"
 
+          CIBW_TEST_ENVIRONMENT: >-
+            PIP_EXTRA_INDEX_URL=https://test.pypi.org/simple/
+            PIP_GROUP="${{ needs.set_wheel_build_matrix.outputs.group }}"
+
           CIBW_BEFORE_TEST: |
+            # Let cibuildwheel resolve the group with the built wheel, not with the test tools.
+            unset PIP_GROUP
             python -m pip install --group tests
             if ${{ matrix.pl_backend != 'lightning_qubit'}}
             then
               PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-              SKIP_COMPILATION=True python -m pip install . -vv
+              SKIP_COMPILATION=True python -m pip install --no-deps . -vv
             fi
           CIBW_TEST_COMMAND: |
             DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`

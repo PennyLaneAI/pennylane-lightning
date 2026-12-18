@@ -46,6 +46,7 @@ jobs:
     with:
       event_name: ${{ github.event_name }}
       workflow_name: wheel_linux_x86_64
+      branch: ${{ inputs.branch }}
 
   build_dependencies:
     needs: [set_wheel_build_matrix]
@@ -171,17 +172,21 @@ jobs:
             source /opt/rh/gcc-toolset-13/enable -y
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
-          # Resolve pennylane2 dev builds from TestPyPI until published on PyPI.
+          CIBW_TEST_ENVIRONMENT: >-
+            PIP_EXTRA_INDEX_URL=https://test.pypi.org/simple/
+            PIP_GROUP="${{ needs.set_wheel_build_matrix.outputs.group }}"
+
           CIBW_ENVIRONMENT: |
-            PIP_EXTRA_INDEX_URL="https://test.pypi.org/simple/" \
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH" CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_BUILD_TYPE=Release' }}"
 
           CIBW_BEFORE_TEST: |
+            # Let cibuildwheel resolve the group with the built wheel, not with the test tools.
+            unset PIP_GROUP
             python -m pip install --group tests
             if ${{ matrix.pl_backend != 'lightning_qubit'}}
             then
               PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-              SKIP_COMPILATION=True python -m pip install . -vv
+              SKIP_COMPILATION=True python -m pip install --no-deps . -vv
             fi
 
           CIBW_TEST_COMMAND: |
