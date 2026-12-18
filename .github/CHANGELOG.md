@@ -132,6 +132,11 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Updated `test_empty_measurements` in `mpitests/test_adjoint_jacobian.py` to test empty tape
+  measurements directly via `dev.compute_derivatives` instead of calling `qp.grad` with no
+  arguments, matching PennyLane2's JAX-only `qp.grad` interface.
+  [(#1499)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1499)
+
 - Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (adding `-p`/`--pennylane_version`
   to update `pennylane-version` in the Docker compat workflows automatically, reusing the built
   artifacts from `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish
