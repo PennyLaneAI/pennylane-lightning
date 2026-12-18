@@ -56,6 +56,8 @@ class MPIManagerGPU final : public MPIManager {
         {cppTypeToString<signed char>(), MPI_SIGNED_CHAR},
         {cppTypeToString<unsigned char>(), MPI_UNSIGNED_CHAR},
         {cppTypeToString<wchar_t>(), MPI_WCHAR},
+        // Fundamental C++ integer types are registered for MPI type dispatch.
+        // NOLINTBEGIN(google-runtime-int)
         {cppTypeToString<short>(), MPI_SHORT},
         {cppTypeToString<unsigned short>(), MPI_UNSIGNED_SHORT},
         {cppTypeToString<int>(), MPI_INT},
@@ -63,6 +65,7 @@ class MPIManagerGPU final : public MPIManager {
         {cppTypeToString<long>(), MPI_LONG},
         {cppTypeToString<unsigned long>(), MPI_UNSIGNED_LONG},
         {cppTypeToString<long long>(), MPI_LONG_LONG_INT},
+        // NOLINTEND(google-runtime-int)
         {cppTypeToString<float>(), MPI_FLOAT},
         {cppTypeToString<double>(), MPI_DOUBLE},
         {cppTypeToString<long double>(), MPI_LONG_DOUBLE},
@@ -155,13 +158,14 @@ class MPIManagerGPU final : public MPIManager {
      * @param key Rank assignment control.
      * @return new MPIManager object.
      */
-    auto split(std::size_t color, std::size_t key) -> MPIManagerGPU {
+    auto split(std::size_t color, std::size_t key) const -> MPIManagerGPU {
         MPI_Comm newcomm;
         int colorInt = static_cast<int>(color);
         int keyInt = static_cast<int>(key);
         PL_MPI_IS_SUCCESS(
             MPI_Comm_split(this->getComm(), colorInt, keyInt, &newcomm));
-        return MPIManagerGPU(newcomm);
+        MPIManagerGPU split_manager(newcomm);
+        return split_manager;
     }
 };
 } // namespace Pennylane::LightningGPU::Util

@@ -212,10 +212,11 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::Hamiltonian_expval",
         std::vector<ComplexT> matrix(matrix_dim * matrix_dim);
 
         for (std::size_t i = 0; i < matrix.size(); i++) {
-            if (i % matrix_dim == i / matrix_dim)
+            if (i % matrix_dim == i / matrix_dim) {
                 matrix[i] = ComplexT{1, 0};
-            else
+            } else {
                 matrix[i] = ComplexT{0, 0};
+            }
         }
 
         auto results = m.expval(matrix, wires);
@@ -328,8 +329,8 @@ TEMPLATE_TEST_CASE("StateVectorCudaManaged::Hamiltonian_expval_Sparse",
                    "[StateVectorCudaManaged_Expval]", float, double) {
     using StateVectorT = StateVectorCudaManaged<TestType>;
     using ComplexT = StateVectorT::ComplexT;
-    using IdxT = typename std::conditional<std::is_same<TestType, float>::value,
-                                           int32_t, int64_t>::type;
+    using IdxT =
+        std::conditional_t<std::is_same_v<TestType, float>, int32_t, int64_t>;
 
     SECTION("Sparse expval") {
         std::vector<ComplexT> init_state{{0.0, 0.0}, {0.0, 0.1}, {0.1, 0.1},

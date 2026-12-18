@@ -48,8 +48,9 @@ template <class GPUDataT, class DevTagT = int> class DataBuffer {
      */
     using type = GPUDataT;
 
-    DataBuffer(std::size_t length, int device_id = 0,
-               cudaStream_t stream_id = 0, bool alloc_memory = true)
+    explicit DataBuffer(std::size_t length, int device_id = 0,
+                        cudaStream_t stream_id = nullptr,
+                        bool alloc_memory = true)
         : length_{length}, dev_tag_{device_id, stream_id},
           gpu_buffer_{nullptr} {
         if (alloc_memory && (length > 0)) {
@@ -84,6 +85,8 @@ template <class GPUDataT, class DevTagT = int> class DataBuffer {
 
     // Buffer should never be default initialized
     DataBuffer() = delete;
+    DataBuffer(const DataBuffer &other) = delete;
+    DataBuffer(DataBuffer &&other) = delete;
 
     DataBuffer &operator=(const DataBuffer &other) {
         if (this != &other) {
@@ -102,6 +105,8 @@ template <class GPUDataT, class DevTagT = int> class DataBuffer {
         return *this;
     }
 
+    // May allocate on the current device and throw.
+    // NOLINTNEXTLINE(hicpp-noexcept-move,performance-noexcept-move-constructor)
     DataBuffer &operator=(DataBuffer &&other) {
         if (this != &other) {
             int local_dev_id = -1;
@@ -146,21 +151,25 @@ template <class GPUDataT, class DevTagT = int> class DataBuffer {
     }
 
     auto getData() -> GPUDataT * { return gpu_buffer_; }
-    auto getData() const -> const GPUDataT * { return gpu_buffer_; }
-    auto getLength() const { return length_; }
+    [[nodiscard]] auto getData() const -> const GPUDataT * {
+        return gpu_buffer_;
+    }
+    [[nodiscard]] auto getLength() const { return length_; }
 
     /**
      * @brief Get the CUDA stream for the given object.
      *
      * @return const cudaStream_t&
      */
-    inline auto getStream() const -> cudaStream_t {
+    [[nodiscard]] auto getStream() const -> cudaStream_t {
         return dev_tag_.getStreamID();
     }
 
-    inline auto getDevice() const -> int { return dev_tag_.getDeviceID(); }
+    [[nodiscard]] auto getDevice() const -> int {
+        return dev_tag_.getDeviceID();
+    }
 
-    inline auto getDevTag() const -> const DevTag<DevTagT> & {
+    [[nodiscard]] auto getDevTag() const -> const DevTag<DevTagT> & {
         return dev_tag_;
     }
 
@@ -287,8 +296,8 @@ template <class GPUDataT, class DevTagT = int> class DataBuffer {
      *
      */
     template <class HostDataT = GPUDataT>
-    inline void CopyGpuDataToHost(HostDataT *host_out, std::size_t length,
-                                  bool async = false) const {
+    void CopyGpuDataToHost(HostDataT *host_out, std::size_t length,
+                           bool async = false) const {
         PL_ABORT_IF_NOT(
             (getLength() * sizeof(GPUDataT)) == (length * sizeof(HostDataT)),
             "Sizes do not match for host & GPU data. Please ensure the source "

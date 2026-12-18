@@ -156,6 +156,7 @@ class Measurements final
      */
     auto probs() -> std::vector<PrecisionT> {
         std::vector<std::size_t> wires;
+        wires.reserve(this->_statevector.getNumQubits());
         for (std::size_t i = 0; i < this->_statevector.getNumQubits(); i++) {
             wires.push_back(i);
         }
@@ -257,9 +258,10 @@ class Measurements final
             this->_statevector.getDataBuffer().getDevTag().getStreamID()));
 
         // allocate external workspace if necessary
-        if (extraWorkspaceSizeInBytes > 0)
+        if (extraWorkspaceSizeInBytes > 0) {
             PL_CUDA_IS_SUCCESS(
                 cudaMalloc(&extraWorkspace, extraWorkspaceSizeInBytes));
+        }
 
         // sample preprocess
         PL_CUSTATEVEC_IS_SUCCESS(custatevecSamplerPreprocess(
@@ -283,7 +285,7 @@ class Measurements final
         for (std::size_t i = 0; i < num_samples; i++) {
             auto idx = bitStrings[i];
             // If cached, retrieve sample from cache
-            if (cache.count(idx) != 0) {
+            if (cache.contains(idx)) {
                 std::size_t cache_id = cache[idx];
                 auto it_temp = samples.begin() + cache_id * num_qubits;
                 std::copy(it_temp, it_temp + num_qubits,
@@ -293,14 +295,15 @@ class Measurements final
             else {
                 for (std::size_t j = 0; j < num_qubits; j++) {
                     samples[i * num_qubits + (num_qubits - 1 - j)] =
-                        (idx >> j) & 1U;
+                        (static_cast<std::size_t>(idx) >> j) & 1U;
                 }
                 cache[idx] = i;
             }
         }
 
-        if (extraWorkspaceSizeInBytes > 0)
+        if (extraWorkspaceSizeInBytes > 0) {
             PL_CUDA_IS_SUCCESS(cudaFree(extraWorkspace));
+        }
 
         return samples;
     }
@@ -381,6 +384,7 @@ class Measurements final
             "The lengths of the list of operations and wires do not match.");
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 expval(operations_list[index], wires_list[index]));
@@ -449,7 +453,7 @@ class Measurements final
     auto expval(const std::vector<std::string> &pauli_words,
                 const std::vector<std::vector<std::size_t>> &target_wires,
                 const std::complex<PrecisionT> *coeffs) -> PrecisionT {
-        uint32_t nIndexBits =
+        auto nIndexBits =
             static_cast<uint32_t>(this->_statevector.getNumQubits());
         cudaDataType_t data_type;
 
@@ -469,7 +473,7 @@ class Measurements final
 
         std::vector<custatevecPauli_t *> pauliOps_ptr;
 
-        for (auto &p_word : pauli_words) {
+        for (const auto &p_word : pauli_words) {
             pauliOps.push_back(cuUtil::pauliStringToEnum(p_word));
             pauliOps_ptr.push_back((*pauliOps.rbegin()).data());
         }
@@ -478,7 +482,7 @@ class Measurements final
         std::vector<int32_t *> basisBits_ptr;
         std::vector<uint32_t> n_basisBits;
 
-        for (auto &wires : target_wires) {
+        for (const auto &wires : target_wires) {
             std::vector<int32_t> wiresInt(wires.size());
             std::transform(wires.begin(), wires.end(), wiresInt.begin(),
                            [&](std::size_t x) {
@@ -546,7 +550,7 @@ class Measurements final
                             device_id, stream_id, ob_sv.getCublasCaller())
                 .x;
 
-        const PrecisionT squared_mean = static_cast<PrecisionT>(std::pow(
+        const auto squared_mean = static_cast<PrecisionT>(std::pow(
             innerProdC_CUDA(this->_statevector.getData(), ob_sv.getData(),
                             this->_statevector.getLength(), device_id,
                             stream_id, this->_statevector.getCublasCaller())
@@ -576,7 +580,7 @@ class Measurements final
                             device_id, stream_id, ob_sv.getCublasCaller())
                 .x;
 
-        const PrecisionT squared_mean = static_cast<PrecisionT>(std::pow(
+        const auto squared_mean = static_cast<PrecisionT>(std::pow(
             innerProdC_CUDA(this->_statevector.getData(), ob_sv.getData(),
                             this->_statevector.getLength(), device_id,
                             stream_id, this->_statevector.getCublasCaller())
@@ -606,7 +610,7 @@ class Measurements final
                             device_id, stream_id, ob_sv.getCublasCaller())
                 .x;
 
-        const PrecisionT squared_mean = static_cast<PrecisionT>(std::pow(
+        const auto squared_mean = static_cast<PrecisionT>(std::pow(
             innerProdC_CUDA(this->_statevector.getData(), ob_sv.getData(),
                             this->_statevector.getLength(), device_id,
                             stream_id, this->_statevector.getCublasCaller())
@@ -635,6 +639,7 @@ class Measurements final
 
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 var(operations_list[index], wires_list[index]));
@@ -686,7 +691,7 @@ class Measurements final
                             device_id, stream_id, ob_sv.getCublasCaller())
                 .x;
 
-        const PrecisionT squared_mean = static_cast<PrecisionT>(std::pow(
+        const auto squared_mean = static_cast<PrecisionT>(std::pow(
             innerProdC_CUDA(this->_statevector.getData(), ob_sv.getData(),
                             this->_statevector.getLength(), device_id,
                             stream_id, this->_statevector.getCublasCaller())
@@ -735,7 +740,7 @@ class Measurements final
         if (!gate_cache_.gateExists(obsName, par[0]) && gate_matrix.empty()) {
             std::string message =
                 "Currently unsupported observable: " + obsName;
-            throw LightningException(message.c_str());
+            throw LightningException(message);
         }
         return this->getExpectationValueDeviceMatrix_(
             gate_cache_.get_gate_device_ptr(obsName, par[0]), local_wires);
@@ -755,7 +760,7 @@ class Measurements final
 
         if (gate_matrix.empty()) {
             std::string message = "Currently unsupported observable";
-            throw LightningException(message.c_str());
+            throw LightningException(message);
         }
 
         // Wire order reversed to match expected custatevec wire ordering for
@@ -848,8 +853,9 @@ class Measurements final
             this->_statevector.getDataBuffer().getDevTag().getStreamID()));
 
         // LCOV_EXCL_START
-        if (extraWorkspaceSizeInBytes)
+        if (extraWorkspaceSizeInBytes > 0) {
             PL_CUDA_IS_SUCCESS(cudaFree(extraWorkspace));
+        }
         // LCOV_EXCL_STOP
 
         return static_cast<PrecisionT>(expect.x);

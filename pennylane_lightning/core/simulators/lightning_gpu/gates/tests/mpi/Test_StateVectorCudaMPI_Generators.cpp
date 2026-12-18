@@ -31,7 +31,7 @@ using namespace Pennylane::LightningGPU::MPI;
 // NOTE: the scaling factors are implicitly included in the Adjoint Jacobian
 // evaluation, so excluded from the matrices here.
 
-#define num_qubits 8
+constexpr std::size_t num_qubits = 8;
 #define lsb_1qbit {0}
 #define msb_1qbit {num_qubits - 1}
 
@@ -60,8 +60,8 @@ using namespace Pennylane::LightningGPU::MPI;
             std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) -  \
             1;                                                                 \
         std::size_t nLocalIndexBits = (NUM_QUBITS) - nGlobalIndexBits;         \
-        std::size_t subSvLength = 1 << nLocalIndexBits;                        \
-        std::size_t svLength = 1 << (NUM_QUBITS);                              \
+        std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;           \
+        std::size_t svLength = std::size_t{1} << (NUM_QUBITS);                 \
         mpi_manager.Barrier();                                                 \
         std::vector<cp_t> expected_sv(svLength);                               \
         std::vector<cp_t> local_state(subSvLength);                            \

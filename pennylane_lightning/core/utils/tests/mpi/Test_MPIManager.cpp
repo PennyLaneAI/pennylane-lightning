@@ -81,6 +81,7 @@ TEST_CASE("MPIManager special member functions", "[MPIManager]") {
         auto owned_comm = mpi_manager.split(0, mpi_manager.getRank());
         MPI_Comm source_comm = owned_comm.getComm();
 
+        // NOLINTNEXTLINE(clang-diagnostic-self-assign-overloaded): under test
         auto &self_ref = (owned_comm = owned_comm);
 
         REQUIRE(&self_ref == &owned_comm);
@@ -100,6 +101,7 @@ TEST_CASE("MPIManager special member functions", "[MPIManager]") {
 
         MPIManager moved_manager(std::move(owned_comm));
 
+        // NOLINTNEXTLINE(*-invalid-access-moved,bugprone-use-after-move)
         CHECK(owned_comm.getComm() == MPI_COMM_NULL);
         CHECK(moved_manager.getRank() == mpi_manager.getRank());
         CHECK(moved_manager.getSize() == mpi_manager.getSize());
@@ -117,6 +119,7 @@ TEST_CASE("MPIManager special member functions", "[MPIManager]") {
 
         assigned_manager = std::move(owned_comm);
 
+        // NOLINTNEXTLINE(*-invalid-access-moved,bugprone-use-after-move)
         CHECK(owned_comm.getComm() == MPI_COMM_NULL);
         CHECK(assigned_manager.getRank() == mpi_manager.getRank());
         CHECK(assigned_manager.getSize() == mpi_manager.getSize());
