@@ -47,6 +47,7 @@ jobs:
     with:
       event_name: ${{ github.event_name }}
       workflow_name: wheel_win_x86_64
+      branch: ${{ inputs.branch }}
 
   build_dependencies:
     needs: [set_wheel_build_matrix]
@@ -197,12 +198,10 @@ jobs:
           python -m ensurepip --upgrade
           python -m pip install setuptools
           python -m pip install --group tests
-          pushd wheelhouse
-          $wheels = Get-ChildItem "./" -Filter *.whl
-          foreach ($i in $wheels){
-            python -m pip install --extra-index-url https://test.pypi.org/simple/ $i.Name
+          $env:PIP_GROUP = "${{ needs.set_wheel_build_matrix.outputs.group }}"
+          foreach ($wheel in Get-ChildItem ./wheelhouse -Filter *.whl) {
+            python -m pip install --extra-index-url https://test.pypi.org/simple/ $wheel.FullName
           }
-          popd
           $DEVICENAME=(echo ${{ matrix.pl_backend }} | %{$_ -replace "_","."})
           pl2-device-test --device=$DEVICENAME --skip-ops -x --tb=short
 

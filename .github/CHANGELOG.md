@@ -9,6 +9,13 @@
   not simulate yet: every operation fails with an error.
   [(#1433)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1433)
 
+  The `lightning.cliffish` simulator core: an Aaronson-Gottesman tableau engine on Kokkos, the
+  buffered program of ops as received, and a planner that expands Clifford gates into Pauli
+  rotations and runs them on the tableau. The core samples shots, counts outcomes, gives exact
+  probabilities, and gives exact or shot-based expectation values and variances of Pauli sums.
+  Non-Clifford operations fail with an error. The Catalyst device does not use the core yet.
+  [(#1436)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1436)
+
 - The Lightning-Kokkos simulator now supports simulation of state vectors with 32 or more qubits when using GPU devices.
   [(#1382)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1382)
 
@@ -144,6 +151,14 @@
   headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
   Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
   [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
+- Kept `main` CI, wheel tests, `latest` Docker images and documentation previews on development
+  builds of `pennylane2` and, where nightly wheels are published (Linux x86_64 and macOS arm64),
+  `pennylane-catalyst` even when beta and RC wheels are available.
+  [(#1497)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1497)
+
+- Fixed `test_empty_measurements` in `mpitests/test_adjoint_jacobian.py` for JAX-only `qp.grad`.
+  [(#1499)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1499)
 
 - Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (adding `-p`/`--pennylane_version`
   to update `pennylane-version` in the Docker compat workflows automatically, reusing the built
