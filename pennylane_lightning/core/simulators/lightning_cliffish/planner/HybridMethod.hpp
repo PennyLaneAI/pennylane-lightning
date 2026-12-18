@@ -31,10 +31,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <random>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -140,7 +142,10 @@ inline auto parseRecompression(const std::string &name)
 }
 
 struct HybridOptions {
-    /// The largest dense register; a program that needs more fails.
+    /// The largest dense register; a program that needs more fails. Gates
+    /// run in place; adding or dropping a qubit briefly holds 1.5 copies of
+    /// the register, a dense check 2, and an output up to 3 (the register,
+    /// its clone, and the outcome table on the device plus its host copy).
     std::size_t max_dense_qubits{24};
     /// The re-compression policy, or empty to choose it by a dry run of
     /// each policy per window ("auto"), which costs about three extra
@@ -422,16 +427,21 @@ class HybridMethod {
 
     [[nodiscard]] auto overflowMessage(std::size_t needed) const
         -> std::string {
-        const double gib = 16.0 * std::ldexp(1.0, static_cast<int>(needed)) /
+        const double gib = 3.0 * 16.0 *
+                           std::ldexp(1.0, static_cast<int>(needed)) /
                            std::ldexp(1.0, 30);
-        return "lightning.cliffish needs a dense register of " +
-               std::to_string(needed) +
-               " qubits for this program, more than max_dense_qubits = " +
-               std::to_string(options_.max_dense_qubits) +
-               ". The program carries more non-Clifford magic than the "
-               "hybrid method can hold. Run it on lightning.qubit or "
-               "lightning.kokkos instead, or raise max_dense_qubits if " +
-               std::to_string(gib) + " GiB of amplitudes fit in memory.";
+        std::ostringstream message;
+        message << std::setprecision(3)
+                << "lightning.cliffish needs a dense register of " << needed
+                << " qubits for this program, more than max_dense_qubits = "
+                << options_.max_dense_qubits
+                << ". The program carries more non-Clifford magic than the "
+                   "hybrid method can hold. Run it on lightning.qubit or "
+                   "lightning.kokkos instead, or raise max_dense_qubits if "
+                << gib
+                << " GiB fit in memory: outputs hold up to three copies of "
+                   "the register.";
+        return message.str();
     }
 
     void promote(std::size_t slot) {

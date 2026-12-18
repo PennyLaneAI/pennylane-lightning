@@ -42,7 +42,8 @@ class LightningCliffish(Device):
         wires (int, Iterable[Number, str]): number of wires to initialize the device
             with, or iterable that contains unique labels for the wires
         max_dense_qubits (int): the largest dense register, in qubits. A register of
-            n qubits holds 2^n complex amplitudes.
+            n qubits holds 2^n complex amplitudes of 16 bytes each, and outputs hold up
+            to three copies of it: 0.75 GiB at the default of 24.
         recompression (str): how the register shrinks without reading amplitudes.
             ``"t2"`` (default) fuses rotations at any angle about one axis of a
             freshly promoted qubit, and demotes it once their sum is a Clifford angle;
