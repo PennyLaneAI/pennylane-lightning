@@ -107,15 +107,12 @@ class TestAdjointJacobian:  # pylint: disable=too-many-public-methods
             dev.compute_derivatives(qs, config)
 
     def test_empty_measurements(self, dev):
-        """Test that a QNode with no arguments has an empty gradient."""
+        """Tests if an empty array is returned when the measurements of the tape is empty."""
 
-        def circuit():
-            qp.RX(0.4, wires=[0])
-            return qp.expval(qp.PauliZ(0))
+        qs = QuantumScript([qp.RX(0.4, wires=[0])], [])
+        config = ExecutionConfig(gradient_method="adjoint")
 
-        result = QNode(circuit, dev, diff_method="adjoint")
-
-        jac = qp.grad(result)()
+        jac = dev.compute_derivatives(qs, config)
 
         assert len(jac) == 0
 
