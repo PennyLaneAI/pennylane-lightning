@@ -15,8 +15,6 @@ on:
   push:
     branches:
       - main
-  release:
-    types: [published]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -119,17 +117,13 @@ jobs:
           regex: '^v[0-9]+\.[0-9]+\.[0-9]+[-_]rc$'
 
       - uses: actions/download-artifact@v4
-        if: |
-          github.event_name == 'release' || 
-          steps.rc_build.outputs.match != ''
+        if: steps.rc_build.outputs.match != ''
         with:
           name: pure-python-wheels-${{ matrix.pl_backend }}.zip
           path: dist
 
       - name: Upload wheels to TestPyPI
-        if: |
-          github.event_name == 'release' || 
-          steps.rc_build.outputs.match != ''
+        if: steps.rc_build.outputs.match != ''
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
