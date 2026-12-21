@@ -146,8 +146,28 @@ jobs:
       skip_upload: true
 
   upload-to-testpypi:
-    needs: [build-linux-aarch64-cuda, build-linux-x86_64, build-linux-x86_64-cuda, build-linux-aarch64, build-macos-arm64, build-windows-x86_64, build-linux-x86_64_rocm, build-noarch]
-    if: ${{ always() && !cancelled() && contains(needs.*.result, 'success') }}
+    needs:
+      - setup-rc
+      - build-linux-aarch64-cuda
+      - build-linux-x86_64
+      - build-linux-x86_64-cuda
+      - build-linux-aarch64
+      - build-macos-arm64
+      - build-windows-x86_64
+      - build-linux-x86_64_rocm
+      - build-noarch
+    if: >-
+      ${{ always() && !cancelled() &&
+      needs.setup-rc.result == 'success' &&
+      needs.setup-rc.outputs.branch_exists == 'true' &&
+      (needs.build-linux-aarch64-cuda.result == 'success' ||
+      needs.build-linux-x86_64.result == 'success' ||
+      needs.build-linux-x86_64-cuda.result == 'success' ||
+      needs.build-linux-aarch64.result == 'success' ||
+      needs.build-macos-arm64.result == 'success' ||
+      needs.build-windows-x86_64.result == 'success' ||
+      needs.build-linux-x86_64_rocm.result == 'success' ||
+      needs.build-noarch.result == 'success') }}
     name: Upload RC wheels to TestPyPI
     runs-on: ubuntu-24.04
     environment: testpypi
