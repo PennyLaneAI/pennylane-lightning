@@ -156,8 +156,7 @@ jobs:
       - build-windows-x86_64
       - build-linux-x86_64_rocm
       - build-noarch
-    # Do not use contains(needs.*.result, 'success') here: in a job-level `if`, needs.* also
-    # includes ancestors such as setup-rc (actions/runner#2356). Keep in sync with `needs`.
+    # Check build jobs explicitly: in a job-level `if`, needs.*.result also includes setup-rc.
     if: >-
       ${{ always() && !cancelled() &&
       needs.setup-rc.result == 'success' &&
