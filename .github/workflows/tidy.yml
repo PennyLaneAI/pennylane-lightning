@@ -108,8 +108,6 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
 
-      # -Wno-error=array-bounds: GCC 13 reports a false positive inside the
-      # nanobind type casters of the Lightning-GPU bindings.
       - name: Run clang-tidy compilation
         run: |
           cmake -BBuild -G Ninja . \
@@ -125,6 +123,5 @@ jobs:
             -DCMAKE_C_COMPILER="$(which gcc-$GCC_VERSION)" \
             -DCMAKE_CUDA_COMPILER=/usr/local/cuda-${CUDA_VERSION_MAJ}.${CUDA_VERSION_MIN}/bin/nvcc \
             -DCMAKE_CUDA_HOST_COMPILER="$(which gcc-$GCC_VERSION)" \
-            -DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCH \
-            -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
+            -DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCH
           cmake --build ./Build

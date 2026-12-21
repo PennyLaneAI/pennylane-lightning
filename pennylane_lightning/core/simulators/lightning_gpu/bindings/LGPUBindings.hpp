@@ -281,7 +281,7 @@ void registerBackendSpecificStateVectorMethods(PyClass &pyclass) {
 
     pyclass.def(nb::init<std::size_t>());              // qubits, device
     pyclass.def(nb::init<std::size_t, DevTag<int>>()); // qubits, dev-tag
-    pyclass.def("__init__", [](PyClass *self, const ArrayComplexT &arr) {
+    pyclass.def("__init__", [](StateVectorT *self, const ArrayComplexT &arr) {
         new (self) StateVectorT(arr.data(), arr.size());
     });
     pyclass.def("updateData", &updateStateVectorData<StateVectorT>,
