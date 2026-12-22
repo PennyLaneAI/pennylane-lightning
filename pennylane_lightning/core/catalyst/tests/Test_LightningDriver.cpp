@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "TestHelpers.hpp"
+#include "Util.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -46,6 +47,7 @@ using LSimulator = Pennylane::Util::TypeList<void>;
 
 using namespace Catalyst::Runtime::Simulator;
 using namespace Catalyst::Runtime;
+using Pennylane::Util::exp2;
 
 TEST_CASE("Test parse_kwargs coverage", "[Utils]") {
     std::string case1;
@@ -83,7 +85,7 @@ TEST_CASE("lightning Basis vector", "[Driver]") {
     [[maybe_unused]] QubitIdType q2 = sim->AllocateQubit();
     [[maybe_unused]] QubitIdType q3 = sim->AllocateQubit();
 
-    std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+    std::vector<std::complex<double>> state(exp2(sim->GetNumQubits()));
     DataView<std::complex<double>, 1> view(state);
     sim->State(view);
 
@@ -104,7 +106,7 @@ TEST_CASE("test AllocateQubits", "[Driver]") {
 
     auto &&q = sim->AllocateQubits(2);
 
-    std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+    std::vector<std::complex<double>> state(exp2(sim->GetNumQubits()));
     DataView<std::complex<double>, 1> view(state);
     sim->State(view);
 
@@ -176,7 +178,7 @@ TEST_CASE("Check re-AllocateQubit", "[Driver]") {
     sim->AllocateQubit();
     sim->NamedOperation("Hadamard", {}, {0}, false);
 
-    std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+    std::vector<std::complex<double>> state(exp2(sim->GetNumQubits()));
     DataView<std::complex<double>, 1> view(state);
     sim->State(view);
     CHECK(state[0].real() == Approx(0.707107).epsilon(1e-5));
@@ -186,7 +188,7 @@ TEST_CASE("Check re-AllocateQubit", "[Driver]") {
     sim->AllocateQubit();
     sim->AllocateQubit();
 
-    state = std::vector<std::complex<double>>(1U << sim->GetNumQubits());
+    state = std::vector<std::complex<double>>(exp2(sim->GetNumQubits()));
     view = DataView<std::complex<double>, 1>(state);
     sim->State(view);
     CHECK(state[0].real() == Approx(0.707107).epsilon(1e-5));
@@ -207,7 +209,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
 
         // Original state was |01>, but after releasing qubit 1, only qubit 0
         // remains
-        std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+        std::vector<std::complex<double>> state(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view(state);
         sim->State(view);
         CHECK(state.size() == 2);
@@ -220,7 +222,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
 
         // After allocating new qubit, state vector expands back to 2 qubits
         // The new qubit is initialized to |0>, so state is |00>
-        state.resize(1U << sim->GetNumQubits());
+        state.resize(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view_after_alloc(state);
         sim->State(view_after_alloc);
         CHECK(state.size() == 4);
@@ -239,7 +241,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
         sim->NamedOperation("PauliX", {}, {qubits[0]}, false);
         sim->NamedOperation("Hadamard", {}, {qubits[1]}, false);
 
-        std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+        std::vector<std::complex<double>> state(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view(state);
         sim->State(view);
         CHECK(state[0b00].real() == Approx(0.).epsilon(1e-5));
@@ -250,7 +252,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
         sim->ReleaseQubit(qubits[1]);
 
         // Only qubit 0 remains and in |1> state
-        state.resize(1U << sim->GetNumQubits());
+        state.resize(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view_after_release(state);
         sim->State(view_after_release);
         CHECK(state.size() == 2);
@@ -262,7 +264,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
 
         // After allocating new qubit, state vector expands back to 2 qubits
         // qubit 0 is |1>, new qubit is |0>, so state is |10>
-        state.resize(1U << sim->GetNumQubits());
+        state.resize(exp2(sim->GetNumQubits()));
 
         DataView<std::complex<double>, 1> view_after_alloc(state);
         sim->State(view_after_alloc);
@@ -284,7 +286,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
         sim->NamedOperation("CNOT", {}, {tempQs1[0], Qs[1]},
                             false); // |010> and |1>
 
-        std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+        std::vector<std::complex<double>> state(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> state_view(state);
         sim->State(state_view);
         CHECK(state[0b0101].real() == Approx(1.).epsilon(1e-5));
@@ -295,7 +297,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
         sim->ReleaseQubits(tempQs1); // |010>
 
         std::vector<intptr_t> tempQs2 = sim->AllocateQubits(1); // |010> and |0>
-        state.resize(1U << sim->GetNumQubits());
+        state.resize(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view_after_alloc_1(state);
         sim->State(view_after_alloc_1);
         CHECK(state.size() == 16); // 2^4 = 16
@@ -311,7 +313,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
         sim->ReleaseQubits(tempQs2); // |000>
 
         std::vector<intptr_t> tempQs3 = sim->AllocateQubits(1); // |000> and |0>
-        state.resize(1U << sim->GetNumQubits());
+        state.resize(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view_after_alloc_2(state);
         sim->State(view_after_alloc_2);
         CHECK(state.size() == 16); // 2^4 = 16
@@ -326,7 +328,7 @@ TEST_CASE("Check dynamic qubit reuse", "[Driver]") {
                             false);  // |010> and |1>
         sim->ReleaseQubits(tempQs3); // |010>
 
-        state.resize(1U << sim->GetNumQubits());
+        state.resize(exp2(sim->GetNumQubits()));
         DataView<std::complex<double>, 1> view_after_release_3(state);
         sim->State(view_after_release_3);
         CHECK(state[0b010].real() == Approx(1.).epsilon(1e-5));

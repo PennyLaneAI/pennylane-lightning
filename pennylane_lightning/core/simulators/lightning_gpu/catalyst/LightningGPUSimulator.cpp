@@ -670,7 +670,7 @@ void LightningGPUSimulator::PartialSample(
 void LightningGPUSimulator::Counts(DataView<double, 1> &eigvals,
                                    DataView<int64_t, 1> &counts) {
     const std::size_t numQubits = this->GetNumQubits();
-    const std::size_t numElements = 1U << numQubits;
+    const std::size_t numElements = Pennylane::Util::exp2(numQubits);
 
     RT_FAIL_IF(eigvals.size() != numElements || counts.size() != numElements,
                "Invalid size for the pre-allocated counts");
@@ -681,7 +681,7 @@ void LightningGPUSimulator::Counts(DataView<double, 1> &eigvals,
     // corresponding computational basis bitstring. In the future,
     // eigenvalues can also be obtained from an observable, hence the
     // bitstring integer is stored as a double.
-    std::iota(eigvals.begin(), eigvals.end(), 0);
+    std::iota(eigvals.begin(), eigvals.end(), std::size_t{0});
     std::fill(counts.begin(), counts.end(), 0);
 
     // The lightning samples are layed out as a single vector of size
@@ -703,10 +703,10 @@ void LightningGPUSimulator::PartialCounts(
     const std::vector<QubitIdType> &wires) {
     const std::size_t numWires = wires.size();
     const std::size_t numQubits = this->GetNumQubits();
-    const std::size_t numElements = 1U << numWires;
 
     RT_FAIL_IF(numWires > numQubits, "Invalid number of wires");
     RT_FAIL_IF(!isValidQubits(wires), "Invalid given wires to measure");
+    const std::size_t numElements = Pennylane::Util::exp2(numWires);
     RT_FAIL_IF((eigvals.size() != numElements || counts.size() != numElements),
                "Invalid size for the pre-allocated partial-counts");
 
@@ -719,7 +719,7 @@ void LightningGPUSimulator::PartialCounts(
     // corresponding computational basis bitstring. In the future,
     // eigenvalues can also be obtained from an observable, hence the
     // bitstring integer is stored as a double.
-    std::iota(eigvals.begin(), eigvals.end(), 0);
+    std::iota(eigvals.begin(), eigvals.end(), std::size_t{0});
     std::fill(counts.begin(), counts.end(), 0);
 
     // The lightning samples are layed out as a single vector of size
@@ -742,7 +742,7 @@ auto LightningGPUSimulator::Measure(QubitIdType wire,
     // get a measurement
     std::vector<QubitIdType> wires = {wire};
 
-    std::vector<double> probs(1U << wires.size());
+    std::vector<double> probs(Pennylane::Util::exp2(wires.size()));
     DataView<double, 1> buffer_view(probs);
     auto device_shots = GetDeviceShots();
     SetDeviceShots(0);
