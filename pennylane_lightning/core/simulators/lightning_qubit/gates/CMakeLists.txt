@@ -27,6 +27,11 @@ if (ENABLE_GATE_DISPATCHER AND UNIX AND (${CMAKE_SYSTEM_PROCESSOR} MATCHES "(AMD
 
     add_library(lq_gates_register_kernels_avx512 STATIC RegisterKernels_AVX512.cpp)
     target_compile_options(lq_gates_register_kernels_avx512 PRIVATE "-mavx512f")
+    if(ENABLE_ASAN AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        # At -O0 GCC 13 zeroes 64-byte arrays with aligned AVX-512 stores
+        # even when ASan's stack slots are only 32-byte aligned.
+        target_compile_options(lq_gates_register_kernels_avx512 PRIVATE $<$<CONFIG:Debug>:-Og>)
+    endif()
     target_link_libraries(lq_gates_register_kernels_avx512 PRIVATE lightning_external_libs lightning_compile_options lightning_gates lightning_utils lightning_qubit_utils)
     target_include_directories(lq_gates_register_kernels_avx512 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     set_target_properties(lq_gates_register_kernels_avx512 PROPERTIES POSITION_INDEPENDENT_CODE ON)
