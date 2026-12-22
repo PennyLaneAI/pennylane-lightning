@@ -2142,11 +2142,12 @@ class GateImplementationsLM : public PauliGenerator<GateImplementationsLM> {
                                const std::vector<bool> &controlled_values,
                                const std::vector<std::size_t> &wires,
                                bool inverse, ParamT angle, ParamT dim) {
-        const auto dim_size_t = static_cast<std::size_t>(std::round(dim));
-
-        PL_ABORT_IF(dim_size_t < 0 || dim_size_t > 1U << num_qubits,
-                    "The dimension of the PCPhase gate must be a positive "
-                    "integer and less than or equal to statevector size.");
+        const std::size_t matrix_dim = Pennylane::Util::exp2(wires.size());
+        const auto rounded_dim = std::round(dim);
+        PL_ABORT_IF(!(rounded_dim >= 0 && rounded_dim <= matrix_dim),
+                    "The dimension of the PCPhase gate must be between zero "
+                    "and the dimension of the target subspace.");
+        const auto dim_size_t = static_cast<std::size_t>(rounded_dim);
 
         const PrecisionT phase = inverse ? -angle : angle;
         const std::complex<PrecisionT> upper_complex = {std::cos(phase),
@@ -2154,8 +2155,6 @@ class GateImplementationsLM : public PauliGenerator<GateImplementationsLM> {
         const std::complex<PrecisionT> lower_complex = std::conj(upper_complex);
 
         // Matrix
-        const std::size_t matrix_dim = Pennylane::Util::exp2(wires.size());
-
         std::vector<std::complex<PrecisionT>> matrixPCPhase(matrix_dim *
                                                             matrix_dim);
 

@@ -2497,14 +2497,14 @@ void testApplyPCPhase() {
                     << PrecisionToName<PrecisionT>::value) {
         auto st = createPlusState<PrecisionT>(num_qubits);
 
-        const ParamT wrong_dim = GENERATE(-1, (1U << num_qubits) + 1);
+        // Two target wires admit dimensions 0 through 4, even on three qubits.
+        const ParamT wrong_dim = GENERATE(-1, 5, 9);
         REQUIRE_THROWS_WITH(
             GateImplementation::applyPCPhase(st.data(), num_qubits, {0, 1},
                                              inverse, angle, wrong_dim),
             Catch::Matchers::ContainsSubstring(
-                "The dimension of the PCPhase gate must be a "
-                "positive integer and less than or equal to "
-                "statevector size."));
+                "The dimension of the PCPhase gate must be between zero "
+                "and the dimension of the target subspace."));
     }
 
     SECTION("Testing multiples dimensions") {
