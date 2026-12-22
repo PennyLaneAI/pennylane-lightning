@@ -8,6 +8,8 @@ Checks:
   - -modernize-use-trailing-return-type
   - clang-analyzer-cplusplus*
   - openmp-*
+  - mpi-*
+  - concurrency-*
   - performance-*
   - portability-*
   - readability-*
