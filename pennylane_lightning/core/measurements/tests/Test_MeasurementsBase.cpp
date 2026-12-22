@@ -24,8 +24,12 @@ using Pennylane::Util::isApproxEqual;
 /// @endcond
 
 #include <algorithm>
+#include <complex>
+#include <numeric>
 #include <optional>
+#include <random>
 #include <string>
+#include <vector>
 
 #ifdef _ENABLE_PLQUBIT
 constexpr bool BACKEND_FOUND = true;
@@ -145,6 +149,91 @@ template <typename TypeList> void testProbabilities() {
 TEST_CASE("Probabilities", "[MeasurementsBase]") {
     if constexpr (BACKEND_FOUND) {
         testProbabilities<TestStateVectorBackends>();
+    }
+}
+
+namespace {
+// Visit each basis state once, independently of the kernels' parity masks
+// and offset tables. Wire zero is the most significant bit.
+template <class VectorT>
+auto referenceMarginal(const VectorT &state, std::size_t num_qubits,
+                       const std::vector<std::size_t> &wires)
+    -> std::vector<double> {
+    std::vector<double> result(std::size_t{1} << wires.size());
+    for (std::size_t i = 0; i < state.size(); i++) {
+        std::size_t outcome = 0;
+        for (const auto wire : wires) {
+            outcome = (outcome << 1U) | ((i >> (num_qubits - 1 - wire)) & 1U);
+        }
+        result[outcome] += std::norm(state[i]);
+    }
+    return result;
+}
+
+template <class StateVectorT>
+void checkRandomMarginal(std::mt19937 &rng, std::size_t num_wires,
+                         std::size_t free_wires) {
+    using PrecisionT = typename StateVectorT::PrecisionT;
+    constexpr double tol = std::is_same_v<PrecisionT, float> ? 1e-5 : 1e-12;
+    const auto num_qubits = num_wires + free_wires;
+    std::vector<std::size_t> order(num_qubits);
+    std::iota(order.begin(), order.end(), 0);
+    std::shuffle(order.begin(), order.end(), rng);
+    const std::vector<std::size_t> wires(order.begin(),
+                                         order.begin() + num_wires);
+    CAPTURE(num_qubits, wires);
+
+    auto data = Pennylane::Util::createRandomStateVectorData<PrecisionT>(
+        rng, num_qubits);
+    const auto expected = referenceMarginal(data, num_qubits, wires);
+    StateVectorT state(data.data(), data.size());
+    Measurements<StateVectorT> meas(state);
+    const auto probs = meas.probs(wires);
+    REQUIRE(probs.size() == expected.size());
+    CHECK_THAT(std::accumulate(probs.begin(), probs.end(), 0.0),
+               Catch::Matchers::WithinAbs(1.0, tol));
+    for (std::size_t i = 0; i < probs.size(); i++) {
+        CAPTURE(i);
+        CHECK(probs[i] >= 0);
+        CHECK_THAT(probs[i], Catch::Matchers::WithinAbs(expected[i], tol));
+    }
+
+    // A rotation on an unmeasured wire cannot change the marginal.
+    if (free_wires != 0) {
+        const auto spectator = order.back();
+        const auto theta =
+            std::uniform_real_distribution<PrecisionT>(-3, 3)(rng);
+        CAPTURE(spectator, theta);
+        state.applyOperation("RY", {spectator}, false, {theta});
+        CHECK_THAT(meas.probs(wires),
+                   Catch::Matchers::Approx(probs).epsilon(tol).margin(tol));
+    }
+}
+
+template <typename TypeList> void testMarginalProbabilities() {
+    if constexpr (!std::is_same_v<TypeList, void>) {
+        using StateVectorT = typename TypeList::Type;
+        DYNAMIC_SECTION(StateVectorToName<StateVectorT>::name) {
+            std::mt19937 rng{1337};
+            // Qubit switches kernels after four measured wires, Kokkos after
+            // ten unmeasured wires. Also exercise full and single-wire
+            // marginals.
+            for (const std::size_t free_wires : {0, 1, 10, 11}) {
+                for (std::size_t num_wires = 1; num_wires <= 6; num_wires++) {
+                    checkRandomMarginal<StateVectorT>(rng, num_wires,
+                                                      free_wires);
+                }
+            }
+        }
+        testMarginalProbabilities<typename TypeList::Next>();
+    }
+}
+} // namespace
+
+TEST_CASE("Marginal probabilities match a scalar reference",
+          "[MeasurementsBase]") {
+    if constexpr (BACKEND_FOUND) {
+        testMarginalProbabilities<TestStateVectorBackends>();
     }
 }
 
