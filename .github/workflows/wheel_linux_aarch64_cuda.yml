@@ -38,6 +38,7 @@ jobs:
     with:
       event_name: ${{ github.event_name }}
       workflow_name: wheel_linux_aarch64_cuda
+      branch: ${{ inputs.branch }}
 
   linux-wheels-aarch64:
     needs: [set_wheel_build_matrix]
@@ -177,8 +178,9 @@ jobs:
           # pyscf is not compatible with numpy 2.4 yet
           python -m pip install openfermionpyscf "numpy<2.4"
           PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-          SKIP_COMPILATION=True python -m pip install --extra-index-url https://test.pypi.org/simple/ . -vv
-          python -m pip install --extra-index-url https://test.pypi.org/simple/ ./wheelhouse/*.whl
+          SKIP_COMPILATION=True python -m pip install --no-deps . -vv
+          PIP_GROUP="${{ needs.set_wheel_build_matrix.outputs.group }}" \
+            python -m pip install --extra-index-url https://test.pypi.org/simple/ ./wheelhouse/*.whl
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
           pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
           # MCM tests are slow and skipped. get_c_interface() API is not supported with current test setup and skipped.

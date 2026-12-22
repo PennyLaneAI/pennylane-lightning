@@ -93,8 +93,9 @@ class Measurements final
     template <template <class> class functor_t, int num_wires>
     auto applyExpValNamedFunctor(const std::vector<std::size_t> &wires)
         -> PrecisionT {
-        if constexpr (num_wires > 0)
+        if constexpr (num_wires > 0) {
             PL_ASSERT(wires.size() == num_wires);
+        }
 
         const std::size_t num_qubits = this->_statevector.getNumQubits();
         const Kokkos::View<ComplexT *> arr_data = this->_statevector.getView();
@@ -138,7 +139,7 @@ class Measurements final
      * @return Expectation value with respect to observable applied to specified
      * wires.
      */
-    auto getExpValMatrix(const KokkosVector matrix,
+    auto getExpValMatrix(const KokkosVector &matrix,
                          const std::vector<std::size_t> &wires) -> PrecisionT {
         const std::size_t num_qubits = this->_statevector.getNumQubits();
         const std::size_t two2N = exp2(num_qubits - wires.size());
@@ -344,6 +345,7 @@ class Measurements final
             "The lengths of the list of operations and wires do not match.");
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 expval(operations_list[index], wires_list[index]));
@@ -419,7 +421,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -440,7 +442,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -461,7 +463,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -488,6 +490,7 @@ class Measurements final
 
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 var(operations_list[index], wires_list[index]));
@@ -527,7 +530,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -767,8 +770,9 @@ class Measurements final
             KOKKOS_LAMBDA(const std::size_t k, PrecisionT &update_value,
                           const bool is_final) {
                 const PrecisionT val_k = probability(k);
-                if (is_final)
+                if (is_final) {
                     probability(k) = update_value;
+                }
                 update_value += val_k;
             });
 

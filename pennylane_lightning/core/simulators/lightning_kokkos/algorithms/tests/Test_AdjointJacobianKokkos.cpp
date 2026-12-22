@@ -39,7 +39,7 @@ using std::size_t;
 } // namespace
 /// @endcond
 
-#if !defined(_USE_MATH_DEFINES)
+#ifndef _USE_MATH_DEFINES
 #define _USE_MATH_DEFINES
 #endif
 TEMPLATE_PRODUCT_TEST_CASE(
@@ -181,7 +181,7 @@ TEMPLATE_PRODUCT_TEST_CASE(
 TEMPLATE_TEST_CASE("AdjointJacobian::AdjointJacobian", "[AdjointJacobian]",
                    float, double) {
     SECTION("AdjointJacobian<TestType> {}") {
-        REQUIRE(std::is_constructible<
-                AdjointJacobian<StateVectorKokkos<TestType>>>::value);
+        REQUIRE(std::is_constructible_v<
+                AdjointJacobian<StateVectorKokkos<TestType>>>);
     }
 }

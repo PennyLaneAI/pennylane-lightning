@@ -197,7 +197,7 @@ void registerBackendSpecificStateVectorMethods(PyClass &pyclass) {
 
     pyclass.def("__copy__",
                 [](const StateVectorT &sv) { return StateVectorT{sv}; });
-    pyclass.def("__deepcopy__", [](const StateVectorT &sv, nb::dict) {
+    pyclass.def("__deepcopy__", [](const StateVectorT &sv, const nb::dict &) {
         return StateVectorT{sv};
     });
     pyclass.def("__getstate__", [](const StateVectorT &sv) {

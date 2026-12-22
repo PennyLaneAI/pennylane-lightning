@@ -24,7 +24,7 @@
 #include "TestHelpers.hpp"       // approx
 #include "TestHelpersSparse.hpp" // write_CSR_vectors
 
-#if defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma warning(disable : 4305)
 #endif
 

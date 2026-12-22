@@ -126,7 +126,8 @@ void applySparseNCMultiQubitOpRun(
  */
 template <typename PrecisionT, typename MatrixT>
 void testControlledOperation(GateOperationT<PrecisionT> gateOp,
-                             const MatrixT matrix, const std::size_t num_qubits,
+                             const MatrixT &matrix,
+                             const std::size_t num_qubits,
                              const bool inverse = false) {
     std::mt19937 re{1337};
     auto n = GENERATE(range(0, 5));
@@ -157,7 +158,8 @@ void testControlledOperation(GateOperationT<PrecisionT> gateOp,
  * @param inverse If inverse is required.
  */
 template <typename PrecisionT, typename MatrixT>
-void testControlledMatrix(const MatrixT matrix, const std::size_t num_ctr_wires,
+void testControlledMatrix(const MatrixT &matrix,
+                          const std::size_t num_ctr_wires,
                           const std::size_t num_qubits,
                           const bool inverse = false) {
     std::mt19937 re{1337};
@@ -265,8 +267,8 @@ void applySparseMultiQubitOpRun(
 }
 
 template <typename PrecisionT, typename MatrixT>
-void testPauliOperation(GateOperationT<PrecisionT> gateOp, const MatrixT matrix,
-                        const std::size_t num_qubits,
+void testPauliOperation(GateOperationT<PrecisionT> gateOp,
+                        const MatrixT &matrix, const std::size_t num_qubits,
                         const bool inverse = false) {
     std::mt19937 re{1337};
     auto n = GENERATE(range(0, 5));
