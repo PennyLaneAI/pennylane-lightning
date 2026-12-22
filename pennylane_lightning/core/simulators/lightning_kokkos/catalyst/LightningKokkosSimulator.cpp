@@ -77,12 +77,12 @@ auto LightningKokkosSimulator::AllocateQubit() -> QubitIdType {
 
 auto LightningKokkosSimulator::AllocateQubits(std::size_t num_qubits)
     -> std::vector<QubitIdType> {
-    if (!num_qubits) {
+    if (num_qubits == 0U) {
         return {};
     }
 
     // at the first call when num_qubits == 0
-    if (!this->GetNumQubits()) {
+    if (this->GetNumQubits() == 0U) {
         this->device_sv = std::make_unique<StateVectorT>(num_qubits);
         return this->qubit_manager.AllocateRange(0, num_qubits);
     }
@@ -153,7 +153,7 @@ void LightningKokkosSimulator::reduceStateVector() {
 
     for (auto qid : all_qubits) {
         size_t device_wire = this->qubit_manager.getDeviceId(qid);
-        wire_id_pairs.push_back({device_wire, qid});
+        wire_id_pairs.emplace_back(device_wire, qid);
     }
 
     // Sort by device wire index
@@ -216,7 +216,7 @@ void LightningKokkosSimulator::reduceStateVector() {
             // So device wire 0 corresponds to the MSB (bit n-1)
             size_t new_bit_pos = num_qubits_after - 1 - i;
 
-            if ((new_idx >> new_bit_pos) & 1) {
+            if (((new_idx >> new_bit_pos) & 1) != 0U) {
                 old_idx |= (std::size_t{1} << old_bit_pos);
             } else {
                 old_idx &= ~(std::size_t{1} << old_bit_pos);
@@ -414,7 +414,7 @@ void LightningKokkosSimulator::SetState(DataView<std::complex<double>, 1> &data,
                                         std::vector<QubitIdType> &wires) {
     reduceStateVector();
 
-    std::size_t expected_wires = static_cast<std::size_t>(log2(data.size()));
+    auto expected_wires = static_cast<std::size_t>(log2(data.size()));
     RT_ASSERT(expected_wires == wires.size());
     std::vector<Kokkos::complex<double>> data_vector(data.begin(), data.end());
     this->device_sv->setStateVector(data_vector, getDeviceWires(wires));
@@ -583,7 +583,8 @@ auto LightningKokkosSimulator::Expval(ObsIdType obsKey) -> double {
     auto m = getMeasurements();
     m.setSeed(this->generateSeed());
 
-    return device_shots ? m.expval(*obs, device_shots, {}) : m.expval(*obs);
+    return (device_shots != 0U) ? m.expval(*obs, device_shots, {})
+                                : m.expval(*obs);
 }
 
 auto LightningKokkosSimulator::Var(ObsIdType obsKey) -> double {
@@ -600,7 +601,7 @@ auto LightningKokkosSimulator::Var(ObsIdType obsKey) -> double {
     auto m = getMeasurements();
     m.setSeed(this->generateSeed());
 
-    return device_shots ? m.var(*obs, device_shots) : m.var(*obs);
+    return (device_shots != 0U) ? m.var(*obs, device_shots) : m.var(*obs);
 }
 
 void LightningKokkosSimulator::State(DataView<std::complex<double>, 1> &state) {
@@ -632,7 +633,7 @@ void LightningKokkosSimulator::Probs(DataView<double, 1> &probs) {
     auto m = getMeasurements();
     m.setSeed(this->generateSeed());
 
-    auto &&dv_probs = device_shots ? m.probs(device_shots) : m.probs();
+    auto &&dv_probs = (device_shots != 0U) ? m.probs(device_shots) : m.probs();
 
     RT_FAIL_IF(probs.size() != dv_probs.size(),
                "Invalid size for the pre-allocated probabilities");
@@ -653,8 +654,8 @@ void LightningKokkosSimulator::PartialProbs(
 
     auto dev_wires = getDeviceWires(wires);
 
-    auto &&dv_probs =
-        device_shots ? m.probs(dev_wires, device_shots) : m.probs(dev_wires);
+    auto &&dv_probs = (device_shots != 0U) ? m.probs(dev_wires, device_shots)
+                                           : m.probs(dev_wires);
 
     RT_FAIL_IF(probs.size() != dv_probs.size(),
                "Invalid size for the pre-allocated partial-probabilities");
@@ -744,7 +745,7 @@ void LightningKokkosSimulator::Counts(DataView<double, 1> &eigvals,
         std::bitset<CHAR_BIT * sizeof(double)> basisState;
         std::size_t idx = numQubits;
         for (std::size_t wire = 0; wire < numQubits; wire++) {
-            basisState[--idx] = li_samples[shot * numQubits + wire];
+            basisState[--idx] = (li_samples[shot * numQubits + wire] != 0U);
         }
         counts(static_cast<std::size_t>(basisState.to_ulong())) += 1;
     }
@@ -782,7 +783,7 @@ void LightningKokkosSimulator::PartialCounts(
         std::bitset<CHAR_BIT * sizeof(double)> basisState;
         std::size_t idx = dev_wires.size();
         for (auto wire : dev_wires) {
-            basisState[--idx] = li_samples[shot * numQubits + wire];
+            basisState[--idx] = (li_samples[shot * numQubits + wire] != 0U);
         }
         counts(static_cast<std::size_t>(basisState.to_ulong())) += 1;
     }
@@ -792,7 +793,7 @@ auto LightningKokkosSimulator::Measure(QubitIdType wire,
                                        std::optional<int32_t> postselect)
     -> Result {
     // get a measurement
-    std::vector<QubitIdType> wires = {reinterpret_cast<QubitIdType>(wire)};
+    std::vector<QubitIdType> wires = {wire};
 
     std::vector<double> probs(std::size_t{1} << wires.size());
     DataView<double, 1> buffer_view(probs);
@@ -804,7 +805,7 @@ auto LightningKokkosSimulator::Measure(QubitIdType wire,
     // It represents the measured result, true for 1, false for 0
     bool mres = Lightning::simulateDraw(probs, postselect, this->gen);
     auto dev_wires = getDeviceWires(wires);
-    this->device_sv->collapse(dev_wires[0], mres ? 1 : 0);
+    this->device_sv->collapse(dev_wires[0], mres);
     return mres ? const_cast<Result>(&GLOBAL_RESULT_TRUE_CONST)
                 : const_cast<Result>(&GLOBAL_RESULT_FALSE_CONST);
 }
@@ -902,7 +903,7 @@ void LightningKokkosSimulator::Gradient(
     const std::size_t jac_size =
         num_train_params * this->cache_manager.getNumObservables();
 
-    if (!jac_size) {
+    if (jac_size == 0U) {
         return;
     }
 

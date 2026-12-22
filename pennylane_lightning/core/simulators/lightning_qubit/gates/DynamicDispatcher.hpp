@@ -108,9 +108,9 @@ template <typename PrecisionT> class DynamicDispatcher {
         Gates::ControlledSparseMatrixFuncPtrT<PrecisionT, IndexT>;
 
   private:
-    std::unordered_map<std::string, GateOperation> str_to_gates_{};
+    std::unordered_map<std::string, GateOperation> str_to_gates_;
 
-    std::unordered_map<std::string, GeneratorOperation> str_to_gntrs_{};
+    std::unordered_map<std::string, GeneratorOperation> str_to_gntrs_;
 
     std::unordered_map<std::pair<GateOperation, KernelType>, GateFunc, PairHash>
         gate_kernels_{};
@@ -127,13 +127,13 @@ template <typename PrecisionT> class DynamicDispatcher {
                        SparseMatrixFunc, PairHash>
         sparse_matrix_kernels_{};
 
-    std::unordered_map<KernelType, std::string> kernel_names_{};
+    std::unordered_map<KernelType, std::string> kernel_names_;
 
     std::unordered_map<std::string, ControlledGateOperation>
-        str_to_controlled_gates_{};
+        str_to_controlled_gates_;
 
     std::unordered_map<std::string, ControlledGeneratorOperation>
-        str_to_controlled_gntrs_{};
+        str_to_controlled_gntrs_;
 
     std::unordered_map<std::pair<ControlledGateOperation, KernelType>,
                        ControlledGateFunc, PairHash>

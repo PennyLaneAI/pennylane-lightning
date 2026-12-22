@@ -21,9 +21,6 @@ on:
       - main
 
 env:
-  DEVICE_TEST_COMMAND: ${{ inputs.lightning-version != 'stable' && 'pl2-device-test' || 'pl-device-test' }}
-  # Resolve pennylane2 dev builds from TestPyPI for non-Classic Lightning runs.
-  PENNYLANE2_PIP_ARGS: ${{ inputs.lightning-version != 'stable' && '--extra-index-url=https://test.pypi.org/simple/' || '' }}
   TORCH_VERSION: 2.9.0
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
@@ -173,6 +170,12 @@ jobs:
         with:
           fetch-tags: true
 
+      - uses: ./.github/actions/set-pennylane-install-test-vars
+        id: pennylane
+        with:
+          lightning-version: ${{ inputs.lightning-version }}
+          pennylane-version: ${{ inputs.pennylane-version }}
+
       - uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.pl_backend }}-${{ matrix.blas }}_name.txt
@@ -251,6 +254,11 @@ jobs:
           git checkout latest_release
           git log -1 --format='%H'
           git status
+
+      - name: Verify installed PennyLane2 and Catalyst development versions
+        if: steps.pennylane.outputs.group != ''
+        # With no index, pip can only satisfy these requirements from the test environment.
+        run: python -m pip install --dry-run --no-index --no-deps --group "${{ steps.pennylane.outputs.group }}"
 
       - name: Run PennyLane-Lightning integration tests
         run: |

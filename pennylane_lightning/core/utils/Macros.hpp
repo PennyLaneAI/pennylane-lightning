@@ -40,14 +40,14 @@
 #define PL_UNREACHABLE
 #endif
 
-#if defined(__AVX2__)
+#ifdef __AVX2__
 #define PL_USE_AVX2 1
 [[maybe_unused]] static constexpr bool use_avx2 = true;
 #else
 [[maybe_unused]] static constexpr bool use_avx2 = false;
 #endif
 
-#if defined(__AVX512F__)
+#ifdef __AVX512F__
 #define PL_USE_AVX512F 1
 [[maybe_unused]] static constexpr bool use_avx512f = true;
 #else
@@ -89,7 +89,7 @@
 namespace Pennylane::Util {
 /* Create constexpr values */
 /// @cond DEV
-#if defined(PL_USE_OMP)
+#ifdef PL_USE_OMP
 [[maybe_unused]] static constexpr bool use_openmp = true;
 #else
 [[maybe_unused]] static constexpr bool use_openmp = false;
@@ -99,7 +99,7 @@ enum class CPUArch { X86_64, PPC64, ARM, Unknown };
 /// @endcond
 
 constexpr auto getCPUArchClangGCC() {
-#if defined(__x86_64__)
+#ifdef __x86_64__
     return CPUArch::X86_64;
 #elif defined(__powerpc64__)
     return CPUArch::PPC64;
@@ -111,7 +111,7 @@ constexpr auto getCPUArchClangGCC() {
 }
 
 constexpr auto getCPUArchMSVC() {
-#if defined(_M_AMD64)
+#ifdef _M_AMD64
     return CPUArch::X86_64;
 #elif defined(_M_PPC)
     return CPUArch::PPC64;
@@ -133,7 +133,7 @@ constexpr auto getCPUArchMSVC() {
 
 enum class OperatingSystem { Linux, Windows, MacOS, Unknown };
 
-#if defined(__APPLE__)
+#ifdef __APPLE__
 [[maybe_unused]] constexpr static auto operating_system =
     OperatingSystem::MacOS;
 #elif defined(__linux__)
@@ -221,7 +221,7 @@ constexpr auto getCompilerVersion<Compiler::NVHPC>() -> std::string_view {
         __NVCOMPILER_MINOR__) "." PL_TO_STR(__NVCOMPILER_PATCHLEVEL__);
 }
 /// @cond DEV
-#if defined(__NVCC__)
+#ifdef __NVCC__
 [[maybe_unused]] constexpr static auto compiler = Compiler::NVCC;
 #elif defined(__NVCOMPILER)
 [[maybe_unused]] constexpr static auto compiler = Compiler::NVHPC;

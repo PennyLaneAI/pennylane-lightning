@@ -388,7 +388,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("N-controlled S") {
         if (control != wire) {
-            const TestType pi2 = TestType(M_PI_2);
+            const auto pi2 = TestType(M_PI_2);
             StateVectorT kokkos_sv_op{ini_st.data(), ini_st.size()};
             StateVectorT kokkos_sv_cop{ini_st.data(), ini_st.size()};
 
@@ -413,7 +413,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("N-controlled T") {
         if (control != wire) {
-            const TestType pi4 = TestType(M_PI_4);
+            const auto pi4 = TestType(M_PI_4);
             StateVectorT kokkos_sv_op{ini_st.data(), ini_st.size()};
             StateVectorT kokkos_sv_cop{ini_st.data(), ini_st.size()};
 
@@ -438,7 +438,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("N-controlled Hadamard") {
         if (control != wire) {
-            const TestType pi2 = TestType(M_PI_2);
+            const auto pi2 = TestType(M_PI_2);
             StateVectorT kokkos_sv_op{ini_st.data(), ini_st.size()};
             StateVectorT kokkos_sv_cop{ini_st.data(), ini_st.size()};
 
@@ -1618,7 +1618,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyRZ",
         using ComplexT = StateVectorKokkos<TestType>::ComplexT;
         std::size_t num_qubits = 3;
         const std::vector<TestType> angles{0.2, 0.7, 2.9};
-        const ComplexT coef(1.0 / (2 * std::sqrt(2)), 0);
 
         std::vector<std::vector<ComplexT>> rz_data;
 
@@ -1672,7 +1671,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyPhaseShift",
 
     const std::vector<TestType> angles{0.3, 0.8, 2.4};
     const TestType sign = (inverse) ? -1.0 : 1.0;
-    const ComplexT coef(1.0 / (2 * std::sqrt(2)), 0);
 
     std::vector<std::vector<ComplexT>> ps_data;
     ps_data.reserve(angles.size());
@@ -1778,7 +1776,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyControlledGlobalPhase",
                                          {0.0, 1.}, {1.0, 0.}, {1.0, 0.},
                                          {1.0, 0.}, {1.0, 0.}};
     SECTION("Controlled GlobalPhase") {
-        const TestType pi2 = TestType(M_PI_2);
+        const auto pi2 = TestType(M_PI_2);
         auto sv_data = createRandomStateVectorData<TestType>(re, num_qubits);
         StateVectorKokkos<TestType> kokkos_sv(
             reinterpret_cast<ComplexT *>(sv_data.data()), sv_data.size());
@@ -1849,7 +1847,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyControlledPhaseShift",
 
     const std::vector<TestType> angles{0.3, 2.4};
     const TestType sign = (inverse) ? -1.0 : 1.0;
-    const ComplexT coef(1.0 / (2 * std::sqrt(2)), 0);
 
     std::vector<std::vector<ComplexT>> ps_data;
     ps_data.reserve(angles.size());
