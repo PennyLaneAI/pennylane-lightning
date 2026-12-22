@@ -2943,7 +2943,7 @@ class GateImplementationsLM : public PauliGenerator<GateImplementationsLM> {
         PL_LOOP_PARALLEL(1)
         for (std::size_t k = 0; k < exp2(num_qubits); k++) {
             arr[k] *= static_cast<PrecisionT>(
-                1 - 2 * int(std::popcount(k & wires_parity) % 2));
+                1 - 2 * (std::popcount(k & wires_parity) % 2));
         }
         // NOLINTNEXTLINE(readability-magic-numbers)
         return -static_cast<PrecisionT>(0.5);
@@ -2979,7 +2979,7 @@ class GateImplementationsLM : public PauliGenerator<GateImplementationsLM> {
         for (std::size_t k = 0; k < exp2(num_qubits); k++) {
             if (ctrls_mask == (ctrls_parity & k)) {
                 arr[k] *= static_cast<PrecisionT>(
-                    1 - 2 * int(std::popcount(k & wires_parity) % 2));
+                    1 - 2 * (std::popcount(k & wires_parity) % 2));
             } else {
                 arr[k] = zero;
             }

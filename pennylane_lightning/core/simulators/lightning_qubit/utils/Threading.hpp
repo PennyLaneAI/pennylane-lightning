@@ -22,7 +22,7 @@
 
 #include <cstdint>
 
-#if defined(PL_USE_OMP)
+#ifdef PL_USE_OMP
 #include <omp.h>
 #endif
 

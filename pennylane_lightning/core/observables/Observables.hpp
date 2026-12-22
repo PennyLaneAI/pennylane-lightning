@@ -254,10 +254,7 @@ class HermitianObsBase : public Observable<StateVectorT> {
             Util::exp2(wires_.size()), Util::exp2(wires_.size()), mat,
             eigenVals, unitary);
 
-        unitary_.resize(unitary.size());
-        std::transform(
-            unitary.begin(), unitary.end(), unitary_.begin(),
-            [](ComplexT value) { return static_cast<ComplexT>(value); });
+        unitary_.assign(unitary.begin(), unitary.end());
         eigenVals_ = eigenVals;
     }
 

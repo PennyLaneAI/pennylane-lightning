@@ -106,8 +106,8 @@ template <class StateVectorT> class OpsData {
           ops_params_{ops_params}, ops_wires_{std::move(ops_wires)},
           ops_inverses_{std::move(ops_inverses)},
           ops_matrices_{std::move(ops_matrices)},
-          ops_controlled_wires_(ops_name.size()),
-          ops_controlled_values_(ops_name.size()) {
+          ops_controlled_wires_(ops_name_.size()),
+          ops_controlled_values_(ops_name_.size()) {
         for (const auto &p : ops_params) {
             num_par_ops_ += static_cast<std::size_t>(!p.empty());
         }
@@ -220,7 +220,7 @@ template <class StateVectorT> class OpsData {
      * @return true Gate is parametric (has parameters).
      * @return false Gate in non-parametric.
      */
-    [[nodiscard]] inline auto hasParams(std::size_t index) const -> bool {
+    [[nodiscard]] auto hasParams(std::size_t index) const -> bool {
         return !ops_params_[index].empty();
     }
 

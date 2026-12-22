@@ -11,9 +11,17 @@ build:
     - graphviz
   jobs:
     post_install:
-      - SKIP_COMPILATION=True python -m pip install --extra-index-url https://test.pypi.org/simple/ . --group docs
-      - PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
-      - rm -rf ./build && PL_BACKEND="lightning_gpu" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
-      - rm -rf ./build && PL_BACKEND="lightning_amdgpu" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
-      - rm -rf ./build && PL_BACKEND="lightning_kokkos" python scripts/configure_pyproject_toml.py && SKIP_COMPILATION=True python -m build
-      - python -m pip install --extra-index-url https://test.pypi.org/simple/ ./dist/*.whl
+      - |
+        set -e
+        pip_args="--extra-index-url https://test.pypi.org/simple/"
+        case "${READTHEDOCS_VERSION_TYPE}:${READTHEDOCS_VERSION}" in
+          branch:latest|external:*) pip_args="$pip_args --group ci-ecosystem" ;;
+        esac
+        export SKIP_COMPILATION=True
+        python -m pip install $pip_args . --group docs
+        for backend in lightning_qubit lightning_gpu lightning_amdgpu lightning_kokkos; do
+          rm -rf ./build
+          PL_BACKEND="$backend" python scripts/configure_pyproject_toml.py
+          python -m build
+        done
+        python -m pip install $pip_args ./dist/*.whl

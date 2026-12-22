@@ -266,10 +266,11 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::Hamiltonian_expval",
         std::vector<ComplexT> matrix(matrix_dim * matrix_dim);
 
         for (std::size_t i = 0; i < matrix.size(); i++) {
-            if (i % matrix_dim == i / matrix_dim)
+            if (i % matrix_dim == i / matrix_dim) {
                 matrix[i] = ComplexT{1, 0};
-            else
+            } else {
                 matrix[i] = ComplexT{0, 0};
+            }
         }
 
         auto results = m.expval(matrix, wires);

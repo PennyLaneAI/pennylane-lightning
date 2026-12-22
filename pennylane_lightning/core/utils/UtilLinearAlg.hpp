@@ -72,9 +72,10 @@ void compute_diagonalizing_gates(int n, int lda,
     std::vector<std::complex<T>> ah(n * lda, {0.0, 0.0});
 
     // TODO optmize transpose
-    for (std::size_t i = 0; i < static_cast<std::size_t>(n); i++) {
+    const auto n_size = static_cast<std::size_t>(n);
+    for (std::size_t i = 0; i < n_size; i++) {
         for (std::size_t j = 0; j <= i; j++) {
-            ah[j * n + i] = Ah[i * lda + j];
+            ah[j * n_size + i] = Ah[i * lda + j];
         }
     }
 
@@ -86,7 +87,7 @@ void compute_diagonalizing_gates(int n, int lda,
     std::vector<T> rwork(3 * n - 2);            // Real workspace array
     int info;
 
-    if constexpr (std::is_same<T, float>::value) {
+    if constexpr (std::is_same_v<T, float>) {
         auto cheev = blasLibLoader->getSymbol<cheevPtr>("scipy_cheev_");
         // Query optimal workspace size
         cheev(&jobz, &uplo, &n, ah.data(), &lda, eigenVals.data(),

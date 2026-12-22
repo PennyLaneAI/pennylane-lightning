@@ -67,7 +67,7 @@ TEMPLATE_PRODUCT_TEST_CASE("Expected Values", "[Measurements]",
     }
 
     SECTION("Testing list of operators defined by a matrix:") {
-        PrecisionT isqrt2 = INVSQRT2<PrecisionT>();
+        auto isqrt2 = INVSQRT2<PrecisionT>();
         std::vector<ComplexT> Identity = {1, 0, 0, 1};
         std::vector<ComplexT> Identity2 = {1, 0, 0, 0, 0, 1, 0, 0,
                                            0, 0, 1, 0, 0, 0, 0, 1};

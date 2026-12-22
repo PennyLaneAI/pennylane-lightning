@@ -125,6 +125,8 @@ template <class T, class Tuple, std::size_t... I>
 constexpr auto
 prepend_to_tuple_helper(T &&elem, Tuple &&t,
                         [[maybe_unused]] std::index_sequence<I...> dummy) {
+    // Each std::get<I> forwards a different element of t.
+    // NOLINTNEXTLINE(hicpp-invalid-access-moved)
     return std::make_tuple(elem, std::get<I>(std::forward<Tuple>(t))...);
 }
 } // namespace Internal

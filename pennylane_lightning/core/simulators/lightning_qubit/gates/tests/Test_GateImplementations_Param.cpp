@@ -30,7 +30,7 @@
 #include "TestHelpersWires.hpp"
 #include "TestKernels.hpp"
 #include "Util.hpp" // INVSQRT2
-#if defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma warning(disable : 4305)
 #endif
 
