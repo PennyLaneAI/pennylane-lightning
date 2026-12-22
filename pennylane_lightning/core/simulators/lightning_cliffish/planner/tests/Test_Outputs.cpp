@@ -351,8 +351,9 @@ TEST_CASE("Core outputs fail loudly on invalid requests", "[Outputs]") {
     REQUIRE_THROWS_WITH(core.expval(Planner::pauliObservable("Z", {0}), 0),
                         ContainsSubstring("at least one shot"));
     REQUIRE_THROWS_WITH(
-        core.var(Observable{{1.0, "Z", {0}}, {1.0, "X", {1}}}, 10),
-        ContainsSubstring("one Pauli term"));
+        core.var(Observable{{1.0, "X", {0}}, {1.0, "Z", {0}}, {1.0, "Z", {1}}},
+                 10),
+        ContainsSubstring("squares to a multiple of the identity"));
     REQUIRE_THROWS_WITH(core.probabilities(allWires(64)),
                         ContainsSubstring("at most 63 wires"));
     REQUIRE_THROWS_WITH(core.counts(allWires(65), 10),
