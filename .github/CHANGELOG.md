@@ -99,6 +99,10 @@
   values from an already moved-from vector and left them empty.
   [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
+- Fixed incorrect probabilities when measuring five wires on Lightning-Kokkos CPU with 16 or
+  more qubits. The optimized kernel could count some amplitudes twice and skip others.
+  [(#1504)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1504)
+
 - The Linux and macOS wheels are now Release builds, and the Linux Lightning-Qubit wheels include the
   OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`), which also makes the wheels smaller.
   The macOS wheels are built without OpenMP, since a bundled `libomp` conflicts with PyTorch's; the

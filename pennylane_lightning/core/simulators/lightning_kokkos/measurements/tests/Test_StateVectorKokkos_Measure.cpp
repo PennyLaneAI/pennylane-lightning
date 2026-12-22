@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <complex>
 #include <limits>
+#include <numeric>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -751,6 +752,34 @@ TEMPLATE_TEST_CASE("Probabilities", "[Measures]", float, double) {
             CHECK_THAT(probs, Catch::Matchers::Approx(expected).margin(1e-6));
         }
     }
+}
+
+TEMPLATE_TEST_CASE(
+    "Probabilities on trailing wires across the bitshift threshold",
+    "[Measures]", float, double) {
+    // The CPU bitshift kernels handle up to eight measured wires when
+    // more than ten are unmeasured. Include the first fallback size.
+    const std::size_t num_wires = GENERATE(1, 2, 3, 4, 5, 6, 7, 8, 9);
+    const std::size_t free_wires = GENERATE(10, 11);
+    const std::size_t num_qubits = free_wires + num_wires;
+    CAPTURE(num_qubits, num_wires);
+    std::vector<std::size_t> wires(num_wires);
+    std::iota(wires.begin(), wires.end(), free_wires);
+
+    // A uniform superposition would hide repeated or skipped indices.
+    StateVectorKokkos<TestType> state(num_qubits);
+    state.applyOperation("Hadamard", {num_qubits - 1});
+    Measurements meas(state);
+    std::vector<TestType> expected(std::size_t{1} << num_wires, 0);
+    expected[0] = 0.5;
+    expected[1] = 0.5;
+    CHECK_THAT(meas.probs(wires),
+               Catch::Matchers::Approx(expected).margin(1e-7));
+
+    // Move both nonzero amplitudes to the other half of the state vector.
+    state.applyOperation("PauliX", {0});
+    CHECK_THAT(meas.probs(wires),
+               Catch::Matchers::Approx(expected).margin(1e-7));
 }
 
 TEST_CASE("Test tensor transposition", "[Measure]") {
