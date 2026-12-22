@@ -161,6 +161,10 @@
   Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
   [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
 
+- Added `make test-sanitizers` and a CI workflow to run the Lightning-Qubit, Lightning-Kokkos
+  and Lightning-Cliffish CPU C++ tests with AddressSanitizer and UndefinedBehaviorSanitizer.
+  [(#1504)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1504)
+
 - Kept `main` CI, wheel tests, `latest` Docker images and documentation previews on development
   builds of `pennylane2` and, where nightly wheels are published (Linux x86_64 and macOS arm64),
   `pennylane-catalyst` even when beta and RC wheels are available.
