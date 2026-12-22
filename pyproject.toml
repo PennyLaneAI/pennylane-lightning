@@ -97,7 +97,7 @@ docs = [
     "tomlkit",
     "custatevec-cu12; sys_platform == 'linux'",
     "breathe",
-    "docutils==0.21.2",
+    "docutils==0.23.1",
     "exhale>=0.3.3",
     "graphviz",
     "sphinx==9.0",
