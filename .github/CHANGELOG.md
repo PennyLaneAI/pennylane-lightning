@@ -165,6 +165,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- The clang-tidy workflow now enables `bugprone-*` by default for Lightning-Qubit, Lightning-Kokkos
+  and Lightning-GPU, with explicit exclusions for existing API and GPU constraints.
+  [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
+
 - Lightning-GPU, including its MPI variant and the shared `MPIManager` utility, is now part of the
   clang-tidy workflow and the existing violations are fixed. The workflow only needs the CUDA
   toolkit and cuStateVec, not a GPU.

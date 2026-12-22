@@ -53,6 +53,11 @@ if(ENABLE_CLANG_TIDY)
                              --config-file=${pennylane_lightning_SOURCE_DIR}/pennylane_lightning/.clang-tidy;
                              -extra-arg=-std=c++20;
     )
+    # CUDA cleanup and nanobind move wrappers can still call throwing error
+    # handlers. Keep exception-escape enabled for builds without Lightning-GPU.
+    if("lightning_gpu" IN_LIST PL_BACKEND)
+        list(APPEND LIGHTNING_CLANG_TIDY --checks=-bugprone-exception-escape)
+    endif()
     # clang-tidy does not see the GCC builtin headers such as omp.h. -idirafter
     # keeps clang's own builtin headers first.
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")

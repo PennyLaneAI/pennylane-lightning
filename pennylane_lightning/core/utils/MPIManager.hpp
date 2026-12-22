@@ -83,8 +83,8 @@ class MPIRuntime {
     static void finalizeAtExit() noexcept {
         try {
             MPIRuntime::getInstance().finalizeIfOwned();
-        } catch (...) {
-            // Avoid throwing during process shutdown.
+        } catch (...) { // NOLINT(bugprone-empty-catch)
+            // Do not let exceptions escape the std::atexit callback.
         }
     }
 

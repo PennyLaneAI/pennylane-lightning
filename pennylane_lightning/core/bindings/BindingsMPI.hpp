@@ -112,7 +112,7 @@ template <class StateVectorT> void registerObservablesMPI(nb::module_ &m) {
 
     // Register Observable base class
     class_name = "ObservableMPIC" + bitsize;
-    nb::class_<ObservableT>(m, class_name.c_str());
+    static_cast<void>(nb::class_<ObservableT>(m, class_name.c_str()));
 
     // Register NamedObsMPI class
     class_name = "NamedObsMPIC" + bitsize;
