@@ -165,6 +165,10 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- The clang-tidy workflow now checks for incorrect MPI buffer indirection, mismatched MPI
+  datatypes, thread-unsafe library calls and asynchronous pthread cancellation.
+  [(#1503)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1503)
+
 - The clang-tidy workflow now enables `bugprone-*` by default for Lightning-Qubit, Lightning-Kokkos
   and Lightning-GPU, with explicit exclusions for existing API and GPU constraints.
   [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
