@@ -79,10 +79,10 @@ TEMPLATE_TEST_CASE("MPIManagerGPU::Scatter int", "[MPIManagerGPU]", std::size_t,
     int rank = mpi_manager.getRank();
     int size = mpi_manager.getSize();
     int root = 0;
+    const auto result = 2 * static_cast<PrecisionT>(rank);
 
     SECTION("Apply scatter") {
         std::vector<PrecisionT> sendBuf(size);
-        PrecisionT result(2 * rank);
         if (rank == root) {
             for (std::size_t i = 0; i < sendBuf.size(); i++) {
                 PrecisionT data(2 * i);
@@ -97,7 +97,6 @@ TEMPLATE_TEST_CASE("MPIManagerGPU::Scatter int", "[MPIManagerGPU]", std::size_t,
     SECTION("Apply Scatter") {
         std::vector<PrecisionT> sendBuf(size);
         std::vector<PrecisionT> recvBuf(1);
-        PrecisionT result(2 * rank);
         if (rank == root) {
             for (std::size_t i = 0; i < sendBuf.size(); i++) {
                 PrecisionT data(2 * i);

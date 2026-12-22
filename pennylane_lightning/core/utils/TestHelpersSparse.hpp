@@ -293,9 +293,8 @@ void write_CSR_vectors(std::vector<IndexT> &row_map,
                        std::vector<ComplexT> &values, IndexT num_rows) {
     const ComplexT SC_ONE = 1.0;
 
-    row_map.resize(num_rows + 1);
-    for (IndexT rowIdx = 1; rowIdx < static_cast<IndexT>(row_map.size());
-         ++rowIdx) {
+    row_map.resize(static_cast<std::size_t>(num_rows) + 1);
+    for (std::size_t rowIdx = 1; rowIdx < row_map.size(); ++rowIdx) {
         row_map[rowIdx] = row_map[rowIdx - 1] + 3;
     };
     const IndexT numNNZ = row_map[num_rows];

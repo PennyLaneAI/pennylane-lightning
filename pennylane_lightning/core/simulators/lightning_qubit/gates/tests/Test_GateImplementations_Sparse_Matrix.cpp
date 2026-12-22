@@ -53,7 +53,7 @@ TEST_CASE("GateImplementationsLM::applyNCMultiQubitSparseOp throws if inverse "
     const std::vector<IndexT> wires = {1, 2};
     const bool inverse = true;
 
-    std::vector<ComplexT> state(1U << num_qubits, 0);
+    std::vector<ComplexT> state(exp2(num_qubits), 0);
     state[0] = 1.0;
 
     std::vector<IndexT> row_map = {0, 1, 2, 3, 4};
@@ -129,9 +129,7 @@ void testControlledOperation(GateOperationT<PrecisionT> gateOp,
                              const MatrixT &matrix,
                              const std::size_t num_qubits,
                              const bool inverse = false) {
-    std::mt19937 re{1337};
-    auto n = GENERATE(range(0, 5));
-    re.seed(1337 + n); // changing seed for each iteration.
+    std::mt19937 re{GENERATE(range(1337U, 1342U))};
 
     std::vector<std::size_t> unitary_wires =
         createRandomWiresSubset(re, num_qubits, std::size_t{2});
@@ -162,9 +160,7 @@ void testControlledMatrix(const MatrixT &matrix,
                           const std::size_t num_ctr_wires,
                           const std::size_t num_qubits,
                           const bool inverse = false) {
-    std::mt19937 re{1337};
-    auto n = GENERATE(range(0, 5)); // number of tests.
-    re.seed(1337 + n);              // changing seed for each iteration.
+    std::mt19937 re{GENERATE(range(1337U, 1342U))};
 
     // number of qubits in the unitary matrix.
     std::size_t unit_w_size = std::log2(std::sqrt(matrix.size()));
@@ -220,7 +216,7 @@ template <typename PrecisionT> void testApplySparseNCMultiQubitOp() {
         const std::size_t unitary_num_qubits = GENERATE(1, 2, 3);
 
         SparseMatrixCSR<ComplexT> sparse_unitary;
-        sparse_unitary.makeSparseUnitary(re, 1U << unitary_num_qubits, 0.5);
+        sparse_unitary.makeSparseUnitary(re, exp2(unitary_num_qubits), 0.5);
 
         testControlledMatrix<PrecisionT>(sparse_unitary.toDenseMatrix(),
                                          control_wires, num_qubits);
@@ -270,9 +266,7 @@ template <typename PrecisionT, typename MatrixT>
 void testPauliOperation(GateOperationT<PrecisionT> gateOp,
                         const MatrixT &matrix, const std::size_t num_qubits,
                         const bool inverse = false) {
-    std::mt19937 re{1337};
-    auto n = GENERATE(range(0, 5));
-    re.seed(1337 + n); // changing seed for each iteration.
+    std::mt19937 re{GENERATE(range(1337U, 1342U))};
     std::vector<std::size_t> unitary_wires =
         createRandomWiresSubset(re, num_qubits, std::size_t{1});
 
@@ -343,7 +337,7 @@ template <typename PrecisionT> void testApplySparseMultiQubitOp() {
         std::iota(unitary_wires.begin(), unitary_wires.end(), 0);
 
         SparseMatrixCSR<ComplexT> sparse_unitary;
-        sparse_unitary.makeSparseUnitary(re, 1U << num_qubits, sparsity);
+        sparse_unitary.makeSparseUnitary(re, exp2(num_qubits), sparsity);
 
         auto ref_st = createRandomStateVectorData<PrecisionT>(re, num_qubits);
         auto st(ref_st);
@@ -360,7 +354,7 @@ template <typename PrecisionT> void testApplySparseMultiQubitOp() {
         std::iota(unitary_wires.begin(), unitary_wires.end(), 0);
 
         SparseMatrixCSR<ComplexT> sparse_unitary;
-        sparse_unitary.makeSparseUnitary(re, 1U << unitary_num_qubits,
+        sparse_unitary.makeSparseUnitary(re, exp2(unitary_num_qubits),
                                          sparsity);
 
         auto ref_st = createRandomStateVectorData<PrecisionT>(re, num_qubits);
@@ -378,7 +372,7 @@ template <typename PrecisionT> void testApplySparseMultiQubitOp() {
             createRandomWiresSubset(re, num_qubits, unitary_num_qubits);
 
         SparseMatrixCSR<ComplexT> sparse_unitary;
-        sparse_unitary.makeSparseUnitary(re, 1U << unitary_num_qubits,
+        sparse_unitary.makeSparseUnitary(re, exp2(unitary_num_qubits),
                                          sparsity);
 
         auto ref_st = createRandomStateVectorData<PrecisionT>(re, num_qubits);
@@ -395,7 +389,7 @@ template <typename PrecisionT> void testApplySparseMultiQubitOp() {
         std::iota(unitary_wires.begin(), unitary_wires.end(), 0);
 
         SparseMatrixCSR<ComplexT> sparse_unitary;
-        sparse_unitary.makeSparseUnitary(re, 1U << unitary_num_qubits,
+        sparse_unitary.makeSparseUnitary(re, exp2(unitary_num_qubits),
                                          sparsity);
 
         auto ref_st = createRandomStateVectorData<PrecisionT>(re, num_qubits);

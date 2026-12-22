@@ -62,9 +62,11 @@ jobs:
 
       - name: Run clang-tidy compilation
         run: |
+          CLANG_TIDY_BINARY="$(dirname "$(which python)")/clang-tidy"
+          "$CLANG_TIDY_BINARY" --verify-config --config-file=pennylane_lightning/.clang-tidy
           cmake -BBuild -G Ninja . \
             -DENABLE_CLANG_TIDY=ON \
-            -DCLANG_TIDY_BINARY=$(dirname $(which python))/clang-tidy \
+            -DCLANG_TIDY_BINARY="$CLANG_TIDY_BINARY" \
             -DBUILD_TESTS=ON \
             -DENABLE_WARNINGS=ON \
             -DSCIPY_OPENBLAS=$(python -c "import scipy_openblas32; print(scipy_openblas32.get_lib_dir())") \

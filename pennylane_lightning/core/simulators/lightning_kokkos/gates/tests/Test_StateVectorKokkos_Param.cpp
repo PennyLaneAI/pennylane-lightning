@@ -1887,16 +1887,15 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyRot",
         std::vector<TestType>{0.5, 1.1, 3.0},
         std::vector<TestType>{2.3, 0.1, 0.4}};
 
-    std::vector<std::vector<ComplexT>> expected_results{
-        std::vector<ComplexT>(0b1 << num_qubits),
-        std::vector<ComplexT>(0b1 << num_qubits),
-        std::vector<ComplexT>(0b1 << num_qubits)};
+    std::vector<std::vector<ComplexT>> expected_results(
+        angles.size(), std::vector<ComplexT>(std::size_t{1} << num_qubits));
 
     for (std::size_t i = 0; i < angles.size(); i++) {
         const auto rot_mat = getRot<Kokkos::complex, TestType>(
             angles[i][0], angles[i][1], angles[i][2]);
         expected_results[i][0] = rot_mat[0];
-        expected_results[i][0b1 << (num_qubits - i - 1)] = rot_mat[2];
+        expected_results[i][std::size_t{1} << (num_qubits - i - 1)] =
+            rot_mat[2];
     }
 
     SECTION("Apply using dispatcher") {

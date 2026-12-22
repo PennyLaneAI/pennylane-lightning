@@ -1,11 +1,53 @@
 ---
-Checks:          '-*,clang-diagnostic-*,clang-analyzer-*,-llvmlibc-*,modernize-*,-modernize-use-trailing-return-type,clang-analyzer-cplusplus*,openmp-*,performance-*,portability-*,readability-*,-modernize-avoid-c-arrays,-readability-magic-numbers,hicpp-*,-hicpp-no-array-decay,-hicpp-avoid-c-arrays,bugprone-suspicious-*,llvm-namespace-comment,cppcoreguidelines-slicing,cppcoreguidelines-special-member-functions,google-runtime-int,-readability-identifier-length,-portability-avoid-pragma-once,-readability-math-missing-parentheses,-performance-enum-size,-portability-template-virtual-member-function,-modernize-use-designated-initializers,-modernize-use-ranges,-readability-enum-initial-value,-readability-suspicious-call-argument,-clang-analyzer-optin.core.EnumCastOutOfRange'
+Checks:
+  - '-*'
+  - clang-diagnostic-*
+  - clang-analyzer-*
+  - -llvmlibc-*
+  - modernize-*
+  - -modernize-use-trailing-return-type
+  - clang-analyzer-cplusplus*
+  - openmp-*
+  - performance-*
+  - portability-*
+  - readability-*
+  - -modernize-avoid-c-arrays
+  - -readability-magic-numbers
+  - hicpp-*
+  - -hicpp-no-array-decay
+  - -hicpp-avoid-c-arrays
+  - bugprone-suspicious-*
+  - bugprone-fold-init-type
+  - bugprone-implicit-widening-of-multiplication-result
+  - bugprone-misplaced-widening-cast
+  - bugprone-too-small-loop-variable
+  - llvm-namespace-comment
+  - cppcoreguidelines-slicing
+  - cppcoreguidelines-special-member-functions
+  - google-runtime-int
+  - -readability-identifier-length
+  - -portability-avoid-pragma-once
+  - -readability-math-missing-parentheses
+  - -performance-enum-size
+  - -portability-template-virtual-member-function
+  - -modernize-use-designated-initializers
+  - -modernize-use-ranges
+  - -readability-enum-initial-value
+  - -readability-suspicious-call-argument
+  - -clang-analyzer-optin.core.EnumCastOutOfRange
 WarningsAsErrors: '*'
 HeaderFilterRegex: 'pennylane_lightning[/\\]core[/\\].*'
 FormatStyle:     none
 InheritParentConfig: false
 User:            mlxd
 CheckOptions:
+  - key:             bugprone-implicit-widening-of-multiplication-result.IgnoreConstantIntExpr
+    value:           'true'
+  # Catch 32-bit arithmetic implicitly widened to size_t in loop bounds.
+  - key:             bugprone-misplaced-widening-cast.CheckImplicitCasts
+    value:           'true'
+  - key:             bugprone-too-small-loop-variable.MagnitudeBitsUpperLimit
+    value:           '32'
   - key:             google-runtime-int.TypeSuffix
     value:           '_t'
   - key:             modernize-use-std-numbers.DiffThreshold
@@ -68,8 +110,6 @@ CheckOptions:
     value:           'false'
   - key:             modernize-use-override.FinalSpelling
     value:           final
-  - key:             performance-move-constructor-init.IncludeStyle
-    value:           llvm
   - key:             modernize-loop-convert.UseCxx20ReverseRanges
     value:           'true'
   - key:             modernize-use-noexcept.ReplacementString

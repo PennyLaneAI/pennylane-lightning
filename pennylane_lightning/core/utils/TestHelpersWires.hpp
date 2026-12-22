@@ -201,9 +201,9 @@ auto inline createAllWires(std::size_t n_qubits,
                        gate_op)) {
         // make all possible 2^N permutations
         std::vector<std::vector<std::size_t>> res;
-        res.reserve((1U << n_qubits) - 1);
-        for (std::size_t k = 1; k < (static_cast<std::size_t>(1U) << n_qubits);
-             k++) {
+        const auto num_subsets = std::size_t{1} << n_qubits;
+        res.reserve(num_subsets - 1);
+        for (std::size_t k = 1; k < num_subsets; k++) {
             std::vector<std::size_t> wires;
             wires.reserve(std::popcount(k));
 

@@ -310,7 +310,8 @@ void testSparseMatrixOp(std::size_t num_qubits, std::size_t unit_num_wires,
     const auto ini_st = createRandomStateVectorData<PrecisionT>(re, num_qubits);
 
     SparseMatrixCSR<ComplexT> sparse_unitary;
-    sparse_unitary.makeSparseUnitary(re, 1U << unit_num_wires, sparsity);
+    sparse_unitary.makeSparseUnitary(re, Pennylane::Util::exp2(unit_num_wires),
+                                     sparsity);
 
     const auto matrix = sparse_unitary.toDenseMatrix();
 
@@ -410,7 +411,8 @@ void testControlledSparseMatrixOp(std::size_t num_qubits,
     const auto ini_st = createRandomStateVectorData<PrecisionT>(re, num_qubits);
 
     SparseMatrixCSR<ComplexT> sparse_unitary;
-    sparse_unitary.makeSparseUnitary(re, 1U << unit_num_wires, sparsity);
+    sparse_unitary.makeSparseUnitary(re, Pennylane::Util::exp2(unit_num_wires),
+                                     sparsity);
 
     const auto matrix = sparse_unitary.toDenseMatrix();
 

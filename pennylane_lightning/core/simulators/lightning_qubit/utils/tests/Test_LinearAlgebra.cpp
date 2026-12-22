@@ -38,7 +38,7 @@ TEMPLATE_TEST_CASE("Inner product", "[Util][LinearAlgebra]", float, double) {
     SECTION("innerProdC") {
         SECTION("Iterative increment") {
             for (std::size_t i = 0; i < 12; i++) {
-                auto sz = static_cast<std::size_t>(1U << i);
+                const auto sz = Pennylane::Util::exp2(i);
                 std::vector<std::complex<TestType>> data1(sz, {1.0, 1.0});
                 std::vector<std::complex<TestType>> data2(sz, {1.0, 1.0});
                 std::complex<TestType> expected_result(
@@ -67,7 +67,7 @@ TEMPLATE_TEST_CASE("Inner product", "[Util][LinearAlgebra]", float, double) {
     SECTION("innerProdC-inline") {
         SECTION("Iterative increment") {
             for (std::size_t i = 0; i < 12; i++) {
-                auto sz = static_cast<std::size_t>(1U << i);
+                const auto sz = Pennylane::Util::exp2(i);
                 std::vector<std::complex<TestType>> data1(sz, {1.0, 1.0});
                 std::vector<std::complex<TestType>> data2(sz, {1.0, 1.0});
                 std::complex<TestType> expected_result(

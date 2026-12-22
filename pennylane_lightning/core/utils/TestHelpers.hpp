@@ -339,7 +339,7 @@ auto createPlusState_(std::size_t num_qubits) -> TestVector<ComplexT> {
     TestVector<ComplexT> res(std::size_t{1U} << num_qubits, 1.0,
                              getBestAllocator<ComplexT>());
     for (auto &elem : res) {
-        elem /= std::sqrt(1U << num_qubits);
+        elem /= std::sqrt(res.size());
     }
     return res;
 }
@@ -354,7 +354,7 @@ auto createPlusState(std::size_t num_qubits)
         std::size_t{1U} << num_qubits, 1.0,
         getBestAllocator<std::complex<PrecisionT>>());
     for (auto &elem : res) {
-        elem /= std::sqrt(1U << num_qubits);
+        elem /= std::sqrt(res.size());
     }
     return res;
 }
@@ -388,7 +388,7 @@ template <typename PrecisionT, typename ComplexT = std::complex<PrecisionT>>
 auto createProductState(std::string_view str) -> TestVector<ComplexT> {
     using Pennylane::Util::INVSQRT2;
     TestVector<ComplexT> st(getBestAllocator<ComplexT>());
-    st.resize(1U << str.length());
+    st.resize(exp2(str.length()));
 
     std::vector<PrecisionT> zero{1.0, 0.0};
     std::vector<PrecisionT> one{0.0, 1.0};
@@ -563,7 +563,7 @@ template <typename PrecisionT, class RandomEngine>
 auto randomUnitary(RandomEngine &re, std::size_t num_qubits)
     -> std::vector<std::complex<PrecisionT>> {
     using ComplexT = std::complex<PrecisionT>;
-    const std::size_t dim = (1U << num_qubits);
+    const std::size_t dim = exp2(num_qubits);
     std::vector<ComplexT> res(dim * dim, ComplexT{});
 
     std::normal_distribution<PrecisionT> dist;
