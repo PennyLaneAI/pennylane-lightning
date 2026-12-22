@@ -40,7 +40,15 @@ set(TEST_SOURCES
 add_executable(utils_test_runner ${TEST_SOURCES})
 target_link_libraries(utils_test_runner PRIVATE utils_tests)
 
-catch_discover_tests(utils_test_runner)
+if(ENABLE_ASAN)
+    # Test AlignedAllocator deliberately requests an impossible allocation.
+    # Let malloc return null so the allocator can throw std::bad_alloc.
+    catch_discover_tests(utils_test_runner TEST_SPEC "~[Memory]")
+    catch_discover_tests(utils_test_runner TEST_SPEC "[Memory]"
+        PROPERTIES ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::allocator_may_return_null=1")
+else()
+    catch_discover_tests(utils_test_runner)
+endif()
 
 install(TARGETS utils_test_runner DESTINATION bin)
 

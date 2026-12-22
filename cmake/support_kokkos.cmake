@@ -22,6 +22,12 @@ macro(FindKokkos target_name)
             /opt/Kokkos
     )
 
+    # Installed Kokkos packages report their enabled devices via find_package.
+    if((ENABLE_ASAN OR ENABLE_UBSAN) AND
+       (Kokkos_ENABLE_CUDA OR Kokkos_ENABLE_HIP OR Kokkos_ENABLE_SYCL OR Kokkos_ENABLE_OPENACC))
+        message(FATAL_ERROR "Lightning sanitizers require a CPU-only Kokkos build.")
+    endif()
+
     if(Kokkos_FOUND)
         message(STATUS "Found existing Kokkos library.")
         target_link_libraries(${target_name} INTERFACE Kokkos::kokkos)

@@ -39,6 +39,7 @@ help:
 	@echo "  test-cpp [verbose=1]     to run the C++ test suite (requires CMake)"
 	@echo "                           use with 'verbose=1' for building with verbose flag"
 	@echo "  test-cpp [target=?]      to run a specific C++ test target (requires CMake)."
+	@echo "  test-sanitizers [backend=?] to run the CPU C++ tests with ASan and UBSan"
 	@echo "  test-cpp-mpi [backend=?] to run the C++ test suite with MPI (requires CMake and MPI)"
 	@echo "                           Default: lightning_gpu"
 	@echo "  test-python [device=?]   to run the Python test suite"
@@ -122,6 +123,17 @@ test-suite:
 
 test-python-mpi:
 	PL_DEVICE=$(PL_DEVICE_MPI) mpirun -n 2 $(PYTHON) -I  -m pytest mpitests --tb=short
+
+.PHONY: test-sanitizers
+test-sanitizers: OPTIONS += -DENABLE_ASAN=ON -DENABLE_UBSAN=ON -DENABLE_PYTHON=OFF -DENABLE_COVERAGE=OFF
+test-sanitizers: export CTEST_NO_TESTS_ACTION := error
+test-sanitizers: export CTEST_OUTPUT_ON_FAILURE := 1
+test-sanitizers: export UBSAN_OPTIONS ?= print_stacktrace=1
+ifeq ($(target),utils_test_runner)
+# Running the executable directly bypasses CTest's environment for Test AlignedAllocator.
+test-sanitizers: export ASAN_OPTIONS := $(ASAN_OPTIONS):allocator_may_return_null=1
+endif
+test-sanitizers: test-cpp
 
 test-cpp:
 	rm -rf ./BuildTests

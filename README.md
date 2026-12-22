@@ -123,6 +123,23 @@ All contributors to this plugin will be listed as authors on the releases.
 We also encourage bug reports, suggestions for new features and enhancements, and even links to cool projects
 or applications built on PennyLane.
 
+### Running the C++ tests with sanitizers
+
+Use GCC or Clang with its sanitizer runtimes, CMake 3.26 or newer, Ninja and `scipy-openblas32`.
+To run the CPU tests with AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan):
+
+```bash
+export OMP_NUM_THREADS=2
+make test-sanitizers backend=lightning_qubit build_options="-DLQ_ENABLE_KERNEL_OMP=ON"
+make test-sanitizers backend=lightning_kokkos build_options="-DKokkos_ENABLE_OPENMP=ON"
+make test-sanitizers backend=lightning_cliffish build_options="-DKokkos_ENABLE_OPENMP=ON"
+```
+
+Like `make test-cpp`, this rebuilds `BuildTests` and accepts `target=` to run a single test
+executable. It disables Python bindings and coverage. For a CMake build, set `-DBUILD_TESTS=ON`
+and `-DENABLE_PYTHON=OFF`, then use `-DENABLE_ASAN=ON`, `-DENABLE_UBSAN=ON` or both.
+Both options default to `OFF`. `ENABLE_ASAN` replaces the deprecated `PLKOKKOS_ENABLE_SANITIZER`.
+
 ### Black & Pylint
 
 If you contribute to the Python code, please mind the following.

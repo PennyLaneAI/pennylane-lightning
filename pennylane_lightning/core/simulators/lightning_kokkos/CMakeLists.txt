@@ -28,7 +28,6 @@ set(CMAKE_SKIP_BUILD_RPATH FALSE)
 ## Set Default Options ##
 #########################
 option(PLKOKKOS_ENABLE_NATIVE "Enable native CPU build tuning" OFF)
-option(PLKOKKOS_ENABLE_SANITIZER "Enable address sanitizer" OFF)
 option(PLKOKKOS_ENABLE_WARNINGS "Enable warnings" ON)
 
 # Include macro and functions supporting Kokkos libraries.
@@ -55,17 +54,6 @@ if("${PL_BACKEND}" STREQUAL "lightning_amdgpu")
 endif()
 
 FindKokkos(lightning_external_libs)
-
-if(PLKOKKOS_ENABLE_SANITIZER)
-    add_compile_options(-fsanitize=address)
-    if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        add_link_options(-fsanitize=address)
-    else ()
-        add_link_options(-fsanitize=address -static-libasan)
-    endif()
-    set (CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fno-omit-frame-pointer -fsanitize=address")
-    set (CMAKE_LINKER_FLAGS_DEBUG "${CMAKE_LINKER_FLAGS_DEBUG} -fno-omit-frame-pointer -fsanitize=address")
-ENDIF()
 
 target_link_libraries(lightning_kokkos PUBLIC  lightning_compile_options
                                             lightning_external_libs

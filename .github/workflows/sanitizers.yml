@@ -1,0 +1,71 @@
+name: C++ sanitizers
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/sanitizers.yml
+      - CMakeLists.txt
+      - Makefile
+      - cmake/**
+      - pennylane_lightning/core/**
+      - '!pennylane_lightning/core/simulators/lightning_gpu/**'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sanitizers.yml
+      - CMakeLists.txt
+      - Makefile
+      - cmake/**
+      - pennylane_lightning/core/**
+      - '!pennylane_lightning/core/simulators/lightning_gpu/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitizers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sanitizers:
+    name: ASan + UBSan (${{ matrix.backend }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: lightning_qubit
+            options: -DLQ_ENABLE_KERNEL_OMP=ON
+          - backend: lightning_kokkos
+            options: -DKokkos_ENABLE_OPENMP=ON
+          - backend: lightning_cliffish
+            options: -DKokkos_ENABLE_OPENMP=ON
+    env:
+      CC: gcc-13
+      CXX: g++-13
+      CMAKE_BUILD_PARALLEL_LEVEL: '3'
+      OMP_NUM_THREADS: '2'
+      OMP_PROC_BIND: 'false'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: PennyLaneAI/catalyst
+          path: catalyst
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++-13 ninja-build
+          python -m pip install scipy-openblas32
+
+      - name: Build and run instrumented C++ tests
+        run: |
+          make test-sanitizers backend=${{ matrix.backend }} \
+            build_options="-DLIGHTNING_CATALYST_SRC_PATH=$GITHUB_WORKSPACE/catalyst ${{ matrix.options }}"

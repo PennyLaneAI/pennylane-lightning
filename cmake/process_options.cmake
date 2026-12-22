@@ -1,8 +1,8 @@
 ##############################################################################
 # This file processes options:
-# ENABLE_WARNINGS, ENABLE_NATIVE, ENABLE_OPENMP
+# ENABLE_WARNINGS, ENABLE_NATIVE, ENABLE_OPENMP, ENABLE_ASAN, ENABLE_UBSAN
 # and produces interface libraries:
-# lightning_compile_options and lightning_external_libs.
+# lightning_compile_options, lightning_sanitizers and lightning_external_libs.
 ##############################################################################
 
 # Include this file only once
@@ -26,6 +26,37 @@ endif()
 # Set compile flags and library dependencies
 add_library(lightning_compile_options INTERFACE)
 add_library(lightning_external_libs INTERFACE)
+add_library(lightning_sanitizers INTERFACE)
+target_link_libraries(lightning_compile_options INTERFACE lightning_sanitizers)
+
+if("lightning_kokkos" IN_LIST PL_BACKEND AND PLKOKKOS_ENABLE_SANITIZER)
+    message(DEPRECATION "Use ENABLE_ASAN instead of PLKOKKOS_ENABLE_SANITIZER.")
+    set(ENABLE_ASAN ON)
+endif()
+
+# Propagate the runtime to the final link, including executables that consume
+# instrumented static libraries. Do not instrument FetchContent dependencies.
+if(ENABLE_ASAN OR ENABLE_UBSAN)
+    if(MSVC OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+        message(FATAL_ERROR "Lightning sanitizers require GCC or Clang.")
+    endif()
+    if("lightning_gpu" IN_LIST PL_BACKEND OR "lightning_amdgpu" IN_LIST PL_BACKEND)
+        message(FATAL_ERROR "ENABLE_ASAN and ENABLE_UBSAN support CPU builds only.")
+    endif()
+
+    set(sanitizers "")
+    if(ENABLE_ASAN)
+        list(APPEND sanitizers address)
+    endif()
+    if(ENABLE_UBSAN)
+        list(APPEND sanitizers undefined)
+        target_compile_options(lightning_sanitizers INTERFACE -fno-sanitize-recover=undefined)
+    endif()
+    list(JOIN sanitizers "," sanitizers)
+    message(STATUS "Lightning sanitizers: ${sanitizers}")
+    target_compile_options(lightning_sanitizers INTERFACE -fsanitize=${sanitizers} -fno-omit-frame-pointer)
+    target_link_options(lightning_sanitizers INTERFACE -fsanitize=${sanitizers})
+endif()
 
 # C++20 is required.
 target_compile_features(lightning_compile_options INTERFACE cxx_std_20)
@@ -34,14 +65,15 @@ if(MSVC) # For M_PI
     target_compile_options(lightning_compile_options INTERFACE /D_USE_MATH_DEFINES)
 endif()
 
-# Add -fwrapv, -fno-plt in Clang
-if ((CMAKE_CXX_COMPILER_ID STREQUAL "Clang") OR (CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM"))
-    target_compile_options(lightning_compile_options INTERFACE
-        $<$<COMPILE_LANGUAGE:CXX>:-fwrapv;-fno-plt>)
-# Add -fwrapv, -fno-plt, -pipe in GCC
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(lightning_compile_options INTERFACE
-        $<$<COMPILE_LANGUAGE:CXX>:-fwrapv;-fno-plt;-pipe>)
+if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM|GNU)$")
+    # Defining signed overflow to wrap can suppress UBSan diagnostics.
+    if(NOT ENABLE_UBSAN)
+        target_compile_options(lightning_compile_options INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fwrapv>)
+    endif()
+    target_compile_options(lightning_compile_options INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-plt>)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(lightning_compile_options INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-pipe>)
+    endif()
 endif()
 
 if(ENABLE_CLANG_TIDY)

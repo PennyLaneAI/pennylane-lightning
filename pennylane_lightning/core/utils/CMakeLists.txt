@@ -21,6 +21,8 @@ endforeach()
 
 
 target_include_directories(lightning_utils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+# The utility sources themselves do not consume lightning_compile_options.
+target_link_libraries(lightning_utils PRIVATE lightning_sanitizers)
 target_link_libraries(lightning_utils INTERFACE lightning_compile_options
                                                 lightning_external_libs
                                                 )
