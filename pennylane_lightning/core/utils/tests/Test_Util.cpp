@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <unordered_set>
@@ -74,7 +75,10 @@ TEMPLATE_TEST_CASE("Constant values", "[Util]", float, double) {
 // NOLINTNEXTLINE: Avoid complexity errors
 TEMPLATE_TEST_CASE("Utility math functions", "[Util]", float, double) {
     SECTION("exp2: 2^n") {
-        for (std::size_t i = 0; i < 10; i++) {
+        // Cover the 32-qubit boundary without allocating a state vector.
+        for (std::size_t i = 0; i < std::numeric_limits<std::size_t>::digits;
+             i++) {
+            CAPTURE(i);
             CHECK(Util::exp2(i) == static_cast<std::size_t>(std::pow(2, i)));
         }
     }

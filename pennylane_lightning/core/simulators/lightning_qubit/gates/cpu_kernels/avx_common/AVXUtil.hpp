@@ -19,7 +19,7 @@
 #include "BitUtil.hpp" // fillTrailingOnes, fillLeadingOnes, log2PerfectPower
 #include "Error.hpp"
 #include "Macros.hpp"
-#include "Util.hpp" // INVSQRT2
+#include "Util.hpp" // exp2, INVSQRT2
 
 #include <immintrin.h>
 
@@ -27,6 +27,7 @@
 
 /// @cond DEV
 namespace Pennylane::LightningQubit::Gates::AVXCommon {
+using Pennylane::Util::exp2;
 using Pennylane::Util::fillLeadingOnes;
 using Pennylane::Util::fillTrailingOnes;
 using Pennylane::Util::INVSQRT2;
