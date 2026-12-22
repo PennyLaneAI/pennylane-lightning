@@ -346,7 +346,7 @@ class getProbsNQubitOpFunctor {
         }
         if constexpr (num_wires == 5) {
             const std::size_t i0 =
-                ((k << 5U) & parity_5) | ((k << 4U) & parity_4) |
+                ((k << 4U) & parity_5) | ((k << 4U) & parity_4) |
                 ((k << 3U) & parity_3) | ((k << 2U) & parity_2) |
                 ((k << 1U) & parity_1) | (k & parity_0);
             apply4(i0, rev_wire_0, rev_wire_1, rev_wire_2, rev_wire_3,
