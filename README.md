@@ -139,6 +139,8 @@ Like `make test-cpp`, this rebuilds `BuildTests` and accepts `target=` to run a 
 executable. It disables Python bindings and coverage. For a CMake build, set `-DBUILD_TESTS=ON`
 and `-DENABLE_PYTHON=OFF`, then use `-DENABLE_ASAN=ON`, `-DENABLE_UBSAN=ON` or both.
 Both options default to `OFF`. `ENABLE_ASAN` replaces the deprecated `PLKOKKOS_ENABLE_SANITIZER`.
+With libstdc++, either sanitizer also enables `_GLIBCXX_ASSERTIONS` to check library
+preconditions such as `std::vector` indices being less than `size()`.
 
 ### Black & Pylint
 

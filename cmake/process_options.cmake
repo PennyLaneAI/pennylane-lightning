@@ -56,6 +56,10 @@ if(ENABLE_ASAN OR ENABLE_UBSAN)
     message(STATUS "Lightning sanitizers: ${sanitizers}")
     target_compile_options(lightning_sanitizers INTERFACE -fsanitize=${sanitizers} -fno-omit-frame-pointer)
     target_link_options(lightning_sanitizers INTERFACE -fsanitize=${sanitizers})
+    # Catch library precondition violations even within allocated storage.
+    if("stdc++" IN_LIST CMAKE_CXX_IMPLICIT_LINK_LIBRARIES)
+        target_compile_definitions(lightning_sanitizers INTERFACE _GLIBCXX_ASSERTIONS)
+    endif()
 endif()
 
 # C++20 is required.
