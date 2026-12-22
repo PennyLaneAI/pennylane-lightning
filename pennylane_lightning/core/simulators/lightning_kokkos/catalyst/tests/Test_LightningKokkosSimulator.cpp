@@ -24,6 +24,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "Exception.hpp"
 #include "LightningKokkosSimulator.hpp"
 #include "QuantumDevice.hpp"
 #include "TestHelpers.hpp"
@@ -50,6 +51,10 @@ TEST_CASE("LightningKokkosSimulator::constructor", "[constructibility]") {
     }
     SECTION("LightningKokkosSimulator(string))") {
         REQUIRE(std::is_constructible_v<LKSimulator, std::string>);
+    }
+    SECTION("Malformed device kwargs propagate a Catalyst exception") {
+        REQUIRE_THROWS_AS(LKSimulator("}{"),
+                          Catalyst::Runtime::RuntimeException);
     }
 }
 

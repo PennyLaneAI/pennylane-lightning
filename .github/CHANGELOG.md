@@ -96,6 +96,10 @@
   `std::size_t` for buffer sizes and basis indices.
   [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
 
+- Lightning-Kokkos now propagates Catalyst's exception for malformed device arguments instead of
+  terminating the process during simulator construction.
+  [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
+
 - The Lightning-GPU error-check macros for CUDA, cuBLAS, cuSPARSE and cuStateVec evaluate their
   argument only once. Before, a failing call ran a second time to build the error message.
   [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
