@@ -157,6 +157,7 @@ jobs:
       - build-linux-x86_64_rocm
       - build-noarch
     # Check build jobs explicitly: in a job-level `if`, needs.*.result also includes setup-rc.
+    # Keep this list in sync with the build-* jobs in `needs`.
     if: >-
       ${{ always() && !cancelled() &&
       needs.setup-rc.result == 'success' &&
