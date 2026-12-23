@@ -91,9 +91,9 @@
   The affected kernels now use the full state-vector size as their loop bound.
   [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
 
-- Lightning-Qubit now checks the `PCPhase` dimension against the number of basis states on the
-  target wires. Catalyst counts on Lightning-Qubit, Lightning-Kokkos and Lightning-GPU now use
-  `std::size_t` for buffer sizes and basis indices.
+- Lightning-Qubit and Lightning-GPU now validate the `PCPhase` dimension against the number of
+  basis states on the target wires. Catalyst counts on Lightning-Qubit, Lightning-Kokkos and
+  Lightning-GPU now use `std::size_t` for buffer sizes and basis indices.
   [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
 
 - Lightning-Kokkos now propagates Catalyst's exception for malformed device arguments instead of

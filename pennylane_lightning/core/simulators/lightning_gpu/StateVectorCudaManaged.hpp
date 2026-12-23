@@ -17,6 +17,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <random>
 #include <set>
@@ -338,13 +339,17 @@ class StateVectorCudaManaged
                 getCublasCaller());
         } else if (opName == "PCPhase") {
             const PrecisionT phase = params[0];
-            const auto dimension = static_cast<std::size_t>(params[1]);
+            const std::size_t matrix_dim = Pennylane::Util::exp2(wires.size());
+            const auto rounded_dim = std::round(params[1]);
+            PL_ABORT_IF(!(rounded_dim >= 0 && rounded_dim <= matrix_dim),
+                        "The dimension of the PCPhase gate must be between "
+                        "zero and the dimension of the target subspace.");
+            const auto dimension = static_cast<std::size_t>(rounded_dim);
             const CFP_t upper_complex{std::cos(phase), std::sin(phase)};
             const CFP_t lower_complex =
                 Pennylane::LightningGPU::Util::Conj(upper_complex);
 
-            std::vector<CFP_t> diagonal(Pennylane::Util::exp2(wires.size()),
-                                        lower_complex);
+            std::vector<CFP_t> diagonal(matrix_dim, lower_complex);
 
             std::fill(diagonal.begin(), diagonal.begin() + dimension,
                       upper_complex);
@@ -515,12 +520,17 @@ class StateVectorCudaManaged
                                              tgtsInt, 2 * params[0], adjoint);
         } else if (opName == "PCPhase") {
             const PrecisionT phase = params[0];
-            const auto dimension = static_cast<std::size_t>(params[1]);
+            const std::size_t matrix_dim =
+                Pennylane::Util::exp2(tgt_wires.size());
+            const auto rounded_dim = std::round(params[1]);
+            PL_ABORT_IF(!(rounded_dim >= 0 && rounded_dim <= matrix_dim),
+                        "The dimension of the PCPhase gate must be between "
+                        "zero and the dimension of the target subspace.");
+            const auto dimension = static_cast<std::size_t>(rounded_dim);
             const CFP_t upper_complex{std::cos(phase), std::sin(phase)};
             const CFP_t lower_complex{std::cos(phase), -std::sin(phase)};
 
-            std::vector<CFP_t> diagonal(Pennylane::Util::exp2(tgt_wires.size()),
-                                        lower_complex);
+            std::vector<CFP_t> diagonal(matrix_dim, lower_complex);
 
             std::fill(diagonal.begin(), diagonal.begin() + dimension,
                       upper_complex);
