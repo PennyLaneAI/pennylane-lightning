@@ -17,6 +17,7 @@ on:
       - synchronize
       - ready_for_review
     paths:
+      - .github/workflows/tests_lkcuda_cpp.yml
       - pennylane_lightning/core/**
       - '!pennylane_lightning/core/simulators/lightning_gpu/**'
       - '!pennylane_lightning/core/simulators/lightning_qubit/**'
@@ -111,7 +112,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-22.04]
-        pl_backend: ["lightning_kokkos"]
+        pl_backend: ["lightning_kokkos", "lightning_cliffish"]
         kokkos_version: ["5.1.0"]
         exec_model: ["CUDA"]
         cuda_version_maj: ["12"]
@@ -246,7 +247,7 @@ jobs:
       - name: Upload code coverage results
         uses: actions/upload-artifact@v4
         with:
-          name: ubuntu-codecov-results-cpp
+          name: ubuntu-codecov-results-cpp-${{ matrix.pl_backend }}
           path: ./main/Build/coverage-${{ github.job }}-${{ matrix.pl_backend }}.info
           retention-days: 1
           if-no-files-found: error
