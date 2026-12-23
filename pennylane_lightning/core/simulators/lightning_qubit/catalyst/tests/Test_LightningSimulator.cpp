@@ -120,8 +120,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 10;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -148,8 +147,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 10;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -174,8 +172,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 10;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -200,8 +197,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 3;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -231,8 +227,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -255,8 +250,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -278,8 +272,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LQsim->AllocateQubit();
         }
@@ -350,8 +343,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         Qs[0] = LQsim->AllocateQubit();
         Qs[1] = LQsim->AllocateQubit();
@@ -390,8 +382,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         for (std::size_t i = 0; i < n_qubits; i++) {
             Qs[i] = LQsim->AllocateQubit();
@@ -742,8 +733,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
 
         constexpr std::size_t n_qubits = 4;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         for (std::size_t i = 0; i < n_qubits; i++) {
             Qs[i] = LQsim->AllocateQubit();

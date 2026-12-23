@@ -138,8 +138,7 @@ TEST_CASE("compute register tests", "[Driver]") {
     std::unique_ptr<LSimulator> sim = std::make_unique<LSimulator>();
 
     constexpr size_t n = 10;
-    std::vector<QubitIdType> Qs;
-    Qs.reserve(n);
+    std::vector<QubitIdType> Qs(n);
 
     // allocate a few qubits
     for (size_t i = 0; i < n; i++) {

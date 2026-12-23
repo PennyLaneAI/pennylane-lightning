@@ -120,8 +120,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 10;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LKsim->AllocateQubit();
         }
@@ -148,8 +147,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 3;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LKsim->AllocateQubit();
         }
@@ -179,8 +177,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LKsim->AllocateQubit();
         }
@@ -203,8 +200,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LKsim->AllocateQubit();
         }
@@ -226,8 +222,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
         for (std::size_t ind = 0; ind < n_qubits; ind++) {
             Qs[ind] = LKsim->AllocateQubit();
         }
@@ -298,8 +293,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         Qs[0] = LKsim->AllocateQubit();
         Qs[1] = LKsim->AllocateQubit();
@@ -338,8 +332,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         for (std::size_t i = 0; i < n_qubits; i++) {
             Qs[i] = LKsim->AllocateQubit();
@@ -689,8 +682,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 2;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         for (std::size_t i = 0; i < n_qubits; i++) {
             Qs[i] = LKsim->AllocateQubit();
@@ -777,8 +769,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
 
         constexpr std::size_t n_qubits = 4;
-        std::vector<intptr_t> Qs;
-        Qs.reserve(n_qubits);
+        std::vector<intptr_t> Qs(n_qubits);
 
         for (std::size_t i = 0; i < n_qubits; i++) {
             Qs[i] = LKsim->AllocateQubit();
