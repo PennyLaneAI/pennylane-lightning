@@ -90,6 +90,11 @@
   argument only once. Before, a failing call ran a second time to build the error message.
   [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
 
+- Fixed the Lightning-GPU `StateVectorC64`/`StateVectorC128` array constructor and
+  `DevTag(device_id, stream_id)` nanobind bindings, which previously failed with `TypeError` when
+  called from Python.
+  [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
+
 - Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
   values from an already moved-from vector and left them empty.
   [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
