@@ -824,7 +824,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::vector<intptr_t> Qs = LQsim->AllocateQubits(n_qubits);
 
         LQsim->NamedOperation("PauliRot", {0.5}, {Qs[0]}, false, {}, {},
-                              /*pauli_string=*/{"X"});
+                              /*optional_params=*/{"X"});
 
         std::vector<std::complex<double>> state(1U << LQsim->GetNumQubits());
         DataView<std::complex<double>, 1> view(state);
@@ -844,7 +844,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
 
         LQsim->NamedOperation("PauliRot", {0.5}, {Qs_a[0], Qs_a[1]}, false, {},
                               {},
-                              /*pauli_string=*/{"YI"});
+                              /*optional_params=*/{"YI"});
         std::vector<std::complex<double>> state_a(1U << n_qubits);
         DataView<std::complex<double>, 1> view_a(state_a);
         LQsim->State(view_a);
@@ -853,7 +853,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::vector<intptr_t> Qs_b = LQsim->AllocateQubits(n_qubits);
 
         LQsim->NamedOperation("PauliRot", {0.5}, {Qs_b[0]}, false, {}, {},
-                              /*pauli_string=*/{"Y"});
+                              /*optional_params=*/{"Y"});
         std::vector<std::complex<double>> state_b(1U << n_qubits);
         DataView<std::complex<double>, 1> view_b(state_b);
         LQsim->State(view_b);
@@ -871,7 +871,7 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
         std::vector<intptr_t> Qs = LQsim->AllocateQubits(n_qubits);
 
         LQsim->NamedOperation("PauliRot", {0.5}, {Qs[0], Qs[1]}, false, {}, {},
-                              /*pauli_string=*/{"II"});
+                              /*optional_params=*/{"II"});
 
         std::vector<std::complex<double>> state(1U << n_qubits);
         DataView<std::complex<double>, 1> view(state);

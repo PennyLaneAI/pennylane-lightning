@@ -139,7 +139,7 @@ auto applyExpValMatWires1(const std::complex<ParamT> *arr,
 }
 
 #define EXPVALENTRY2(xx, yy)                                                   \
-    static_cast<std::size_t>(xx) << 2U | static_cast<std::size_t>(yy)
+    ((static_cast<std::size_t>(xx) << 2U) | static_cast<std::size_t>(yy))
 #define EXPVALTERM2(xx, yy, iyy) matrix[EXPVALENTRY2(xx, yy)] * arr[iyy]
 #define EXPVAL2(ixx, xx)                                                       \
     std::conj(arr[ixx]) *                                                      \
@@ -201,7 +201,7 @@ auto applyExpValMatWires2(const std::complex<ParamT> *arr,
 }
 
 #define EXPVALENTRY3(xx, yy)                                                   \
-    static_cast<std::size_t>(xx) << 3U | static_cast<std::size_t>(yy)
+    ((static_cast<std::size_t>(xx) << 3U) | static_cast<std::size_t>(yy))
 #define EXPVALTERM3(xx, yy, iyy) matrix[EXPVALENTRY3(xx, yy)] * arr[iyy]
 #define EXPVAL3(ixx, xx)                                                       \
     std::conj(arr[ixx]) *                                                      \

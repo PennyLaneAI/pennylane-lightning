@@ -120,9 +120,8 @@ class LightningKokkosSimulator final : public Catalyst::Runtime::QuantumDevice {
     bool checkSingleQubitDisentangled(size_t wire, double epsilon = 1e-6);
 
   public:
-    explicit LightningKokkosSimulator(
-        const std::string &kwargs = "{}") noexcept {
-        auto &&args = Catalyst::Runtime::parse_kwargs(kwargs);
+    explicit LightningKokkosSimulator(const std::string &kwargs = "{}") {
+        Catalyst::Runtime::parse_kwargs(kwargs);
     }
     ~LightningKokkosSimulator() noexcept override = default;
 

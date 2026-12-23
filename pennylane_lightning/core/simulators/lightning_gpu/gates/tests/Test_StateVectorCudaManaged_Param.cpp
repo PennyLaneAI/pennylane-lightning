@@ -367,10 +367,8 @@ TEMPLATE_TEST_CASE("LightningGPU::applyRot", "[LightningGPU_Param]", float,
         std::vector<TestType>{0.5, 1.1, 3.0},
         std::vector<TestType>{2.3, 0.1, 0.4}};
 
-    std::vector<std::vector<cp_t>> expected_results{
-        std::vector<cp_t>(0b1 << num_qubits),
-        std::vector<cp_t>(0b1 << num_qubits),
-        std::vector<cp_t>(0b1 << num_qubits)};
+    std::vector<std::vector<cp_t>> expected_results(
+        angles.size(), std::vector<cp_t>(std::size_t{1} << num_qubits));
 
     for (std::size_t i = 0; i < angles.size(); i++) {
         const auto rot_mat =
@@ -379,7 +377,8 @@ TEMPLATE_TEST_CASE("LightningGPU::applyRot", "[LightningGPU_Param]", float,
                       : Gates::getRot<std::complex, TestType>(
                             angles[i][0], angles[i][1], angles[i][2]);
         expected_results[i][0] = rot_mat[0];
-        expected_results[i][0b1 << (num_qubits - i - 1)] = rot_mat[2];
+        expected_results[i][std::size_t{1} << (num_qubits - i - 1)] =
+            rot_mat[2];
     }
 
     SECTION("Apply directly") {
@@ -1491,6 +1490,39 @@ TEMPLATE_TEST_CASE("LightningGPU::applyPCPhase", "[LightningGPU_Param]", float,
 
         CHECK(sv_direct.getDataVector() ==
               Pennylane::Util::approx(expected_results));
+    }
+}
+
+TEMPLATE_TEST_CASE("LightningGPU::applyPCPhase invalid dimension",
+                   "[LightningGPU_Param]", float, double) {
+    const std::size_t num_qubits = 3;
+    StateVectorCudaManaged<TestType> sv{num_qubits};
+
+    const TestType phase = 0.27;
+    const bool inverse = GENERATE(false, true);
+    // Two target wires admit dimensions 0 through 4, even on three qubits.
+    const TestType wrong_dim = GENERATE(
+        static_cast<TestType>(-1), static_cast<TestType>(5),
+        static_cast<TestType>(9), std::numeric_limits<TestType>::quiet_NaN());
+    const std::vector<TestType> params{phase, wrong_dim};
+    const std::vector<std::size_t> controls{2};
+    const std::vector<bool> control_values{true};
+    const std::vector<std::size_t> targets{0, 1};
+    const std::string expected_error =
+        "The dimension of the PCPhase gate must be between zero "
+        "and the dimension of the target subspace.";
+
+    SECTION("Uncontrolled") {
+        PL_REQUIRE_THROWS_MATCHES(
+            sv.applyOperation("PCPhase", targets, inverse, params),
+            LightningException, expected_error);
+    }
+
+    SECTION("Controlled") {
+        PL_REQUIRE_THROWS_MATCHES(sv.applyOperation("PCPhase", controls,
+                                                    control_values, targets,
+                                                    inverse, params),
+                                  LightningException, expected_error);
     }
 }
 

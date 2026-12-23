@@ -61,7 +61,8 @@ template <class PrecisionT> struct getExpValPauliWordFunctor {
     KOKKOS_INLINE_FUNCTION
     void operator()(const std::size_t k, PrecisionT &expval) const {
         bitmask_t j = (k ^ xmask) ^ ymask;
-        std::size_t y_factors = 2 * Kokkos::popcount(k & ymask) + num_y;
+        const std::size_t y_factors =
+            std::size_t{2} * Kokkos::popcount(k & ymask) + num_y;
         ComplexT prefactor{static_cast<PrecisionT>((y_factors + 1) % 2),
                            static_cast<PrecisionT>(y_factors % 2)};
         const std::size_t z_parity =

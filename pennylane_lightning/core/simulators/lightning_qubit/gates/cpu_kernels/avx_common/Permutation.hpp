@@ -262,9 +262,10 @@ compilePermutation<double, 8>(const std::array<uint8_t, 8> &permutation)
 
 template <std::size_t packed_size>
 constexpr auto identity() -> std::array<uint8_t, packed_size> {
+    static_assert(packed_size <= std::numeric_limits<uint8_t>::max() + 1U);
     std::array<uint8_t, packed_size> res{};
-    for (uint8_t i = 0; i < packed_size; i++) {
-        res[i] = i;
+    for (std::size_t i = 0; i < packed_size; i++) {
+        res[i] = static_cast<uint8_t>(i);
     }
     return res;
 }
@@ -301,7 +302,7 @@ constexpr auto swapRealImag(const std::array<uint8_t, packed_size> &perm)
     -> std::array<uint8_t, packed_size> {
     std::array<uint8_t, packed_size> res{};
 
-    for (uint8_t k = 0; k < packed_size / 2; k++) {
+    for (std::size_t k = 0; k < packed_size / 2; k++) {
         res[2 * k + 0] = perm[2 * k + 1];
         res[2 * k + 1] = perm[2 * k + 0];
     }

@@ -168,7 +168,7 @@ class SingleQubitGateWithoutParamHelper {
 
         const std::size_t rev_wire = num_qubits - wires[0] - 1;
 
-        if (exp2(num_qubits) < packed_size / 2) {
+        if (num_qubits < internal_wires) {
             return fallback_func_(arr, num_qubits, wires, inverse);
         }
 
@@ -225,7 +225,7 @@ class SingleQubitGateWithParamHelper {
         const std::size_t rev_wire = num_qubits - wires[0] - 1;
 
         // When the size of an array is smaller than the AVX type
-        if (exp2(num_qubits) < packed_size / 2) {
+        if (num_qubits < internal_wires) {
             return fallback_func_(arr, num_qubits, wires, inverse, angle);
         }
 

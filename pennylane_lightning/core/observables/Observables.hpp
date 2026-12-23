@@ -188,9 +188,7 @@ class NamedObsBase : public Observable<StateVectorT> {
         } else if (obs_name_ == "Hadamard") {
             const PrecisionT theta = -M_PI / 4.0;
             sv.applyOperation("RY", wires_, false, {theta});
-        } else if (obs_name_ == "PauliZ") {
-        } else if (obs_name_ == "Identity") {
-        } else {
+        } else if (obs_name_ != "PauliZ" && obs_name_ != "Identity") {
             PL_ABORT("Provided NamedObs does not support shot measurement.");
         }
 

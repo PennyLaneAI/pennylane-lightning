@@ -101,7 +101,7 @@ TEST_CASE("MPIManager special member functions", "[MPIManager]") {
 
         MPIManager moved_manager(std::move(owned_comm));
 
-        // NOLINTNEXTLINE(*-invalid-access-moved,bugprone-use-after-move)
+        // NOLINTNEXTLINE(bugprone-use-after-move)
         CHECK(owned_comm.getComm() == MPI_COMM_NULL);
         CHECK(moved_manager.getRank() == mpi_manager.getRank());
         CHECK(moved_manager.getSize() == mpi_manager.getSize());
@@ -119,7 +119,7 @@ TEST_CASE("MPIManager special member functions", "[MPIManager]") {
 
         assigned_manager = std::move(owned_comm);
 
-        // NOLINTNEXTLINE(*-invalid-access-moved,bugprone-use-after-move)
+        // NOLINTNEXTLINE(bugprone-use-after-move)
         CHECK(owned_comm.getComm() == MPI_COMM_NULL);
         CHECK(assigned_manager.getRank() == mpi_manager.getRank());
         CHECK(assigned_manager.getSize() == mpi_manager.getSize());
@@ -255,8 +255,9 @@ TEMPLATE_TEST_CASE("MPIManager::Reduce", "[MPIManager]", float, double) {
     MPIManager mpi_manager(MPI_COMM_WORLD);
     REQUIRE(mpi_manager.getSize() == 2);
 
-    int rank = mpi_manager.getRank();
-    int size = mpi_manager.getSize();
+    const auto rank = mpi_manager.getRank();
+    const auto size = static_cast<PrecisionT>(mpi_manager.getSize());
+    const auto rank_sum = (size - 1) * size / 2;
 
     SECTION("Apply Reduce vector") {
         std::vector<cp_t> sendBuf(1, {static_cast<PrecisionT>(rank), 0});
@@ -265,8 +266,7 @@ TEMPLATE_TEST_CASE("MPIManager::Reduce", "[MPIManager]", float, double) {
         mpi_manager.Reduce<cp_t>(sendBuf, recvBuf, 0, "sum");
 
         if (mpi_manager.getRank() == 0) {
-            CHECK(recvBuf[0].real() ==
-                  static_cast<PrecisionT>((size - 1) * size / 2));
+            CHECK(recvBuf[0].real() == rank_sum);
             CHECK(recvBuf[0].imag() == static_cast<PrecisionT>(0));
         }
     }
@@ -295,15 +295,16 @@ TEMPLATE_TEST_CASE("MPIManager::Allreduce", "[MPIManager]", float, double) {
     MPIManager mpi_manager(MPI_COMM_WORLD);
     REQUIRE(mpi_manager.getSize() == 2);
 
-    int rank = mpi_manager.getRank();
-    int size = mpi_manager.getSize();
+    const auto rank = mpi_manager.getRank();
+    const auto size = static_cast<PrecisionT>(mpi_manager.getSize());
+    const auto rank_sum = (size - 1) * size / 2;
 
     SECTION("Apply Allreduce scalar") {
         cp_t sendBuf = {static_cast<PrecisionT>(rank), 0};
         cp_t recvBuf;
 
         mpi_manager.Allreduce<cp_t>(sendBuf, recvBuf, "sum");
-        CHECK(recvBuf.real() == static_cast<PrecisionT>((size - 1) * size / 2));
+        CHECK(recvBuf.real() == rank_sum);
         CHECK(recvBuf.imag() == static_cast<PrecisionT>(0));
     }
 
@@ -311,7 +312,7 @@ TEMPLATE_TEST_CASE("MPIManager::Allreduce", "[MPIManager]", float, double) {
         cp_t sendBuf = {static_cast<PrecisionT>(rank), 0};
         auto recvBuf = mpi_manager.allreduce<cp_t>(sendBuf, "sum");
 
-        CHECK(recvBuf.real() == static_cast<PrecisionT>((size - 1) * size / 2));
+        CHECK(recvBuf.real() == rank_sum);
         CHECK(recvBuf.imag() == static_cast<PrecisionT>(0));
     }
 
@@ -321,8 +322,7 @@ TEMPLATE_TEST_CASE("MPIManager::Allreduce", "[MPIManager]", float, double) {
 
         mpi_manager.Allreduce<cp_t>(sendBuf, recvBuf, "sum");
 
-        CHECK(recvBuf[0].real() ==
-              static_cast<PrecisionT>((size - 1) * size / 2));
+        CHECK(recvBuf[0].real() == rank_sum);
         CHECK(recvBuf[0].imag() == static_cast<PrecisionT>(0));
     }
 
@@ -330,8 +330,7 @@ TEMPLATE_TEST_CASE("MPIManager::Allreduce", "[MPIManager]", float, double) {
         std::vector<cp_t> sendBuf(1, {static_cast<PrecisionT>(rank), 0});
         auto recvBuf = mpi_manager.allreduce<cp_t>(sendBuf, "sum");
 
-        CHECK(recvBuf[0].real() ==
-              static_cast<PrecisionT>((size - 1) * size / 2));
+        CHECK(recvBuf[0].real() == rank_sum);
         CHECK(recvBuf[0].imag() == static_cast<PrecisionT>(0));
     }
 }

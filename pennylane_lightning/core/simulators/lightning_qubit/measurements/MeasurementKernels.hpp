@@ -39,7 +39,7 @@ namespace PUtil = Pennylane::Util;
  * and return.
  */
 #define PROBS_SPECIAL_CASE(n)                                                  \
-    if (n_wires == n) {                                                        \
+    if (n_wires == (n)) {                                                      \
         return Pennylane::LightningQubit::Measures::probs_bitshift<PrecisionT, \
                                                                    n>(         \
             arr_data, num_qubits, wires);                                      \
@@ -51,7 +51,7 @@ namespace PUtil = Pennylane::Util;
  */
 #define PROBS_CORE_DECLARE_NW(n)                                               \
     std::size_t rev_wires_##n;                                                 \
-    if constexpr (n_wires > n) {                                               \
+    if constexpr (n_wires > (n)) {                                             \
         rev_wires_##n = rev_wires[n];                                          \
     }
 /**
@@ -60,7 +60,7 @@ namespace PUtil = Pennylane::Util;
  */
 #define PROBS_CORE_DECLARE_P(n)                                                \
     std::size_t parity_##n;                                                    \
-    if constexpr (n_wires >= n) {                                              \
+    if constexpr (n_wires >= (n)) {                                            \
         parity_##n = parity[n];                                                \
     }
 
@@ -68,56 +68,57 @@ namespace PUtil = Pennylane::Util;
  * @brief Declare and initialize the base index (`SV[i00..00]` corresponding to
  * `probs[0]`).
  */
-#define PROBS_CORE_DEF_I0 ((k << 0U) & parity_0) | ((k << 1U) & parity_1)
-#define PROBS_CORE_DEF_I00 PROBS_CORE_DEF_I0 | ((k << 2U) & parity_2)
-#define PROBS_CORE_DEF_I000 PROBS_CORE_DEF_I00 | ((k << 3U) & parity_3)
-#define PROBS_CORE_DEF_I0000 PROBS_CORE_DEF_I000 | ((k << 4U) & parity_4)
-#define PROBS_CORE_DEF_I00000 PROBS_CORE_DEF_I0000 | ((k << 5U) & parity_5)
-#define PROBS_CORE_DEF_I000000 PROBS_CORE_DEF_I00000 | ((k << 6U) & parity_6)
-#define PROBS_CORE_DEF_I0000000 PROBS_CORE_DEF_I000000 | ((k << 7U) & parity_7)
+#define PROBS_CORE_DEF_I0 (((k << 0U) & parity_0) | ((k << 1U) & parity_1))
+#define PROBS_CORE_DEF_I00 (PROBS_CORE_DEF_I0 | ((k << 2U) & parity_2))
+#define PROBS_CORE_DEF_I000 (PROBS_CORE_DEF_I00 | ((k << 3U) & parity_3))
+#define PROBS_CORE_DEF_I0000 (PROBS_CORE_DEF_I000 | ((k << 4U) & parity_4))
+#define PROBS_CORE_DEF_I00000 (PROBS_CORE_DEF_I0000 | ((k << 5U) & parity_5))
+#define PROBS_CORE_DEF_I000000 (PROBS_CORE_DEF_I00000 | ((k << 6U) & parity_6))
+#define PROBS_CORE_DEF_I0000000                                                \
+    (PROBS_CORE_DEF_I000000 | ((k << 7U) & parity_7))
 #define PROBS_CORE_DEF_I00000000                                               \
-    PROBS_CORE_DEF_I0000000 | ((k << 8U) & parity_8)
+    (PROBS_CORE_DEF_I0000000 | ((k << 8U) & parity_8))
 
 /**
  * @brief Declare and initialize an index variable such as `i101` (`SV[i101]`
  * corresponds to `probs[0B101]` or `probs[5]`).
  */
 #define PROBS_CORE_DEF_IF1(var, x0)                                            \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0 |= (one << rev_wires_0);                                       \
     }
 #define PROBS_CORE_DEF_IF2(var, x0, x1)                                        \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1 |= (one << rev_wires_1);                                   \
     }                                                                          \
     PROBS_CORE_DEF_IF1(var##x0, x1)
 #define PROBS_CORE_DEF_IF3(var, x0, x1, x2)                                    \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1##x2 |= (one << rev_wires_2);                               \
     }                                                                          \
     PROBS_CORE_DEF_IF2(var##x0, x1, x2)
 #define PROBS_CORE_DEF_IF4(var, x0, x1, x2, x3)                                \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1##x2##x3 |= (one << rev_wires_3);                           \
     }                                                                          \
     PROBS_CORE_DEF_IF3(var##x0, x1, x2, x3)
 #define PROBS_CORE_DEF_IF5(var, x0, x1, x2, x3, x4)                            \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1##x2##x3##x4 |= (one << rev_wires_4);                       \
     }                                                                          \
     PROBS_CORE_DEF_IF4(var##x0, x1, x2, x3, x4)
 #define PROBS_CORE_DEF_IF6(var, x0, x1, x2, x3, x4, x5)                        \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1##x2##x3##x4##x5 |= (one << rev_wires_5);                   \
     }                                                                          \
     PROBS_CORE_DEF_IF5(var##x0, x1, x2, x3, x4, x5)
 #define PROBS_CORE_DEF_IF7(var, x0, x1, x2, x3, x4, x5, x6)                    \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1##x2##x3##x4##x5##x6 |= (one << rev_wires_6);               \
     }                                                                          \
     PROBS_CORE_DEF_IF6(var##x0, x1, x2, x3, x4, x5, x6)
 #define PROBS_CORE_DEF_IF8(var, x0, x1, x2, x3, x4, x5, x6, x7)                \
-    if constexpr (x0 == 1) {                                                   \
+    if constexpr ((x0) == 1) {                                                 \
         var##x0##x1##x2##x3##x4##x5##x6##x7 |= (one << rev_wires_7);           \
     }                                                                          \
     PROBS_CORE_DEF_IF7(var##x0, x1, x2, x3, x4, x5, x6, x7)

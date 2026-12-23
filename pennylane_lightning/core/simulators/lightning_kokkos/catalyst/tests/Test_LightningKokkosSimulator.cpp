@@ -24,6 +24,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "Exception.hpp"
 #include "LightningKokkosSimulator.hpp"
 #include "QuantumDevice.hpp"
 #include "TestHelpers.hpp"
@@ -50,6 +51,10 @@ TEST_CASE("LightningKokkosSimulator::constructor", "[constructibility]") {
     }
     SECTION("LightningKokkosSimulator(string))") {
         REQUIRE(std::is_constructible_v<LKSimulator, std::string>);
+    }
+    SECTION("Malformed device kwargs propagate a Catalyst exception") {
+        REQUIRE_THROWS_AS(LKSimulator("}{"),
+                          Catalyst::Runtime::RuntimeException);
     }
 }
 
@@ -859,7 +864,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::vector<intptr_t> Qs = LKsim->AllocateQubits(n_qubits);
 
         LKsim->NamedOperation("PauliRot", {0.5}, {Qs[0]}, false, {}, {},
-                              /*pauli_string=*/{"X"});
+                              /*optional_params=*/{"X"});
 
         std::vector<std::complex<double>> state(1U << LKsim->GetNumQubits());
         DataView<std::complex<double>, 1> view(state);
@@ -879,7 +884,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
 
         LKsim->NamedOperation("PauliRot", {0.5}, {Qs_a[0], Qs_a[1]}, false, {},
                               {},
-                              /*pauli_string=*/{"YI"});
+                              /*optional_params=*/{"YI"});
         std::vector<std::complex<double>> state_a(1U << n_qubits);
         DataView<std::complex<double>, 1> view_a(state_a);
         LKsim->State(view_a);
@@ -888,7 +893,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::vector<intptr_t> Qs_b = LKsim->AllocateQubits(n_qubits);
 
         LKsim->NamedOperation("PauliRot", {0.5}, {Qs_b[0]}, false, {}, {},
-                              /*pauli_string=*/{"Y"});
+                              /*optional_params=*/{"Y"});
         std::vector<std::complex<double>> state_b(1U << n_qubits);
         DataView<std::complex<double>, 1> view_b(state_b);
         LKsim->State(view_b);
@@ -906,7 +911,7 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
         std::vector<intptr_t> Qs = LKsim->AllocateQubits(n_qubits);
 
         LKsim->NamedOperation("PauliRot", {0.5}, {Qs[0], Qs[1]}, false, {}, {},
-                              /*pauli_string=*/{"II"});
+                              /*optional_params=*/{"II"});
 
         std::vector<std::complex<double>> state(1U << n_qubits);
         DataView<std::complex<double>, 1> view(state);

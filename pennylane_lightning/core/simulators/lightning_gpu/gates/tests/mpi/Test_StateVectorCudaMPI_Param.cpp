@@ -70,9 +70,9 @@ constexpr std::size_t num_qubits = 8;
         std::size_t nGlobalIndexBits =                                         \
             std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) -  \
             1;                                                                 \
-        std::size_t nLocalIndexBits = NUM_QUBITS - nGlobalIndexBits;           \
+        std::size_t nLocalIndexBits = (NUM_QUBITS) - nGlobalIndexBits;         \
         std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;           \
-        std::size_t svLength = std::size_t{1} << NUM_QUBITS;                   \
+        std::size_t svLength = std::size_t{1} << (NUM_QUBITS);                 \
         mpi_manager.Barrier();                                                 \
         std::vector<cp_t> expected_sv(svLength);                               \
         std::vector<cp_t> local_state(subSvLength);                            \

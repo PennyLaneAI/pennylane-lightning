@@ -371,7 +371,7 @@ class TwoQubitGateWithoutParamHelper {
         const std::size_t rev_wire0 = num_qubits - wires[1] - 1;
         const std::size_t rev_wire1 = num_qubits - wires[0] - 1;
 
-        if (exp2(num_qubits) < packed_size / 2) {
+        if (num_qubits < internal_wires) {
             return fallback_func_(arr, num_qubits, wires, inverse);
         }
 
@@ -423,7 +423,7 @@ class TwoQubitGateWithoutParamHelper {
         const std::size_t target = num_qubits - wires[1] - 1;
         const std::size_t control = num_qubits - wires[0] - 1;
 
-        if (exp2(num_qubits) < packed_size / 2) {
+        if (num_qubits < internal_wires) {
             return fallback_func_(arr, num_qubits, wires, inverse);
         }
 
@@ -499,7 +499,7 @@ class TwoQubitGateWithParamHelper {
         const std::size_t rev_wire0 = num_qubits - wires[1] - 1;
         const std::size_t rev_wire1 = num_qubits - wires[0] - 1;
 
-        if (exp2(num_qubits) < packed_size / 2) {
+        if (num_qubits < internal_wires) {
             return fallback_func_(arr, num_qubits, wires, inverse, angle);
         }
 
@@ -552,7 +552,7 @@ class TwoQubitGateWithParamHelper {
         const std::size_t target = num_qubits - wires[1] - 1;
         const std::size_t control = num_qubits - wires[0] - 1;
 
-        if (exp2(num_qubits) < packed_size / 2) {
+        if (num_qubits < internal_wires) {
             return fallback_func_(arr, num_qubits, wires, inverse, angle);
         }
 

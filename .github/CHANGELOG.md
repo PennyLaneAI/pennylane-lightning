@@ -86,6 +86,20 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- Fixed incorrect results for `RX`, `RY`, `RZ`, `PauliX`, `PauliY`, `S`, `T`, `PhaseShift` and the
+  `PhaseShift` generator on Lightning-Qubit when AVX kernels processed states of 32 or more qubits.
+  The affected kernels now use the full state-vector size as their loop bound.
+  [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
+
+- Lightning-Qubit and Lightning-GPU now validate the `PCPhase` dimension against the number of
+  basis states on the target wires. Catalyst counts on Lightning-Qubit, Lightning-Kokkos and
+  Lightning-GPU now use `std::size_t` for buffer sizes and basis indices.
+  [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
+
+- Lightning-Kokkos now propagates Catalyst's exception for malformed device arguments instead of
+  terminating the process during simulator construction.
+  [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
+
 - The Lightning-GPU error-check macros for CUDA, cuBLAS, cuSPARSE and cuStateVec evaluate their
   argument only once. Before, a failing call ran a second time to build the error message.
   [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
@@ -155,6 +169,10 @@
   [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
 
 <h3>Internal changes ⚙️</h3>
+
+- The clang-tidy workflow now enables `bugprone-*`, `mpi-*` and `concurrency-*` for Lightning-Qubit,
+  Lightning-Kokkos and Lightning-GPU, with explicit exclusions for existing API and GPU constraints.
+  [(#1502)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1502)
 
 - Lightning-GPU, including its MPI variant and the shared `MPIManager` utility, is now part of the
   clang-tidy workflow and the existing violations are fixed. The workflow only needs the CUDA
