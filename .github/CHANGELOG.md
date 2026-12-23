@@ -156,6 +156,11 @@
 
 <h3>Internal changes ⚙️</h3>
 
+- Fixed `upload-to-testpypi` in `upload-nightly-rc-release.yml` so it no longer runs when no active
+  RC branch exists or when all wheel builds fail (avoiding `needs.*.result`, which includes the
+  transitive `setup-rc` dependency in job-level `if` conditions).
+  [(#1500)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1500)
+
 - Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
   headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
   Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
