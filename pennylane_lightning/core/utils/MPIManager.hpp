@@ -17,9 +17,9 @@
 #include <algorithm>
 #include <bit>
 #include <complex>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <mpi.h>
 #include <stdexcept>
 #include <string>
@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-#if defined(__linux__)
+#ifdef __linux__
 #include <dlfcn.h>
 #endif
 
@@ -47,7 +47,7 @@ inline void errhandler(int errcode, const char *str) {
     char msg[MPI_MAX_ERROR_STRING];
     int resultlen;
     MPI_Error_string(errcode, msg, &resultlen);
-    fprintf(stderr, "%s: %s\n", str, msg);
+    std::cerr << str << ": " << msg << '\n';
     MPI_Abort(MPI_COMM_WORLD, 1);
 }
 // LCOV_EXCL_STOP
@@ -60,7 +60,7 @@ inline void errhandler(int errcode, const char *str) {
             errhandler(errcode, #fn);                                          \
     }
 
-template <typename T> auto cppTypeToString() -> const std::string {
+template <typename T> auto cppTypeToString() -> std::string {
     const std::string typestr = std::type_index(typeid(T)).name();
     return typestr;
 }
@@ -95,20 +95,20 @@ class MPIRuntime {
         }
     }
 
-    void finalizeIfOwned() {
+    void finalizeIfOwned() const {
         if (!mpi_initialized_here_) {
             return;
         }
 
         int finflag = 0;
         PL_MPI_IS_SUCCESS(MPI_Finalized(&finflag));
-        if (finflag) {
+        if (finflag != 0) {
             return;
         }
 
         int initflag = 0;
         PL_MPI_IS_SUCCESS(MPI_Initialized(&initflag));
-        if (initflag) {
+        if (initflag != 0) {
             PL_MPI_IS_SUCCESS(MPI_Finalize());
         }
     }
@@ -141,7 +141,7 @@ class MPIRuntime {
      * one cannot be found, nothing changes.
      */
     static void makeMPISymbolsGlobal_() {
-#if defined(__linux__)
+#ifdef __linux__
         static void *handle = nullptr;
         if (handle != nullptr) {
             return;
@@ -170,7 +170,7 @@ class MPIRuntime {
         PL_MPI_IS_SUCCESS(MPI_Initialized(&initflag));
 
         // LCOV_EXCL_START
-        if (!initflag) {
+        if (initflag == 0) {
             PL_MPI_IS_SUCCESS(MPI_Init(nullptr, nullptr));
             mpi_initialized_here_ = true;
             registerFinalizeHookIfNeeded_();
@@ -184,14 +184,14 @@ class MPIRuntime {
  */
 class MPIManager {
   private:
-    std::size_t rank_;
-    std::size_t size_per_node_;
-    std::size_t size_;
+    std::size_t rank_{0};
+    std::size_t size_per_node_{0};
+    std::size_t size_{0};
     MPI_Comm communicator_;
 
     std::string vendor_;
-    std::size_t version_;
-    std::size_t subversion_;
+    std::size_t version_{0};
+    std::size_t subversion_{0};
 
     /**
      * @brief Map of std::string and MPI_Op.
@@ -214,6 +214,8 @@ class MPIManager {
         {cppTypeToString<signed char>(), MPI_SIGNED_CHAR},
         {cppTypeToString<unsigned char>(), MPI_UNSIGNED_CHAR},
         {cppTypeToString<wchar_t>(), MPI_WCHAR},
+        // Fundamental C++ integer types are registered for MPI type dispatch.
+        // NOLINTBEGIN(google-runtime-int)
         {cppTypeToString<short>(), MPI_SHORT},
         {cppTypeToString<unsigned short>(), MPI_UNSIGNED_SHORT},
         {cppTypeToString<int>(), MPI_INT},
@@ -221,6 +223,7 @@ class MPIManager {
         {cppTypeToString<long>(), MPI_LONG},
         {cppTypeToString<unsigned long>(), MPI_UNSIGNED_LONG},
         {cppTypeToString<long long>(), MPI_LONG_LONG_INT},
+        // NOLINTEND(google-runtime-int)
         {cppTypeToString<float>(), MPI_FLOAT},
         {cppTypeToString<double>(), MPI_DOUBLE},
         {cppTypeToString<long double>(), MPI_LONG_DOUBLE},
@@ -246,7 +249,8 @@ class MPIManager {
         PL_MPI_IS_SUCCESS(MPI_Initialized(&initflag));
         int finflag = 0;
         PL_MPI_IS_SUCCESS(MPI_Finalized(&finflag));
-        if (!initflag || finflag || communicator == MPI_COMM_NULL) {
+        if ((initflag == 0) || (finflag != 0) ||
+            communicator == MPI_COMM_NULL) {
             return;
         }
 
@@ -282,7 +286,8 @@ class MPIManager {
      * @brief Set the MPI version.
      */
     void setVersion() {
-        int version_int, subversion_int;
+        int version_int;
+        int subversion_int;
         PL_MPI_IS_SUCCESS(MPI_Get_version(&version_int, &subversion_int));
         version_ = static_cast<std::size_t>(version_int);
         subversion_ = static_cast<std::size_t>(subversion_int);
@@ -306,7 +311,7 @@ class MPIManager {
     /**
      * @brief Check if the MPI configuration is valid.
      */
-    void check_mpi_config() {
+    void check_mpi_config() const {
         // check if number of processes is power of two.
         PL_ABORT_IF(std::has_single_bit(
                         static_cast<unsigned int>(this->getSize())) != true,
@@ -317,7 +322,7 @@ class MPIManager {
     }
 
   public:
-    MPIManager(MPI_Comm communicator = MPI_COMM_WORLD)
+    explicit MPIManager(MPI_Comm communicator = MPI_COMM_WORLD)
         : communicator_(communicator) {
         MPIRuntime::getInstance().ensureInitialized();
         int rank_int;
@@ -426,9 +431,8 @@ class MPIManager {
         auto it = cpp_mpi_type_map.find(cppTypeToString<T>());
         if (it != cpp_mpi_type_map.end()) {
             return it->second;
-        } else {
-            PL_ABORT("Type not supported for MPIManager");
         }
+        PL_ABORT("Type not supported for MPIManager");
     }
 
     // General MPI operations
@@ -455,6 +459,9 @@ class MPIManager {
     /**
      * @brief Get an elapsed time.
      */
+    // MPI_Wtime() requires an initialized MPI runtime, which an MPIManager
+    // instance guarantees.
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
     double getTime() const { return MPI_Wtime(); }
 
     /**
@@ -483,9 +490,8 @@ class MPIManager {
         auto it = cpp_mpi_op_map.find(op_str);
         if (it != cpp_mpi_op_map.end()) {
             return it->second;
-        } else {
-            PL_ABORT("Op not supported");
         }
+        PL_ABORT("Op not supported");
     }
 
     /**
@@ -587,7 +593,7 @@ class MPIManager {
     auto allreduce(const T &sendBuf, const std::string &op_str) const -> T {
         MPI_Datatype datatype = getMPIDatatype<T>();
         MPI_Op op = getMPIOpType(op_str);
-        T recvBuf;
+        T recvBuf{};
         PL_MPI_IS_SUCCESS(MPI_Allreduce(&sendBuf, &recvBuf, 1, datatype, op,
                                         this->getComm()));
         return recvBuf;
@@ -714,7 +720,7 @@ class MPIManager {
     /**
      * @brief MPI_Barrier wrapper.
      */
-    void Barrier() { PL_MPI_IS_SUCCESS(MPI_Barrier(this->getComm())); }
+    void Barrier() const { PL_MPI_IS_SUCCESS(MPI_Barrier(this->getComm())); }
 
     /**
      * @brief MPI_Bcast wrapper.
@@ -954,7 +960,7 @@ class MPIManager {
      * @param key Rank assignment control.
      * @return new MPIManager object.
      */
-    auto split(std::size_t color, std::size_t key) -> MPIManager {
+    auto split(std::size_t color, std::size_t key) const -> MPIManager {
         MPI_Comm newcomm;
         int colorInt = static_cast<int>(color);
         int keyInt = static_cast<int>(key);

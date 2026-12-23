@@ -40,22 +40,23 @@ inline std::vector<int2> createWirePairs(const int numLocalQubits,
                                          std::vector<int> &tgts,
                                          std::vector<int> &statusWires) {
     std::vector<int2> wirePairs;
-    int localbit = numLocalQubits - 1, globalbit = numLocalQubits;
+    int localbit = numLocalQubits - 1;
+    int globalbit = numLocalQubits;
     while (localbit >= 0 && globalbit < numTotalQubits) {
         if (statusWires[localbit] == WireStatus::Default &&
             statusWires[globalbit] != WireStatus::Default) {
             int2 wirepair = make_int2(localbit, globalbit);
             wirePairs.push_back(wirepair);
             if (statusWires[globalbit] == WireStatus::Control) {
-                for (std::size_t k = 0; k < ctrls.size(); k++) {
-                    if (ctrls[k] == globalbit) {
-                        ctrls[k] = localbit;
+                for (int &ctrl : ctrls) {
+                    if (ctrl == globalbit) {
+                        ctrl = localbit;
                     }
                 }
             } else {
-                for (std::size_t k = 0; k < tgts.size(); k++) {
-                    if (tgts[k] == globalbit) {
-                        tgts[k] = localbit;
+                for (int &tgt : tgts) {
+                    if (tgt == globalbit) {
+                        tgt = localbit;
                     }
                 }
             }
@@ -122,14 +123,14 @@ inline void tgtsVecProcess(const std::size_t numLocalQubits,
     for (const auto &vec : tgtsIntTrans) {
         std::vector<int> statusWires(numTotalQubits, WireStatus::Default);
 
-        for (auto &v : vec) {
+        for (const auto &v : vec) {
             statusWires[v] = WireStatus::Target;
         }
 
         std::size_t StatusGlobalWires = std::reduce(
             statusWires.begin() + numLocalQubits, statusWires.end());
 
-        if (!StatusGlobalWires) {
+        if (StatusGlobalWires == 0U) {
             tgtsSwapStatus.push_back(WiresSwapStatus::Local);
             localTgts.push_back(vec);
         } else {

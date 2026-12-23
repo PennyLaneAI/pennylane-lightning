@@ -39,7 +39,7 @@
 using namespace Pennylane;
 using namespace Pennylane::LightningGPU;
 
-#define num_qubits 8
+constexpr std::size_t num_qubits = 8;
 #define lsb_1qbit {0}
 #define msb_1qbit {num_qubits - 1}
 #define lsb_2qbit {0, 1}
@@ -57,38 +57,38 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::StateVectorCudaMPI",
                    "[StateVectorCudaMPI_Nonparam]", float, double) {
     SECTION("StateVectorCudaMPI<TestType> {MPIManagerGPU, DevTag, "
             "std::size_t, std::size_t, std::size_t}") {
-        REQUIRE(std::is_constructible<StateVectorCudaMPI<TestType>,
-                                      MPIManagerGPU, DevTag<int>, std::size_t,
-                                      std::size_t, std::size_t>::value);
+        REQUIRE(std::is_constructible_v<StateVectorCudaMPI<TestType>,
+                                        MPIManagerGPU, DevTag<int>, std::size_t,
+                                        std::size_t, std::size_t>);
     }
     SECTION("StateVectorCudaMPI<TestType> {MPI_Comm, DevTag, "
             "std::size_t, std::size_t, std::size_t}") {
-        REQUIRE(std::is_constructible<StateVectorCudaMPI<TestType>, MPI_Comm,
-                                      DevTag<int>, std::size_t, std::size_t,
-                                      std::size_t>::value);
+        REQUIRE(std::is_constructible_v<StateVectorCudaMPI<TestType>, MPI_Comm,
+                                        DevTag<int>, std::size_t, std::size_t,
+                                        std::size_t>);
     }
     SECTION("StateVectorCudaMPI<TestType> {DevTag, "
             "std::size_t, std::size_t, std::size_t}") {
-        REQUIRE(std::is_constructible<StateVectorCudaMPI<TestType>, DevTag<int>,
-                                      std::size_t, std::size_t,
-                                      std::size_t>::value);
+        REQUIRE(
+            std::is_constructible_v<StateVectorCudaMPI<TestType>, DevTag<int>,
+                                    std::size_t, std::size_t, std::size_t>);
     }
     SECTION("StateVectorCudaMPI<TestType> {DevTag, std::size_t, std::size_t, "
             "CFP_t}") {
         if (std::is_same_v<TestType, double>) {
-            REQUIRE(std::is_constructible<StateVectorCudaMPI<TestType>,
-                                          DevTag<int>, std::size_t, std::size_t,
-                                          cuDoubleComplex *>::value);
+            REQUIRE(std::is_constructible_v<StateVectorCudaMPI<TestType>,
+                                            DevTag<int>, std::size_t,
+                                            std::size_t, cuDoubleComplex *>);
         } else {
-            REQUIRE(std::is_constructible<StateVectorCudaMPI<TestType>,
-                                          DevTag<int>, std::size_t, std::size_t,
-                                          cuFloatComplex *>::value);
+            REQUIRE(std::is_constructible_v<StateVectorCudaMPI<TestType>,
+                                            DevTag<int>, std::size_t,
+                                            std::size_t, cuFloatComplex *>);
         }
     }
     SECTION("StateVectorCudaMPI<TestType> {DevTag, "
             "std::size_t, std::size_t}") {
-        REQUIRE(std::is_constructible<StateVectorCudaMPI<TestType>, DevTag<int>,
-                                      std::size_t, std::size_t>::value);
+        REQUIRE(std::is_constructible_v<StateVectorCudaMPI<TestType>,
+                                        DevTag<int>, std::size_t, std::size_t>);
     }
 }
 
@@ -104,7 +104,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetStateVector",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
     mpi_manager.Barrier();
 
     std::vector<cp_t> init_state(Pennylane::Util::exp2(num_qubits));
@@ -112,8 +112,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetStateVector",
     std::vector<cp_t> local_state(subSvLength);
 
     using IndexT =
-        typename std::conditional<std::is_same<PrecisionT, float>::value,
-                                  int32_t, int64_t>::type;
+        std::conditional_t<std::is_same_v<PrecisionT, float>, int32_t, int64_t>;
 
     std::vector<IndexT> indices(Pennylane::Util::exp2(num_qubits));
 
@@ -144,7 +143,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetStateVector",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
 
     //`values[i]` on the host will be copy the `indices[i]`th element of the
     // state vector on the device.
@@ -178,7 +177,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetIthStates",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
 
     std::vector<cp_t> expected_state(Pennylane::Util::exp2(num_qubits), {0, 0});
     if (mpi_manager.getRank() == 0) {
@@ -193,7 +192,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetIthStates",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
 
     SECTION(
         "Set Ith element of the state state on device with data on the host") {
@@ -205,8 +204,7 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetIthStates",
         sv.setBasisState(state, wires, false);
 
         std::vector<cp_t> h_sv0(subSvLength, {0.0, 0.0});
-        sv.CopyGpuDataToHost(h_sv0.data(),
-                             static_cast<std::size_t>(subSvLength));
+        sv.CopyGpuDataToHost(h_sv0.data(), subSvLength);
 
         CHECK(expected_local_state == Pennylane::Util::approx(h_sv0));
     }
@@ -225,8 +223,8 @@ TEMPLATE_TEST_CASE("StateVectorCudaMPI::SetIthStates",
             std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) -  \
             1;                                                                 \
         std::size_t nLocalIndexBits = (NUM_QUBITS) - nGlobalIndexBits;         \
-        std::size_t subSvLength = 1 << nLocalIndexBits;                        \
-        std::size_t svLength = 1 << (NUM_QUBITS);                              \
+        std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;           \
+        std::size_t svLength = std::size_t{1} << (NUM_QUBITS);                 \
         mpi_manager.Barrier();                                                 \
         std::vector<cp_t> expected_sv(svLength);                               \
         std::vector<cp_t> local_state(subSvLength);                            \

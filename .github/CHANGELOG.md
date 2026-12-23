@@ -95,6 +95,15 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- The Lightning-GPU error-check macros for CUDA, cuBLAS, cuSPARSE and cuStateVec evaluate their
+  argument only once. Before, a failing call ran a second time to build the error message.
+  [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
+
+- Fixed the Lightning-GPU `StateVectorC64`/`StateVectorC128` array constructor and
+  `DevTag(device_id, stream_id)` nanobind bindings, which previously failed with `TypeError` when
+  called from Python.
+  [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
+
 - Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
   values from an already moved-from vector and left them empty.
   [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
@@ -155,6 +164,11 @@
   [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
 
 <h3>Internal changes ⚙️</h3>
+
+- Lightning-GPU, including its MPI variant and the shared `MPIManager` utility, is now part of the
+  clang-tidy workflow and the existing violations are fixed. The workflow only needs the CUDA
+  toolkit and cuStateVec, not a GPU.
+  [(#1477)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1477)
 
 - Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
   headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.

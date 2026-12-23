@@ -76,17 +76,13 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      *
      * @return cudaStream_t&
      */
-    inline auto getStream() -> cudaStream_t {
-        return data_buffer_->getStream();
-    }
+    auto getStream() -> cudaStream_t { return data_buffer_->getStream(); }
     /**
      * @brief Get the CUDA stream for the given object.
      *
      * @return const cudaStream_t&
      */
-    inline auto getStream() const -> cudaStream_t {
-        return data_buffer_->getStream();
-    }
+    auto getStream() const -> cudaStream_t { return data_buffer_->getStream(); }
     void setStream(const cudaStream_t &s) { data_buffer_->setStream(s); }
 
     /**
@@ -94,9 +90,8 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      *
      * @param sv StateVector host data class.
      */
-    inline void
-    CopyHostDataToGpu(const std::vector<std::complex<Precision>> &sv,
-                      bool async = false) {
+    void CopyHostDataToGpu(const std::vector<std::complex<Precision>> &sv,
+                           bool async = false) {
         PL_ABORT_IF_NOT(BaseType::getLength() == sv.size(),
                         "Sizes do not match for Host and GPU data");
         data_buffer_->CopyHostDataToGpu(sv.data(), sv.size(), async);
@@ -108,8 +103,8 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      * @param host_sv Complex data pointer to array.
      * @param length Number of complex elements.
      */
-    inline void CopyGpuDataToGpuIn(const CFP_t *gpu_sv, std::size_t length,
-                                   bool async = false) {
+    void CopyGpuDataToGpuIn(const CFP_t *gpu_sv, std::size_t length,
+                            bool async = false) {
         PL_ABORT_IF_NOT(BaseType::getLength() == length,
                         "Sizes do not match for Host and GPU data");
         data_buffer_->CopyGpuDataToGpu(gpu_sv, length, async);
@@ -120,7 +115,7 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      *
      * @param sv LightningGPU object to send data.
      */
-    inline void CopyGpuDataToGpuIn(const Derived &sv, bool async = false) {
+    void CopyGpuDataToGpuIn(const Derived &sv, bool async = false) {
         PL_ABORT_IF_NOT(BaseType::getNumQubits() == sv.getNumQubits(),
                         "Sizes do not match for Host and GPU data");
         auto same =
@@ -139,8 +134,8 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      * @param host_sv Complex data pointer to array.
      * @param length Number of complex elements.
      */
-    inline void CopyHostDataToGpu(const std::complex<Precision> *host_sv,
-                                  std::size_t length, bool async = false) {
+    void CopyHostDataToGpu(const std::complex<Precision> *host_sv,
+                           std::size_t length, bool async = false) {
         PL_ABORT_IF_NOT(BaseType::getLength() == length,
                         "Sizes do not match for Host and GPU data");
         data_buffer_->CopyHostDataToGpu(
@@ -152,9 +147,8 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      *
      * @param sv Complex data pointer to receive data from device.
      */
-    inline void CopyGpuDataToHost(std::complex<Precision> *host_sv,
-                                  std::size_t length,
-                                  bool async = false) const {
+    void CopyGpuDataToHost(std::complex<Precision> *host_sv, std::size_t length,
+                           bool async = false) const {
         PL_ABORT_IF_NOT(BaseType::getLength() == length,
                         "Sizes do not match for Host and GPU data");
         data_buffer_->CopyGpuDataToHost(host_sv, length, async);
@@ -166,7 +160,7 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
      *
      * @param sv LightningGPU object to receive data.
      */
-    inline void CopyGpuDataToGpuOut(Derived &sv, bool async = false) {
+    void CopyGpuDataToGpuOut(Derived &sv, bool async = false) {
         PL_ABORT_IF_NOT(BaseType::getNumQubits() == sv.getNumQubits(),
                         "Sizes do not match for GPU data objects");
         sv.getDataBuffer()->CopyGpuDataToGpu(getData(),
@@ -215,25 +209,33 @@ class StateVectorCudaBase : public StateVectorBase<Precision, Derived> {
                                        const std::vector<Precision> &)>;
     using FMap = std::unordered_map<std::string, ParFunc>;
 
-    StateVectorCudaBase(std::size_t num_qubits, int device_id = 0,
-                        cudaStream_t stream_id = 0, bool device_alloc = true)
+    explicit StateVectorCudaBase(std::size_t num_qubits, int device_id = 0,
+                                 cudaStream_t stream_id = nullptr,
+                                 bool device_alloc = true)
         : StateVectorBase<Precision, Derived>(num_qubits),
           data_buffer_{std::make_unique<LightningGPU::DataBuffer<CFP_t>>(
               Pennylane::Util::exp2(num_qubits), device_id, stream_id,
               device_alloc)} {}
 
     StateVectorCudaBase(std::size_t num_qubits,
-                        LightningGPU::DevTag<int> dev_tag,
+                        const LightningGPU::DevTag<int> &dev_tag,
                         bool device_alloc = true)
         : StateVectorBase<Precision, Derived>(num_qubits),
           data_buffer_{std::make_unique<LightningGPU::DataBuffer<CFP_t>>(
               Pennylane::Util::exp2(num_qubits), dev_tag, device_alloc)} {}
+
+    virtual ~StateVectorCudaBase() = default;
+
+  public:
     StateVectorCudaBase() = delete;
     StateVectorCudaBase(const StateVectorCudaBase &other) = delete;
     StateVectorCudaBase(StateVectorCudaBase &&other) = delete;
+    auto operator=(const StateVectorCudaBase &other)
+        -> StateVectorCudaBase & = delete;
+    auto operator=(StateVectorCudaBase &&other)
+        -> StateVectorCudaBase & = delete;
 
-    virtual ~StateVectorCudaBase() {};
-
+  protected:
     /**
      * @brief Return the mapping of named gates to amount of control wires they
      * have.

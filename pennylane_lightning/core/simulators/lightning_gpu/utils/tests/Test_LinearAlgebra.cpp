@@ -42,12 +42,11 @@ using namespace Pennylane::Util;
 TEMPLATE_TEST_CASE("Linear Algebra::SparseMV", "[Linear Algebra]", float,
                    double) {
     using ComplexT = std::complex<TestType>;
-    using IdxT = typename std::conditional<std::is_same<TestType, float>::value,
-                                           int32_t, int64_t>::type;
+    using IdxT =
+        std::conditional_t<std::is_same_v<TestType, float>, int32_t, int64_t>;
 
-    using CFP_t =
-        typename std::conditional<std::is_same<TestType, float>::value,
-                                  cuFloatComplex, cuDoubleComplex>::type;
+    using CFP_t = std::conditional_t<std::is_same_v<TestType, float>,
+                                     cuFloatComplex, cuDoubleComplex>;
 
     std::size_t num_qubits = 3;
     std::size_t data_size = exp2(num_qubits);

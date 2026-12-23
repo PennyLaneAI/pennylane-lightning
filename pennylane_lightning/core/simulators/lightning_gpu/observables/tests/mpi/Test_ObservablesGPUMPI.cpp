@@ -179,8 +179,8 @@ TEMPLATE_PRODUCT_TEST_CASE("HamiltonianMPI::ApplyInPlace", "[Observables]",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
-    std::size_t svLength = 1 << num_qubits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
+    std::size_t svLength = std::size_t{1} << num_qubits;
 
     mpi_manager.Barrier();
     std::vector<ComplexT> expected_sv(svLength);
@@ -196,7 +196,7 @@ TEMPLATE_PRODUCT_TEST_CASE("HamiltonianMPI::ApplyInPlace", "[Observables]",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     const auto h = PrecisionT{0.809}; // half of the golden ratio
@@ -284,7 +284,8 @@ TEMPLATE_PRODUCT_TEST_CASE("Observables::HermitianHasherMPI", "[Observables]",
     auto ham_2 = HamiltonianT::create({0.8545, 0.3222}, {tp_obs1, tp_obs2});
 
     SECTION("HamiltonianGPU<TestType>::obsName") {
-        std::ostringstream res1, res2;
+        std::ostringstream res1;
+        std::ostringstream res2;
         res1 << "Hamiltonian: { 'coeffs' : [0.165, 0.13, 0.5423], "
                 "'observables' : [Hermitian"
              << MatrixHasher()(hermitian_h) << ", PauliX[2], PauliX[2]]}";
@@ -318,7 +319,7 @@ TEMPLATE_PRODUCT_TEST_CASE("SparseHamiltonian::ApplyInPlace", "[Observables]",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
 
     mpi_manager.Barrier();
     std::vector<ComplexT> expected_sv(subSvLength);
@@ -333,7 +334,7 @@ TEMPLATE_PRODUCT_TEST_CASE("SparseHamiltonian::ApplyInPlace", "[Observables]",
     cudaGetDeviceCount(&nDevices);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     StateVectorT sv_mpi(mpi_manager, dt_local, mpi_buffersize, nGlobalIndexBits,

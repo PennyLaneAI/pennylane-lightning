@@ -130,6 +130,16 @@ class TestNanobindBindings:
         for key in ["cpu.arch", "compiler.name", "compiler.version", "AVX2", "AVX512F"]:
             assert key in info
 
+    @pytest.mark.skipif(
+        device_name != "lightning.gpu",
+        reason="DevTag is only available in lightning.gpu.",
+    )
+    def test_devtag_init_with_stream(self):
+        """Test initializing DevTag with a device ID and stream handle."""
+        dev_tag = self.nb_module.DevTag(0, None)
+        assert dev_tag.getDeviceID() == 0
+        assert dev_tag.getStreamID() is None
+
 
 class TestAlignedArrayNB:
     """Tests for allocate_aligned_array function in nanobind-based modules."""

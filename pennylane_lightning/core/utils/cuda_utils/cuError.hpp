@@ -36,39 +36,8 @@ using namespace Pennylane::Util;
 } // namespace
 /// @endcond
 
-#ifndef CUDA_UNSAFE
-
-/**
- * @brief Macro that throws Exception from CUDA failure error codes.
- *
- * @param err CUDA function error-code.
- */
-#define PL_CUDA_IS_SUCCESS(err)                                                \
-    PL_ABORT_IF_NOT(err == cudaSuccess, cudaGetErrorString(err))
-
-#define PL_CUBLAS_IS_SUCCESS(err)                                              \
-    PL_ABORT_IF_NOT(err == CUBLAS_STATUS_SUCCESS, GetCuBlasErrorString(err))
-
-#define PL_CUSPARSE_IS_SUCCESS(err)                                            \
-    PL_ABORT_IF_NOT(err == CUSPARSE_STATUS_SUCCESS, GetCuSparseErrorString(err))
-
-#else
-#define PL_CUDA_IS_SUCCESS(err)                                                \
-    {                                                                          \
-        static_cast<void>(err);                                                \
-    }
-#define PL_CUBLAS_IS_SUCCESS(err)                                              \
-    {                                                                          \
-        static_cast<void>(err);                                                \
-    }
-#define PL_CUSPARSE_IS_SUCCESS(err)                                            \
-    {                                                                          \
-        static_cast<void>(err);                                                \
-    }
-#endif
-
 namespace Pennylane::LightningGPU::Util {
-static const std::string GetCuBlasErrorString(const cublasStatus_t &err) {
+inline std::string GetCuBlasErrorString(const cublasStatus_t &err) {
     std::string result;
     switch (err) {
     case CUBLAS_STATUS_SUCCESS:
@@ -107,7 +76,7 @@ static const std::string GetCuBlasErrorString(const cublasStatus_t &err) {
     return result;
 }
 
-static const std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
+inline std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
     std::string result;
     switch (err) {
     case CUSPARSE_STATUS_SUCCESS:
@@ -146,5 +115,51 @@ static const std::string GetCuSparseErrorString(const cusparseStatus_t &err) {
     return result;
 }
 
+inline void checkCudaStatus(cudaError_t err, const char *file, int line,
+                            const char *func) {
+    if (err != cudaSuccess) {
+        Pennylane::Util::Abort(cudaGetErrorString(err), file, line, func);
+    }
+}
+
+inline void checkCuBlasStatus(cublasStatus_t err, const char *file, int line,
+                              const char *func) {
+    if (err != CUBLAS_STATUS_SUCCESS) {
+        Pennylane::Util::Abort(GetCuBlasErrorString(err), file, line, func);
+    }
+}
+
+inline void checkCuSparseStatus(cusparseStatus_t err, const char *file,
+                                int line, const char *func) {
+    if (err != CUSPARSE_STATUS_SUCCESS) {
+        Pennylane::Util::Abort(GetCuSparseErrorString(err), file, line, func);
+    }
+}
+
 } // namespace Pennylane::LightningGPU::Util
-  // LCOV_EXCL_STOP
+
+#ifndef CUDA_UNSAFE
+
+/**
+ * @brief Macro that throws Exception from CUDA failure error codes.
+ *
+ * @param err CUDA function error-code.
+ */
+#define PL_CUDA_IS_SUCCESS(err)                                                \
+    Pennylane::LightningGPU::Util::checkCudaStatus((err), __FILE__, __LINE__,  \
+                                                   __func__)
+
+#define PL_CUBLAS_IS_SUCCESS(err)                                              \
+    Pennylane::LightningGPU::Util::checkCuBlasStatus((err), __FILE__,          \
+                                                     __LINE__, __func__)
+
+#define PL_CUSPARSE_IS_SUCCESS(err)                                            \
+    Pennylane::LightningGPU::Util::checkCuSparseStatus((err), __FILE__,        \
+                                                       __LINE__, __func__)
+
+#else
+#define PL_CUDA_IS_SUCCESS(err) static_cast<void>(err)
+#define PL_CUBLAS_IS_SUCCESS(err) static_cast<void>(err)
+#define PL_CUSPARSE_IS_SUCCESS(err) static_cast<void>(err)
+#endif
+// LCOV_EXCL_STOP

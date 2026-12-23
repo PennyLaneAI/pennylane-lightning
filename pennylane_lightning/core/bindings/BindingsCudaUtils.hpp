@@ -50,7 +50,7 @@ void registerCudaUtils(nb::module_ &m) {
 
     /* allToAllAccess function */
     m.def("allToAllAccess", []() {
-        for (int i = 0; i < static_cast<int>(getGPUCount()); i++) {
+        for (int i = 0; i < getGPUCount(); i++) {
             cudaDeviceEnablePeerAccess(i, 0);
         }
     });
@@ -87,7 +87,7 @@ void registerCudaUtils(nb::module_ &m) {
         });
     pyclass_devpool.def("__setstate__", [](DevicePool<int> &self,
                                            nb::tuple &t) { // __setstate__
-        if (t.size() != 0) {
+        if (!t.empty()) {
             throw std::runtime_error("Invalid state!");
         }
 
@@ -99,11 +99,15 @@ void registerCudaUtils(nb::module_ &m) {
     pyclass_devtag.def(nb::init<>());
     pyclass_devtag.def(nb::init<int>());
     pyclass_devtag.def(nb::init<const DevTag<int> &>());
-    pyclass_devtag.def("__init__", [](int device_id, void *stream_id) {
-        // The lower level `__init__` needs to be defined directly to
-        // support type casting
-        return DevTag<int>(device_id, static_cast<cudaStream_t>(stream_id));
-    });
+    pyclass_devtag.def(
+        "__init__",
+        [](DevTag<int> *self, int device_id, void *stream_id) {
+            // The lower level `__init__` needs to be defined directly to
+            // support type casting
+            new (self)
+                DevTag<int>(device_id, static_cast<cudaStream_t>(stream_id));
+        },
+        nb::arg("device_id"), nb::arg("stream_id").none());
     pyclass_devtag.def("getDeviceID", &DevTag<int>::getDeviceID);
     pyclass_devtag.def("getStreamID", [](DevTag<int> &dev_tag) {
         // default stream points to nullptr, so just return void* as

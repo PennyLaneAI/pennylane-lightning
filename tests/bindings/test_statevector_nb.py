@@ -73,6 +73,20 @@ class TestStateVectorNB:
         np.testing.assert_allclose(result, expected)
 
     @pytest.mark.skipif(
+        device_name != "lightning.gpu",
+        reason="Constructing StateVector from an array is only bound for lightning.gpu.",
+    )
+    def test_statevector_from_array(self, get_statevector_class_and_precision):
+        """Test initializing StateVectorC64/128 directly from a state array."""
+        StateVectorClass, dtype = get_statevector_class_and_precision
+        state = np.array([0.5, 0.5j, -0.5, -0.5j], dtype=dtype)
+        result = np.zeros_like(state)
+
+        sv = StateVectorClass(state)
+        sv.getState(result)
+        np.testing.assert_allclose(result, state)
+
+    @pytest.mark.skipif(
         device_name != "lightning.qubit",
         reason="Native state-vector copying is only implemented for lightning.qubit.",
     )

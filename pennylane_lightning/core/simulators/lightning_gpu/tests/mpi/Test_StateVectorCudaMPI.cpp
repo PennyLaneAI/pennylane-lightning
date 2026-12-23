@@ -129,7 +129,7 @@ TEMPLATE_PRODUCT_TEST_CASE("StateVectorCudaMPI::applyMatrix with a std::vector",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
     mpi_manager.Barrier();
 
     std::vector<ComplexT> local_state(subSvLength);
@@ -145,7 +145,7 @@ TEMPLATE_PRODUCT_TEST_CASE("StateVectorCudaMPI::applyMatrix with a std::vector",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Test wrong matrix size") {
@@ -188,7 +188,7 @@ TEMPLATE_PRODUCT_TEST_CASE("StateVectorCudaMPI::applyMatrix with a pointer",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
     mpi_manager.Barrier();
 
     std::vector<ComplexT> local_state(subSvLength);
@@ -204,7 +204,7 @@ TEMPLATE_PRODUCT_TEST_CASE("StateVectorCudaMPI::applyMatrix with a pointer",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Test wrong matrix") {
@@ -252,7 +252,7 @@ TEMPLATE_PRODUCT_TEST_CASE("StateVectorCudaMPI::applyOperations",
     std::size_t nGlobalIndexBits =
         std::bit_width(static_cast<std::size_t>(mpi_manager.getSize())) - 1;
     std::size_t nLocalIndexBits = num_qubits - nGlobalIndexBits;
-    std::size_t subSvLength = 1 << nLocalIndexBits;
+    std::size_t subSvLength = std::size_t{1} << nLocalIndexBits;
     mpi_manager.Barrier();
 
     std::vector<ComplexT> local_state(subSvLength);
@@ -268,7 +268,7 @@ TEMPLATE_PRODUCT_TEST_CASE("StateVectorCudaMPI::applyOperations",
     REQUIRE(nDevices >= 2);
     int deviceId = mpi_manager.getRank() % nDevices;
     cudaSetDevice(deviceId);
-    DevTag<int> dt_local(deviceId, 0);
+    DevTag<int> dt_local(deviceId, nullptr);
     mpi_manager.Barrier();
 
     SECTION("Test invalid arguments without parameters") {

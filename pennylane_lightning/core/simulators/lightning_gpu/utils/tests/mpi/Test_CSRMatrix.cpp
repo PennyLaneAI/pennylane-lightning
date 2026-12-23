@@ -52,8 +52,7 @@ TEMPLATE_TEST_CASE("CRSMatrix::Split", "[CRSMatrix]", float, double) {
     using PrecisionT = TestType;
     using cp_t = std::complex<PrecisionT>;
     using IndexT =
-        typename std::conditional<std::is_same<TestType, float>::value, int32_t,
-                                  int64_t>::type;
+        std::conditional_t<std::is_same_v<TestType, float>, int32_t, int64_t>;
 
     MPIManagerGPU mpi_manager(MPI_COMM_WORLD);
     REQUIRE(mpi_manager.getSize() == 2);
