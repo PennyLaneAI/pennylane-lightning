@@ -5,11 +5,11 @@ on:
       lightning-version:
         type: string
         required: true
-        description: The version of Lightning to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of Lightning to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
       pennylane-version:
         type: string
         required: true
-        description: The version of PennyLane to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of PennyLane to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
   pull_request:
     types:
       - opened
@@ -18,20 +18,19 @@ on:
       - ready_for_review
     paths-ignore:
       - .github/**
+      - '!.github/actions/set-pennylane-install-test-vars/**'
       - '!.github/workflows/tests_lkcpu_python.yml'
       - pennylane_lightning/core/_version.py
       - pennylane_lightning/core/simulators/lightning_gpu/**
       - pennylane_lightning/core/simulators/lightning_qubit/**
-      - pennylane_lightning/core/simulators/lightning_tensor/**
-      - pennylane_lightning/lightning_tensor/**
       - pennylane_lightning/lightning_gpu/**
       - pennylane_lightning/lightning_qubit/**
   push:
     branches:
-      - master
+      - main
 
 env:
-  TORCH_VERSION: 2.5.1
+  TORCH_VERSION: 2.9.0
   COVERAGE_FLAGS: "--cov=pennylane_lightning --cov-report=term-missing -p no:warnings --tb=native"
   GCC_VERSION: 13
   OMP_NUM_THREADS: "2"
@@ -41,6 +40,9 @@ concurrency:
   group: tests_lkcpu_python-${{ github.ref }}-${{ github.event_name }}-${{ inputs.lightning-version }}-${{ inputs.pennylane-version }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build_and_cache_Kokkos:
     if: github.event.pull_request.draft == false
@@ -48,7 +50,7 @@ jobs:
     uses: ./.github/workflows/build_and_cache_Kokkos_linux.yml
     with:
       os: ubuntu-24.04
-      kokkos_version: "4.5.00"
+      kokkos_version: '5.1.0'
 
   build_lightning_kokkos_wheels:
     needs: [build_and_cache_Kokkos]
@@ -73,14 +75,18 @@ jobs:
         with:
           repository: PennyLaneAI/catalyst
           path: ${{ github.workspace}}/catalyst
-          ref: ${{ (inputs.pennylane-version == 'stable' && 'v0.14.0') || 'main' }} # FIXME: remove after v0.45 release
 
       - name: Switch to release build of Catalyst
         if: inputs.lightning-version == 'release'
         run: |
           cd ${{ github.workspace}}/catalyst
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
           git log -1 --format='%H'
           cd ${{ github.workspace }}
 
@@ -88,7 +94,12 @@ jobs:
         if: inputs.lightning-version == 'release'
         run: |
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
 
       - name: Switch to stable build of Lightning
         if: inputs.lightning-version == 'stable'
@@ -126,11 +137,7 @@ jobs:
 
       - name: Get required Python packages
         run: |
-          if [[ "${{ inputs.lightning-version }}" == "stable" ]]; then # FIXME: remove after v0.45 release
-            python -m pip install -r requirements-tests.txt
-          else
-            python -m pip install --group tests
-          fi
+          python -m pip install --group tests
           python -m pip install build
 
       - name: Create device wheel ${{ inputs.lightning-version }}
@@ -185,11 +192,21 @@ jobs:
         with:
           fetch-tags: true
 
+      - uses: ./.github/actions/set-pennylane-install-test-vars
+        with:
+          lightning-version: ${{ inputs.lightning-version }}
+          pennylane-version: ${{ inputs.pennylane-version }}
+
       - name: Switch to release tag of Lightning
         if: inputs.lightning-version == 'release'
         run: |
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
 
       - name: Switch to stable build of Lightning
         if: inputs.lightning-version == 'stable'
@@ -209,14 +226,18 @@ jobs:
         with:
           repository: PennyLaneAI/catalyst
           path: ${{ github.workspace}}/catalyst
-          ref: ${{ (inputs.pennylane-version == 'stable' && 'v0.14.0') || 'main' }} # FIXME: remove after v0.45 release
 
       - name: Switch to release build of Catalyst
         if: inputs.lightning-version == 'release'
         run: |
           cd ${{ github.workspace}}/catalyst
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
           git log -1 --format='%H'
           cd ${{ github.workspace }}
 
@@ -234,16 +255,12 @@ jobs:
         run: |
           WHEEL_NAME=$(cat ${{ github.workspace }}/${{ matrix.pl_backend }}-${{ matrix.exec_model }}_name.txt)
           mv ${{ github.workspace }}/wheel_${{ matrix.pl_backend }}-${{ matrix.exec_model }}.whl ${{ github.workspace }}/$WHEEL_NAME
-          if [[ "${{ inputs.lightning-version }}" == "stable" ]]; then # FIXME: remove after v0.45 release
-            python -m pip install -r requirements-tests.txt
-          else
-            python -m pip install --group tests
-          fi
+          python -m pip install --group tests
           # pyscf is not compatible with numpy 2.4 yet
           python -m pip install openfermionpyscf "numpy<2.4"
           if [ '${{ inputs.lightning-version }}' != 'stable' ]; then
             python scripts/configure_pyproject_toml.py
-            SKIP_COMPILATION=True python -m pip install . -vv
+            SKIP_COMPILATION=True python -m pip install $PENNYLANE2_PIP_ARGS . -vv
           fi
           python -m pip install ${{ github.workspace }}/$WHEEL_NAME --no-deps
 
@@ -259,15 +276,20 @@ jobs:
         run: |
           cd pennylane
           git checkout main
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Switch to release build of PennyLane
         if: inputs.pennylane-version == 'release'
         run: |
           cd pennylane
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          RC_BRANCH=$(git branch -a --list "origin/v2.*rc*" | sort -V | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v2.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
+          python -m pip uninstall -y pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Install Stable PennyLane
         if: inputs.pennylane-version == 'stable'
@@ -287,8 +309,8 @@ jobs:
           # Temporarily rename source files here to ensure pytest collect source coverage from wheel package
           # Rename as we want to restore them for editable install test
           mv pennylane_lightning/ pennylane_lightning_src/
-          pl-device-test --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
-          pl-device-test --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
 
       - name: Run PennyLane-Lightning unit tests
         run: |
@@ -304,10 +326,10 @@ jobs:
           # Rename source files back to test editable installation
           mv pennylane_lightning_src/ pennylane_lightning/
           python scripts/configure_pyproject_toml.py
-          SKIP_COMPILATION=True python -m pip install -e . --config-settings editable_mode=compat
+          SKIP_COMPILATION=True python -m pip install $PENNYLANE2_PIP_ARGS -e . --config-settings editable_mode=compat
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
           PL_BACKEND=${DEVICENAME} python scripts/configure_pyproject_toml.py
-          CMAKE_ARGS="-DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst" python -m pip install -e . --config-settings editable_mode=compat -vv
+          CMAKE_ARGS="-DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst" python -m pip install $PENNYLANE2_PIP_ARGS -e . --config-settings editable_mode=compat -vv
           PL_DEVICE=${DEVICENAME} python -m pytest tests/test_device.py $COVERAGE_FLAGS --cov-append
 
       - name: Upload test durations

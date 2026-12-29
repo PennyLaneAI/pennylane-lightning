@@ -99,7 +99,7 @@ template <typename PrecisionT, std::size_t packed_size> struct ApplyPhaseShift {
         const auto isin_factor =
             isinFactor(rev_wire, (inverse ? -angle : angle));
         PL_LOOP_PARALLEL(1)
-        for (std::size_t k = 0; k < (1U << num_qubits); k += packed_size / 2) {
+        for (std::size_t k = 0; k < exp2(num_qubits); k += packed_size / 2) {
             const auto v = PrecisionAVXConcept::load(arr + k);
             const auto w =
                 cos_factor * v + isin_factor * Permutation::permute<perm>(v);

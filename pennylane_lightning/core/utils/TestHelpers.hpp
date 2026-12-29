@@ -80,7 +80,7 @@ template <class T, class Alloc = std::allocator<T>> struct PLApprox {
         for (const auto &elem : comp_) {
             ss << elem << ", ";
         }
-        ss << "}" << std::endl;
+        ss << "}" << '\n';
         return ss.str();
     }
 

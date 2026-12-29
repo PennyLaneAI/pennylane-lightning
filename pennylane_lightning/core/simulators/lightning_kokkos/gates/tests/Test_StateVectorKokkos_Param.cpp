@@ -388,7 +388,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("N-controlled S") {
         if (control != wire) {
-            const TestType pi2 = TestType(M_PI_2);
+            const auto pi2 = TestType(M_PI_2);
             StateVectorT kokkos_sv_op{ini_st.data(), ini_st.size()};
             StateVectorT kokkos_sv_cop{ini_st.data(), ini_st.size()};
 
@@ -413,7 +413,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("N-controlled T") {
         if (control != wire) {
-            const TestType pi4 = TestType(M_PI_4);
+            const auto pi4 = TestType(M_PI_4);
             StateVectorT kokkos_sv_op{ini_st.data(), ini_st.size()};
             StateVectorT kokkos_sv_cop{ini_st.data(), ini_st.size()};
 
@@ -438,7 +438,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("N-controlled Hadamard") {
         if (control != wire) {
-            const TestType pi2 = TestType(M_PI_2);
+            const auto pi2 = TestType(M_PI_2);
             StateVectorT kokkos_sv_op{ini_st.data(), ini_st.size()};
             StateVectorT kokkos_sv_cop{ini_st.data(), ini_st.size()};
 
@@ -491,7 +491,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkos::applyOperation param "
             Kokkos::HostSpace{}, sv_gate.getView());
 
         std::vector<ComplexT> expected_result{
-            // Generated using Pennylane (qml.ctrl)
+            // Generated using Pennylane (qp.ctrl)
             ComplexT{0.35355339, 0.0},        ComplexT{0.35355339, 0.0},
             ComplexT{0.35355339, 0.0},        ComplexT{0.35355339, 0.0},
             ComplexT{0.35355339, 0.0},        ComplexT{0.35355339, 0.0},
@@ -1618,7 +1618,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyRZ",
         using ComplexT = StateVectorKokkos<TestType>::ComplexT;
         std::size_t num_qubits = 3;
         const std::vector<TestType> angles{0.2, 0.7, 2.9};
-        const ComplexT coef(1.0 / (2 * std::sqrt(2)), 0);
 
         std::vector<std::vector<ComplexT>> rz_data;
 
@@ -1672,7 +1671,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyPhaseShift",
 
     const std::vector<TestType> angles{0.3, 0.8, 2.4};
     const TestType sign = (inverse) ? -1.0 : 1.0;
-    const ComplexT coef(1.0 / (2 * std::sqrt(2)), 0);
 
     std::vector<std::vector<ComplexT>> ps_data;
     ps_data.reserve(angles.size());
@@ -1778,7 +1776,7 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyControlledGlobalPhase",
                                          {0.0, 1.}, {1.0, 0.}, {1.0, 0.},
                                          {1.0, 0.}, {1.0, 0.}};
     SECTION("Controlled GlobalPhase") {
-        const TestType pi2 = TestType(M_PI_2);
+        const auto pi2 = TestType(M_PI_2);
         auto sv_data = createRandomStateVectorData<TestType>(re, num_qubits);
         StateVectorKokkos<TestType> kokkos_sv(
             reinterpret_cast<ComplexT *>(sv_data.data()), sv_data.size());
@@ -1794,6 +1792,53 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyControlledGlobalPhase",
     }
 }
 
+TEMPLATE_TEST_CASE(
+    "StateVectorKokkosManaged::applyControlledGlobalPhase all wires controlled",
+    "[StateVectorKokkosManaged_Param]", float, double) {
+    using ComplexT = StateVectorKokkos<TestType>::ComplexT;
+    std::mt19937_64 re{1337};
+
+    const TestType angle = 0.312;
+    const bool inverse = GENERATE(false, true);
+    // Control wires are deliberately unsorted to check that each control value
+    // is matched with its own wire.
+    const std::vector<std::size_t> controls = GENERATE(
+        std::vector<std::size_t>{1, 0}, std::vector<std::size_t>{2, 0, 1},
+        std::vector<std::size_t>{3, 1, 0, 2});
+    const std::size_t num_qubits = controls.size();
+
+    for (std::size_t mask = 0; mask < (std::size_t{1U} << num_qubits); mask++) {
+        std::vector<bool> values(num_qubits);
+        for (std::size_t i = 0; i < num_qubits; i++) {
+            values[i] = ((mask >> i) & 1U) != 0U;
+        }
+
+        auto sv_data = createRandomStateVectorData<TestType>(re, num_qubits);
+        StateVectorKokkos<TestType> kokkos_sv(
+            reinterpret_cast<ComplexT *>(sv_data.data()), sv_data.size());
+        kokkos_sv.applyOperation("GlobalPhase", controls, values, {}, inverse,
+                                 {angle});
+        const auto result_sv = kokkos_sv.getDataVector();
+
+        const ComplexT phase =
+            Kokkos::exp(ComplexT{0, inverse ? angle : -angle});
+        for (std::size_t j = 0; j < exp2(num_qubits); j++) {
+            // Basis state j picks up the phase only if every control bit
+            // matches its control value.
+            bool active = true;
+            for (std::size_t i = 0; i < num_qubits; i++) {
+                const bool bit =
+                    ((j >> (num_qubits - 1 - controls[i])) & 1U) != 0U;
+                active = active && (bit == values[i]);
+            }
+            const ComplexT expected =
+                active ? phase * ComplexT(sv_data[j]) : ComplexT(sv_data[j]);
+            CHECK(real(result_sv[j]) == Approx(real(expected)));
+            CHECK(imag(result_sv[j]) == Approx(imag(expected)));
+        }
+    }
+}
+
 TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyControlledPhaseShift",
                    "[StateVectorKokkosManaged_Param]", double) {
     const bool inverse = GENERATE(false, true);
@@ -1802,7 +1847,6 @@ TEMPLATE_TEST_CASE("StateVectorKokkosManaged::applyControlledPhaseShift",
 
     const std::vector<TestType> angles{0.3, 2.4};
     const TestType sign = (inverse) ? -1.0 : 1.0;
-    const ComplexT coef(1.0 / (2 * std::sqrt(2)), 0);
 
     std::vector<std::vector<ComplexT>> ps_data;
     ps_data.reserve(angles.size());

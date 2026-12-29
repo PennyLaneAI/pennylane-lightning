@@ -15,6 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "BitUtil.hpp"
 #include "GateOperation.hpp"
@@ -29,8 +30,12 @@ using Kokkos::kokkos_swap;
 using Pennylane::Gates::GateOperation;
 using Pennylane::LightningKokkos::Util::controlBitPatterns;
 using Pennylane::LightningKokkos::Util::generateBitPatterns;
+using Pennylane::LightningKokkos::Util::MDRangePolicy;
+using Pennylane::LightningKokkos::Util::one;
 using Pennylane::LightningKokkos::Util::parity_2_offset;
+using Pennylane::LightningKokkos::Util::RangePolicy;
 using Pennylane::LightningKokkos::Util::reverseWires;
+using Pennylane::LightningKokkos::Util::TeamPolicy;
 using Pennylane::LightningKokkos::Util::vector2view;
 } // namespace
 /// @endcond
@@ -39,7 +44,7 @@ namespace Pennylane::LightningKokkos::Functors {
 template <class PrecisionT, class FuncT> class applyNCNFunctor {
     using KokkosComplexVector = Kokkos::View<Kokkos::complex<PrecisionT> *>;
     using KokkosIntVector = Kokkos::View<std::size_t *>;
-    using MemberType = Kokkos::TeamPolicy<>::member_type;
+    using MemberType = TeamPolicy<>::member_type;
 
     KokkosComplexVector arr;
     const FuncT core_function;
@@ -56,7 +61,7 @@ template <class PrecisionT, class FuncT> class applyNCNFunctor {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t two2N = Pennylane::Util::exp2(
             num_qubits - wires.size() - controlled_wires.size());
         dim = Pennylane::Util::exp2(wires.size());
@@ -68,8 +73,13 @@ template <class PrecisionT, class FuncT> class applyNCNFunctor {
         controlBitPatterns(indices_, num_qubits, controlled_wires,
                            controlled_values);
         indices = vector2view(indices_);
-        Kokkos::parallel_for(Kokkos::TeamPolicy(two2N, Kokkos::AUTO, dim),
-                             *this);
+        // Kokkos stores TeamPolicy league_size as a 32-bit int on the CUDA/HIP
+        // backends, so abort rather than silently truncate when the number of
+        // teams would exceed the 2^31 league_size limit.
+        PL_ABORT_IF(two2N >= (std::size_t{1} << 31),
+                    "Number of thread teams exceeds the Kokkos TeamPolicy "
+                    "league_size limit (2^31) on GPU backends for this gate.");
+        Kokkos::parallel_for(TeamPolicy<>(two2N, Kokkos::AUTO, dim), *this);
     }
     // TODO: Runtime selection for copying indices to scratch level 0/shmem
     KOKKOS_FUNCTION void operator()(const MemberType &teamMember) const {
@@ -103,7 +113,7 @@ class applyNC1Functor<PrecisionT, FuncT, true> {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const auto &[parity_, rev_wires_] =
             reverseWires(num_qubits, wires, controlled_wires);
         parity = parity_;
@@ -113,7 +123,7 @@ class applyNC1Functor<PrecisionT, FuncT, true> {
                            controlled_values);
         indices = vector2view(indices_);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, Pennylane::Util::exp2(num_qubits - controlled_wires.size() -
                                          wires.size())),
             *this);
@@ -143,13 +153,13 @@ class applyNC1Functor<PrecisionT, FuncT, false> {
     applyNC1Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire(num_qubits ? num_qubits - wires[0] - 1 : 0),
-          rev_wire_shift((static_cast<std::size_t>(1U) << rev_wire)),
+          rev_wire_shift((one << rev_wire)),
           wire_parity(fillTrailingOnes(rev_wire)),
           wire_parity_inv(fillLeadingOnes(rev_wire + 1)) {
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, num_qubits ? Pennylane::Util::exp2(num_qubits - 1) : 1),
             *this);
     }
@@ -645,6 +655,24 @@ void applyNCGlobalPhase(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
         return;
     }
 
+    // The generic path below borrows a wire that is not controlled to act as
+    // the single target of `applyNC1Functor`. When every qubit is a control
+    // wire there is no such wire, so handle that case directly: exactly one
+    // basis state satisfies the control pattern.
+    if (!controlled_wires.empty() && controlled_wires.size() == num_qubits) {
+        std::size_t index{0U};
+        for (std::size_t i = 0; i < num_qubits; i++) {
+            if (controlled_values[i]) {
+                index |= std::size_t{1U}
+                         << (num_qubits - controlled_wires[i] - 1);
+            }
+        }
+        Kokkos::parallel_for(
+            Kokkos::RangePolicy<ExecutionSpace>(0, 1),
+            KOKKOS_LAMBDA(const std::size_t) { arr_(index) *= phase; });
+        return;
+    }
+
     if (num_qubits) [[likely]] {
         auto core_function =
             KOKKOS_LAMBDA(Kokkos::View<Kokkos::complex<PrecisionT> *> arr,
@@ -712,7 +740,7 @@ class applyNC2Functor<PrecisionT, FuncT, true> {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const auto &[parity_, rev_wires_] =
             reverseWires(num_qubits, wires, controlled_wires);
         parity = parity_;
@@ -722,7 +750,7 @@ class applyNC2Functor<PrecisionT, FuncT, true> {
                            controlled_values);
         indices = vector2view(indices_);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, Pennylane::Util::exp2(num_qubits - controlled_wires.size() -
                                          wires.size())),
             *this);
@@ -745,8 +773,10 @@ class applyNC2Functor<PrecisionT, FuncT, false> {
     Kokkos::View<Kokkos::complex<PrecisionT> *> arr;
 
     const FuncT core_function;
+    // NOLINTBEGIN(modernize-use-default-member-init): set from ctor arguments
     const std::size_t rev_wire0;
     const std::size_t rev_wire1;
+    // NOLINTEND(modernize-use-default-member-init)
     const std::size_t rev_wire0_shift;
     const std::size_t rev_wire1_shift;
     const std::size_t rev_wire_min;
@@ -760,18 +790,17 @@ class applyNC2Functor<PrecisionT, FuncT, false> {
     applyNC2Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire0(num_qubits - wires[1] - 1),
           rev_wire1(num_qubits - wires[0] - 1),
-          rev_wire0_shift(static_cast<std::size_t>(1U) << rev_wire0),
-          rev_wire1_shift(static_cast<std::size_t>(1U) << rev_wire1),
+          rev_wire0_shift(one << rev_wire0), rev_wire1_shift(one << rev_wire1),
           rev_wire_min(std::min(rev_wire0, rev_wire1)),
           rev_wire_max(std::max(rev_wire0, rev_wire1)),
           parity_low(fillTrailingOnes(rev_wire_min)),
           parity_high(fillLeadingOnes(rev_wire_max + 1)),
           parity_middle(fillLeadingOnes(rev_wire_min + 1) &
                         fillTrailingOnes(rev_wire_max)) {
-        Kokkos::parallel_for(Kokkos::RangePolicy<ExecutionSpace>(
+        Kokkos::parallel_for(RangePolicy<ExecutionSpace>(
                                  0, Pennylane::Util::exp2(num_qubits - 2)),
                              *this);
     }
@@ -1345,9 +1374,11 @@ template <class PrecisionT, class FuncT> class applyNC3Functor {
 
     KokkosComplexVector arr;
     const FuncT core_function;
+    // NOLINTBEGIN(modernize-use-default-member-init): set from ctor arguments
     const std::size_t rev_wire0;
     const std::size_t rev_wire1;
     const std::size_t rev_wire2;
+    // NOLINTEND(modernize-use-default-member-init)
     const std::size_t rev_wire0_shift;
     const std::size_t rev_wire1_shift;
     const std::size_t rev_wire2_shift;
@@ -1361,13 +1392,12 @@ template <class PrecisionT, class FuncT> class applyNC3Functor {
     applyNC3Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire0(num_qubits - wires[2] - 1),
           rev_wire1(num_qubits - wires[1] - 1),
           rev_wire2(num_qubits - wires[0] - 1),
-          rev_wire0_shift(static_cast<std::size_t>(1U) << rev_wire0),
-          rev_wire1_shift(static_cast<std::size_t>(1U) << rev_wire1),
-          rev_wire2_shift(static_cast<std::size_t>(1U) << rev_wire2) {
+          rev_wire0_shift(one << rev_wire0), rev_wire1_shift(one << rev_wire1),
+          rev_wire2_shift(one << rev_wire2) {
         std::size_t rev_wire_min = std::min(rev_wire0, rev_wire1);
         std::size_t rev_wire_max = std::max(rev_wire0, rev_wire1);
         std::size_t rev_wire_mid{0U};
@@ -1386,7 +1416,7 @@ template <class PrecisionT, class FuncT> class applyNC3Functor {
             fillLeadingOnes(rev_wire_min + 1) & fillTrailingOnes(rev_wire_mid);
         parity_hmiddle =
             fillLeadingOnes(rev_wire_mid + 1) & fillTrailingOnes(rev_wire_max);
-        Kokkos::parallel_for(Kokkos::RangePolicy<ExecutionSpace>(
+        Kokkos::parallel_for(RangePolicy<ExecutionSpace>(
                                  0, Pennylane::Util::exp2(num_qubits - 3)),
                              *this);
     }
@@ -1472,7 +1502,7 @@ class applyNC4Functor<PrecisionT, FuncT, true> {
                     const std::vector<std::size_t> &controlled_wires,
                     const std::vector<bool> &controlled_values,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const auto &[parity_, rev_wires_] =
             reverseWires(num_qubits, wires, controlled_wires);
         parity = parity_;
@@ -1482,7 +1512,7 @@ class applyNC4Functor<PrecisionT, FuncT, true> {
                            controlled_values);
         indices = vector2view(indices_);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, Pennylane::Util::exp2(num_qubits - controlled_wires.size() -
                                          wires.size())),
             *this);
@@ -1520,10 +1550,12 @@ class applyNC4Functor<PrecisionT, FuncT, false> {
 
     KokkosComplexVector arr;
     const FuncT core_function;
+    // NOLINTBEGIN(modernize-use-default-member-init): set from ctor arguments
     const std::size_t rev_wire0;
     const std::size_t rev_wire1;
     const std::size_t rev_wire2;
     const std::size_t rev_wire3;
+    // NOLINTEND(modernize-use-default-member-init)
     const std::size_t rev_wire0_shift;
     const std::size_t rev_wire1_shift;
     const std::size_t rev_wire2_shift;
@@ -1539,15 +1571,13 @@ class applyNC4Functor<PrecisionT, FuncT, false> {
     applyNC4Functor([[maybe_unused]] ExecutionSpace exec,
                     KokkosComplexVector arr_, std::size_t num_qubits,
                     const std::vector<std::size_t> &wires, FuncT core_function_)
-        : arr(arr_), core_function(core_function_),
+        : arr(std::move(arr_)), core_function(core_function_),
           rev_wire0(num_qubits - wires[3] - 1),
           rev_wire1(num_qubits - wires[2] - 1),
           rev_wire2(num_qubits - wires[1] - 1),
           rev_wire3(num_qubits - wires[0] - 1),
-          rev_wire0_shift(static_cast<std::size_t>(1U) << rev_wire0),
-          rev_wire1_shift(static_cast<std::size_t>(1U) << rev_wire1),
-          rev_wire2_shift(static_cast<std::size_t>(1U) << rev_wire2),
-          rev_wire3_shift(static_cast<std::size_t>(1U) << rev_wire3) {
+          rev_wire0_shift(one << rev_wire0), rev_wire1_shift(one << rev_wire1),
+          rev_wire2_shift(one << rev_wire2), rev_wire3_shift(one << rev_wire3) {
         std::size_t rev_wire_min = std::min(rev_wire0, rev_wire1);
         std::size_t rev_wire_min_mid = std::max(rev_wire0, rev_wire1);
         std::size_t rev_wire_max_mid = std::min(rev_wire2, rev_wire3);
@@ -1594,7 +1624,7 @@ class applyNC4Functor<PrecisionT, FuncT, false> {
                          fillTrailingOnes(rev_wire_max);
         parity_middle = fillLeadingOnes(rev_wire_min_mid + 1) &
                         fillTrailingOnes(rev_wire_max_mid);
-        Kokkos::parallel_for(Kokkos::RangePolicy<ExecutionSpace>(
+        Kokkos::parallel_for(RangePolicy<ExecutionSpace>(
                                  0, Pennylane::Util::exp2(num_qubits - 4)),
                              *this);
     }
@@ -1810,7 +1840,7 @@ void applyDoubleExcitationPlus(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
 template <typename PrecisionT> class applyMultiRZFunctor {
     using KokkosComplexVector = Kokkos::View<Kokkos::complex<PrecisionT> *>;
     using KokkosIntVector = Kokkos::View<std::size_t *>;
-    using MemberType = Kokkos::TeamPolicy<>::member_type;
+    using MemberType = TeamPolicy<>::member_type;
 
     KokkosComplexVector arr;
     Kokkos::complex<PrecisionT> shift_0;
@@ -1823,26 +1853,24 @@ template <typename PrecisionT> class applyMultiRZFunctor {
                         KokkosComplexVector arr_, std::size_t num_qubits,
                         const std::vector<std::size_t> &wires, bool inverse,
                         PrecisionT angle)
-        : arr(arr_) {
+        : arr(std::move(arr_)) {
         shift_0 = Kokkos::complex<PrecisionT>{std::cos(angle / 2),
                                               (inverse) ? std::sin(angle / 2)
                                                         : -std::sin(angle / 2)};
         shift_1 = Kokkos::conj(shift_0);
         wires_parity = 0U;
         for (std::size_t wire : wires) {
-            wires_parity |=
-                (static_cast<std::size_t>(1U) << (num_qubits - wire - 1));
+            wires_parity |= (one << (num_qubits - wire - 1));
         }
 
-        Kokkos::parallel_for(Kokkos::RangePolicy<ExecutionSpace>(
-                                 0, Pennylane::Util::exp2(num_qubits)),
-                             *this);
+        Kokkos::parallel_for(
+            RangePolicy<ExecutionSpace>(0, Pennylane::Util::exp2(num_qubits)),
+            *this);
     }
 
     KOKKOS_FUNCTION void operator()(const std::size_t k) const {
-        arr(k) *= (Kokkos::Impl::bit_count(k & wires_parity) % 2 == 0)
-                      ? shift_0
-                      : shift_1;
+        arr(k) *=
+            (Kokkos::popcount(k & wires_parity) % 2 == 0) ? shift_0 : shift_1;
     }
 };
 
@@ -1881,7 +1909,7 @@ void applyNCMultiRZ(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
         Kokkos::View<std::size_t *> indices, std::size_t offset) {
         std::size_t index = indices(i);
         arr(index + offset) *=
-            (Kokkos::Impl::bit_count((index + offset) & wires_parity) % 2 == 0)
+            (Kokkos::popcount((index + offset) & wires_parity) % 2 == 0)
                 ? shift_0
                 : shift_1;
     };
@@ -1896,7 +1924,7 @@ void applyPauliRot(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
                    const std::vector<std::size_t> &wires, bool inverse,
                    const PrecisionT angle, const std::string &word) {
     using ComplexT = Kokkos::complex<PrecisionT>;
-    constexpr auto IMAG = Pennylane::Util::IMAG<PrecisionT>();
+    constexpr auto IMAG = Pennylane::Util::IMAG<Kokkos::complex, PrecisionT>();
     PL_ABORT_IF_NOT(wires.size() == word.size(),
                     "wires and word have incompatible dimensions.")
     if (std::find_if_not(word.begin(), word.end(),
@@ -1927,13 +1955,12 @@ void applyPauliRot(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
         get_mask([&word](const int a) { return word[a] == 'Z'; });
     const auto count_mask_y = std::popcount(mask_y);
     Kokkos::parallel_for(
-        Kokkos::RangePolicy<ExecutionSpace>(0,
-                                            Pennylane::Util::exp2(num_qubits)),
+        RangePolicy<ExecutionSpace>(0, Pennylane::Util::exp2(num_qubits)),
         KOKKOS_LAMBDA(std::size_t i0) {
             std::size_t i1 = i0 ^ mask_xy;
             if (i0 <= i1) {
-                const auto count_y = Kokkos::Impl::bit_count(i0 & mask_y) * 2;
-                const auto count_z = Kokkos::Impl::bit_count(i0 & mask_z) * 2;
+                const auto count_y = Kokkos::popcount(i0 & mask_y) * 2;
+                const auto count_z = Kokkos::popcount(i0 & mask_z) * 2;
                 const auto sign_i0 = count_z + count_mask_y * 3 - count_y;
                 const auto sign_i1 = count_z + count_mask_y + count_y;
                 const ComplexT v0 = arr_(i0);

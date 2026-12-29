@@ -1,7 +1,7 @@
 name: Wheel::Linux::x86_64::CUDA
 
 # **What it does**: Builds python wheels for Linux (ubuntu-24.04) architecture x86_64 and store it as artifacts.
-#                   Python versions: 3.11, 3.12, 3.13, 3.14.
+#                   Python versions: 3.12, 3.13, 3.14.
 # **Why we have it**: To build wheels for pennylane-lightning-gpu installation.
 # **Who does it impact**: Wheels to be uploaded to PyPI.
 on:
@@ -13,20 +13,25 @@ on:
       - ready_for_review
   push:
     branches:
-      - master
-  release:
-    types: [published]
+      - main
   workflow_dispatch:
   workflow_call:
     inputs:
       branch:
         required: false
         type: string  
+      skip_upload:
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: wheel_linux_x86_64_cu12-${{ github.ref }}
+  group: wheel_linux_x86_64_cu12-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  
 jobs:
   set_wheel_build_matrix:
     if: |
@@ -44,12 +49,12 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_gpu", "lightning_tensor"]
+        pl_backend: ["lightning_gpu"]
         cuda_version: ["12"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version_gpu) }}
         container_img: ["quay.io/pypa/manylinux_2_28_x86_64"]
     timeout-minutes: 30
-    name: Linux::${{ matrix.arch }} - ${{ matrix.pl_backend }} CUDA ${{ matrix.cuda_version }} (Python ${{ fromJson('{"cp311-*":"3.11","cp312-*":"3.12","cp313-*":"3.13","cp314-*":"3.14"}')[matrix.cibw_build] }})
+    name: Linux::${{ matrix.arch }} - ${{ matrix.pl_backend }} CUDA ${{ matrix.cuda_version }} (Python ${{ fromJson('{"cp312-*":"3.12","cp313-*":"3.13","cp314-*":"3.14"}')[matrix.cibw_build] }})
     runs-on: blacksmith-4vcpu-ubuntu-2404
     container:
       image: ${{ matrix.container_img }}
@@ -67,7 +72,7 @@ jobs:
           dnf update -y && dnf install -y podman
 
       - name: Install dependencies
-        run: python3.12 -m pip install cibuildwheel~=3.1.4 tomlkit
+        run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
       - name: Configure pyproject.toml file
         run: PL_BACKEND="${{ matrix.pl_backend }}" python3.12 scripts/configure_pyproject_toml.py
@@ -84,7 +89,7 @@ jobs:
 
           # Python build settings
           CIBW_BEFORE_BUILD: |
-            python -m pip install ninja cmake setuptools auditwheel~=5.0 custatevec-cu${{ matrix.cuda_version }} cutensornet-cu${{ matrix.cuda_version }}
+            python -m pip install ninja cmake setuptools custatevec-cu${{ matrix.cuda_version }}
             dnf clean all -y
             dnf install gcc-toolset-12 dnf-utils -y
             source /opt/rh/gcc-toolset-12/enable -y
@@ -98,7 +103,18 @@ jobs:
             PKG_CONFIG_PATH=/opt/rh/gcc-toolset-12/root/usr/lib64/pkgconfig:$PKG_CONFIG_PATH \
             CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release"
 
-          CIBW_REPAIR_WHEEL_COMMAND_LINUX: "./bin/auditwheel repair -w {dest_dir} {wheel}"
+          # Do not bundle the CUDA runtime libraries (users get them from their CUDA install or pip packages),
+          # and keep only the manylinux_2_28 tag as the previous bin/auditwheel did
+          CIBW_REPAIR_WHEEL_COMMAND_LINUX: >-
+            auditwheel repair -w {dest_dir} {wheel}
+            --only-plat
+            --exclude 'libcudart.so*'
+            --exclude 'libcublasLt.so*'
+            --exclude 'libcublas.so*'
+            --exclude 'libcusolver.so*'
+            --exclude 'libcusparse.so*'
+            --exclude 'libcustatevec.so*'
+            --exclude 'libnvJitLink.so*'
 
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
 
@@ -122,20 +138,21 @@ jobs:
           github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.event_name == 'workflow_dispatch' ||
-          github.ref == 'refs/heads/master' ||
+          github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
         with:
-          name: ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp311-*":"py311","cp312-*":"py312","cp313-*":"py313","cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}-cu${{ matrix.cuda_version }}.zip
+          name: ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp312-*":"py312","cp313-*":"py313","cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}-cu${{ matrix.cuda_version }}.zip
           path: ./wheelhouse/*.whl
           retention-days: 1
           include-hidden-files: true
 
   upload-pypi:
     needs: [set_wheel_build_matrix, linux-wheels-x86-64]
+    if: ${{ !inputs.skip_upload }}
     strategy:
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_gpu", "lightning_tensor"]
+        pl_backend: ["lightning_gpu"]
         cuda_version: ["12"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version_gpu) }}
     runs-on: ubuntu-24.04
@@ -151,20 +168,18 @@ jobs:
 
       - uses: actions/download-artifact@v4
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
-          github.ref == 'refs/heads/master' || 
+          github.ref == 'refs/heads/main' || 
           steps.rc_build.outputs.match != ''
         with:
-          name:  ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp311-*":"py311","cp312-*":"py312","cp313-*":"py313","cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}-cu${{ matrix.cuda_version }}.zip
+          name:  ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp312-*":"py312","cp313-*":"py313","cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}-cu${{ matrix.cuda_version }}.zip
           path: dist
 
       - name: Upload wheels to TestPyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
-          github.ref == 'refs/heads/master' || 
+          github.ref == 'refs/heads/main' || 
           steps.rc_build.outputs.match != ''
         with:
           verbose: true

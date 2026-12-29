@@ -90,6 +90,32 @@ TEST_CASE("LightningGPUSimulator::unit_tests", "[unit tests]") {
     }
 }
 
+TEST_CASE("Test Qubit Reuse", "[qubit reuse]") {
+    std::unique_ptr<LGPUSimulator> LGPUsim = std::make_unique<LGPUSimulator>();
+    std::vector<intptr_t> Qs = LGPUsim->AllocateQubits(2);
+    intptr_t Q = LGPUsim->AllocateQubit();
+
+    LGPUsim->PauliMeasure("XYZ", {Qs[0], Qs[1], Q});
+    LGPUsim->PauliMeasure("Z", {Q});
+    LGPUsim->ReleaseQubit(Q);
+    REQUIRE_NOTHROW(Q = LGPUsim->AllocateQubit());
+
+    LGPUsim->PauliMeasure("Z", {Qs[0]});
+    LGPUsim->ReleaseQubit(Qs[0]);
+    LGPUsim->PauliMeasure("Z", {Qs[1]});
+    LGPUsim->ReleaseQubit(Qs[1]);
+    REQUIRE_NOTHROW(Qs = LGPUsim->AllocateQubits(2));
+
+    LGPUsim->NamedOperation("PauliX", {}, {Q}, false);
+
+    std::vector<double> probs(2);
+    DataView<double, 1> probs_view(probs);
+    LGPUsim->PartialProbs(probs_view, {Q});
+
+    CHECK(probs[0] == Approx(0.0).margin(1e-6));
+    CHECK(probs[1] == Approx(1.0).margin(1e-6));
+}
+
 TEST_CASE("LightningGPUSimulator::GateSet", "[GateSet]") {
     SECTION("Identity gate") {
         std::unique_ptr<LGPUSimulator> LGPUsim =
@@ -867,6 +893,58 @@ TEST_CASE("LightningGPUSimulator::GateSet", "[GateSet]") {
             PLApproxComplex(std::complex<double>{0.96891242, 0}).epsilon(1e-5));
         CHECK(state[1] == PLApproxComplex(std::complex<double>{0, -0.24740396})
                               .epsilon(1e-5));
+    }
+
+    SECTION("Test PauliRot with identity entries") {
+        std::unique_ptr<LGPUSimulator> LGPUsim =
+            std::make_unique<LGPUSimulator>();
+        constexpr std::size_t n_qubits = 2;
+        std::vector<intptr_t> Qs_a = LGPUsim->AllocateQubits(n_qubits);
+
+        LGPUsim->NamedOperation("PauliRot", {0.5}, {Qs_a[0], Qs_a[1]}, false,
+                                {}, {},
+                                /*pauli_string=*/{"YI"});
+        std::vector<std::complex<double>> state_a(1U << n_qubits);
+        DataView<std::complex<double>, 1> view_a(state_a);
+        LGPUsim->State(view_a);
+
+        LGPUsim->ReleaseQubits(Qs_a);
+        std::vector<intptr_t> Qs_b = LGPUsim->AllocateQubits(n_qubits);
+
+        LGPUsim->NamedOperation("PauliRot", {0.5}, {Qs_b[0]}, false, {}, {},
+                                /*pauli_string=*/{"Y"});
+        std::vector<std::complex<double>> state_b(1U << n_qubits);
+        DataView<std::complex<double>, 1> view_b(state_b);
+        LGPUsim->State(view_b);
+
+        std::complex<double> overlap{0.0, 0.0};
+        for (std::size_t i = 0; i < state_a.size(); ++i) {
+            overlap += std::conj(state_a[i]) * state_b[i];
+        }
+        CHECK(std::abs(overlap) == Approx(1.0).margin(1e-5));
+    }
+
+    SECTION("Test PauliRot with all identity entries") {
+        std::unique_ptr<LGPUSimulator> LGPUsim =
+            std::make_unique<LGPUSimulator>();
+        constexpr std::size_t n_qubits = 2;
+        std::vector<intptr_t> Qs = LGPUsim->AllocateQubits(n_qubits);
+
+        LGPUsim->NamedOperation("PauliRot", {0.5}, {Qs[0], Qs[1]}, false, {},
+                                {},
+                                /*pauli_string=*/{"II"});
+
+        std::vector<std::complex<double>> state(1U << n_qubits);
+        DataView<std::complex<double>, 1> view(state);
+        LGPUsim->State(view);
+
+        std::vector<std::complex<double>> expected(1U << n_qubits);
+        expected[0] = {1.0, 0.0};
+        std::complex<double> overlap{0.0, 0.0};
+        for (std::size_t i = 0; i < state.size(); ++i) {
+            overlap += std::conj(state[i]) * expected[i];
+        }
+        CHECK(std::abs(overlap) == Approx(1.0).margin(1e-5));
     }
 
     SECTION("Test PauliRot runtime failures") {

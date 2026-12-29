@@ -20,6 +20,7 @@
 #include "BitUtil.hpp"
 #include "Util.hpp"
 #include <Kokkos_Core.hpp>
+#include <ranges>
 
 /// @cond DEV
 namespace {
@@ -32,6 +33,30 @@ namespace Pennylane::LightningKokkos::Util {
 /// @cond DEV
 constexpr std::size_t one{1};
 /// @endcond
+
+/**
+ * @brief Project-wide RangePolicy / MDRangePolicy / TeamPolicy aliases that
+ * pin the `index_type` to `std::size_t`.
+ *
+ * Why: a default `Kokkos::RangePolicy<ExecutionSpace>` inherits its
+ * `index_type` from `ExecutionSpace::size_type`, which on the HIP/CUDA
+ * backend is `unsigned int` (32 bits). For >= 32 qubits, kernels iterate
+ * over `exp2(num_qubits) >= 2^32`, and Kokkos' bound-safety check aborts
+ * with "Kokkos::RangePolicy bound type error: an unsafe implicit conversion is
+ * performed on a bound (4294967296)". Pinning the index type to `std::size_t`
+ * lifts that ceiling on every backend.
+ */
+template <class ExecSpace = Kokkos::DefaultExecutionSpace>
+using RangePolicy =
+    Kokkos::RangePolicy<ExecSpace, Kokkos::IndexType<std::size_t>>;
+
+template <int Rank, class ExecSpace = Kokkos::DefaultExecutionSpace>
+using MDRangePolicy = Kokkos::MDRangePolicy<ExecSpace, Kokkos::Rank<Rank>,
+                                            Kokkos::IndexType<std::size_t>>;
+
+template <class ExecSpace = Kokkos::DefaultExecutionSpace>
+using TeamPolicy =
+    Kokkos::TeamPolicy<ExecSpace, Kokkos::IndexType<std::size_t>>;
 
 /**
  * @brief Copy the content of a Kokkos view to an `std::vector`.
@@ -176,9 +201,9 @@ inline auto generateBitPatterns(const std::vector<std::size_t> &wires,
     indices.reserve(Pennylane::Util::exp2(wires.size()));
     indices.emplace_back(0);
 
-    for (auto index_it = wires.rbegin(); index_it != wires.rend(); index_it++) {
+    for (std::size_t wire : std::ranges::reverse_view(wires)) {
         const std::size_t value =
-            Pennylane::Util::maxDecimalForQubit(*index_it, num_qubits);
+            Pennylane::Util::maxDecimalForQubit(wire, num_qubits);
         const std::size_t currentSize = indices.size();
         for (std::size_t j = 0; j < currentSize; j++) {
             indices.emplace_back(indices[j] + value);

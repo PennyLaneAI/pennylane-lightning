@@ -15,6 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "BitUtil.hpp"
 #include "UtilKokkos.hpp"
@@ -22,12 +23,13 @@
 /// @cond DEV
 namespace {
 using namespace Pennylane::Util;
-using Kokkos::Experimental::swap;
+using Kokkos::kokkos_swap;
 using Pennylane::LightningKokkos::Util::controlBitPatterns;
 using Pennylane::LightningKokkos::Util::generateBitPatterns;
 using Pennylane::LightningKokkos::Util::one;
 using Pennylane::LightningKokkos::Util::parity_2_offset;
 using Pennylane::LightningKokkos::Util::reverseWires;
+using Pennylane::LightningKokkos::Util::TeamPolicy;
 using Pennylane::LightningKokkos::Util::vector2view;
 using Pennylane::LightningKokkos::Util::wires2Parity;
 } // namespace
@@ -46,7 +48,7 @@ template <class Precision> struct multiQubitOpFunctor {
         Kokkos::View<std::size_t *,
                      Kokkos::DefaultExecutionSpace::scratch_memory_space,
                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
-    using MemberType = Kokkos::TeamPolicy<>::member_type;
+    using MemberType = TeamPolicy<>::member_type;
 
     KokkosComplexVector arr;
     KokkosComplexVector matrix;
@@ -62,7 +64,7 @@ template <class Precision> struct multiQubitOpFunctor {
         wires = vector2view(wires_);
         dim = Pennylane::Util::exp2(wires_.size());
         num_qubits = num_qubits_;
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         const auto &[parity_, rev_wire_shifts_] =
             wires2Parity(num_qubits_, wires_);
@@ -75,7 +77,7 @@ template <class Precision> struct multiQubitOpFunctor {
         const std::size_t k = teamMember.league_rank();
         ScratchViewComplex coeffs_in(teamMember.team_scratch(1), dim);
         ScratchViewSizeT indices(teamMember.team_scratch(1), dim);
-        if (!teamMember.team_rank()) {
+        if (teamMember.team_rank() == 0) {
             std::size_t idx = (k & parity(0));
             for (std::size_t i = 1; i < parity.size(); i++) {
                 idx |= ((k << i) & parity(i));
@@ -121,7 +123,7 @@ template <class Precision> struct NCMultiQubitOpFunctor {
         Kokkos::View<std::size_t *,
                      Kokkos::DefaultExecutionSpace::scratch_memory_space,
                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
-    using MemberType = Kokkos::TeamPolicy<>::member_type;
+    using MemberType = TeamPolicy<>::member_type;
 
     KokkosComplexVector arr;
     KokkosComplexVector matrix;
@@ -138,7 +140,7 @@ template <class Precision> struct NCMultiQubitOpFunctor {
                           const std::vector<bool> &controlled_values_,
                           const std::vector<std::size_t> &wires_) {
         dim = Pennylane::Util::exp2(wires_.size());
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wires_] =
@@ -158,7 +160,7 @@ template <class Precision> struct NCMultiQubitOpFunctor {
         ScratchViewSizeT indices_scratch(teamMember.team_scratch(1), dim);
         const std::size_t offset = parity_2_offset(parity, k);
 
-        if (!teamMember.team_rank()) {
+        if (teamMember.team_rank() == 0) {
             Kokkos::parallel_for(Kokkos::ThreadVectorRange(teamMember, dim),
                                  [&](std::size_t inner_idx) {
                                      coeffs_in(inner_idx) =
@@ -197,7 +199,7 @@ template <class PrecisionT> struct apply1QubitOpFunctor {
     apply1QubitOpFunctor(KokkosComplexVector arr_, std::size_t num_qubits_,
                          const KokkosComplexVector &matrix_,
                          const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
 
@@ -238,7 +240,7 @@ template <class PrecisionT> struct applyNC1QubitOpFunctor {
                            const std::vector<std::size_t> &controlled_wires_,
                            const std::vector<bool> &controlled_values_,
                            const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wires_] =
@@ -285,14 +287,14 @@ template <class PrecisionT> struct apply2QubitOpFunctor {
     apply2QubitOpFunctor(KokkosComplexVector arr_, std::size_t num_qubits_,
                          const KokkosComplexVector &matrix_,
                          const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
 
         rev_wire0 = num_qubits - wires_[1] - 1;
         rev_wire1 = num_qubits - wires_[0] - 1; // Control qubit
-        rev_wire0_shift = static_cast<std::size_t>(1U) << rev_wire0;
-        rev_wire1_shift = static_cast<std::size_t>(1U) << rev_wire1;
+        rev_wire0_shift = one << rev_wire0;
+        rev_wire1_shift = one << rev_wire1;
         rev_wire_min = std::min(rev_wire0, rev_wire1);
         rev_wire_max = std::max(rev_wire0, rev_wire1);
         parity_low = fillTrailingOnes(rev_wire_min);
@@ -343,7 +345,7 @@ template <class PrecisionT> struct applyNC2QubitOpFunctor {
                            const std::vector<std::size_t> &controlled_wires_,
                            const std::vector<bool> &controlled_values_,
                            const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wires_] =
@@ -380,7 +382,7 @@ template <class PrecisionT> struct applyNC2QubitOpFunctor {
 };
 
 /// @cond DEV
-#define GATEENTRY3(xx, yy) xx << 3 | yy
+#define GATEENTRY3(xx, yy) (std::size_t{xx} << 3U | std::size_t{yy})
 #define GATETERM3(xx, yy, vyy) matrix(GATEENTRY3(xx, yy)) * vyy
 #define GATESUM3(xx)                                                           \
     GATETERM3(xx, 0B000, v000) + GATETERM3(xx, 0B001, v001) +                  \
@@ -403,7 +405,7 @@ template <class PrecisionT> struct apply3QubitOpFunctor {
     apply3QubitOpFunctor(KokkosComplexVector arr_, std::size_t num_qubits_,
                          const KokkosComplexVector &matrix_,
                          const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wire_shifts_] =
@@ -464,7 +466,7 @@ template <class PrecisionT> struct applyNC3QubitOpFunctor {
                            const std::vector<std::size_t> &controlled_wires_,
                            const std::vector<bool> &controlled_values_,
                            const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wires_] =
@@ -509,7 +511,7 @@ template <class PrecisionT> struct applyNC3QubitOpFunctor {
 };
 
 /// @cond DEV
-#define GATEENTRY4(xx, yy) xx << 4 | yy
+#define GATEENTRY4(xx, yy) (std::size_t{xx} << 4U | std::size_t{yy})
 #define GATETERM4(xx, yy, vyy) matrix(GATEENTRY4(xx, yy)) * vyy
 #define GATESUM4(xx)                                                           \
     GATETERM4(xx, 0B0000, v0000) + GATETERM4(xx, 0B0001, v0001) +              \
@@ -536,7 +538,7 @@ template <class PrecisionT> struct apply4QubitOpFunctor {
     apply4QubitOpFunctor(KokkosComplexVector arr_, std::size_t num_qubits_,
                          const KokkosComplexVector &matrix_,
                          const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wire_shifts_] =
@@ -609,7 +611,7 @@ template <class PrecisionT> struct apply4QubitOpFunctor {
 };
 
 /// @cond DEV
-#define GATEENTRY5(xx, yy) xx << 5 | yy
+#define GATEENTRY5(xx, yy) (std::size_t{xx} << 5U | std::size_t{yy})
 #define GATETERM5(xx, yy, vyy) matrix(GATEENTRY5(xx, yy)) * vyy
 #define GATESUM5(xx)                                                           \
     GATETERM5(xx, 0B00000, v00000) + GATETERM5(xx, 0B00001, v00001) +          \
@@ -643,7 +645,7 @@ template <class PrecisionT> struct apply5QubitOpFunctor {
     apply5QubitOpFunctor(KokkosComplexVector arr_, std::size_t num_qubits_,
                          const KokkosComplexVector &matrix_,
                          const std::vector<std::size_t> &wires_) {
-        arr = arr_;
+        arr = std::move(arr_);
         matrix = matrix_;
         num_qubits = num_qubits_;
         const auto &[parity_, rev_wire_shifts_] =

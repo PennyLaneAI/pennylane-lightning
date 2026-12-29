@@ -5,11 +5,11 @@ on:
       lightning-version:
         type: string
         required: true
-        description: The version of Lightning to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of Lightning to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
       pennylane-version:
         type: string
         required: true
-        description: The version of PennyLane to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of PennyLane to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
   pull_request:
     types:
       - opened
@@ -18,7 +18,10 @@ on:
       - ready_for_review
   push:
     branches:
-      - master
+      - main
+
+permissions:
+  contents: read
 
 env:
   CI_CUDA_ARCH: 86
@@ -56,7 +59,7 @@ jobs:
     needs: [builddeps]
     strategy:
       matrix:
-        pl_backend: ["lightning_gpu", "lightning_tensor"]
+        pl_backend: ["lightning_gpu"]
         cuda_version: ["12"]
 
     name: Python Tests (${{ matrix.pl_backend }}, cuda-${{ matrix.cuda_version }})
@@ -79,11 +82,21 @@ jobs:
         with:
           fetch-tags: true
 
+      - uses: ./.github/actions/set-pennylane-install-test-vars
+        with:
+          lightning-version: ${{ inputs.lightning-version }}
+          pennylane-version: ${{ inputs.pennylane-version }}
+
       - name: Switch to release build of Lightning
         if: inputs.lightning-version == 'release'
         run: |
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
 
       - name: Switch to stable build of Lightning
         if: inputs.lightning-version == 'stable'
@@ -96,14 +109,18 @@ jobs:
         with:
           repository: PennyLaneAI/catalyst
           path: ${{ github.workspace}}/catalyst
-          ref: ${{ (inputs.pennylane-version == 'stable' && 'v0.14.0') || 'main' }} # FIXME: remove after v0.45 release
 
       - name: Switch to release build of Catalyst
         if: inputs.lightning-version == 'release'
         run: |
           cd ${{ github.workspace}}/catalyst
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
           git log -1 --format='%H'
           cd ${{ github.workspace }}
 
@@ -153,11 +170,7 @@ jobs:
 
       - name: Install required packages
         run: |
-          if [[ "${{ inputs.lightning-version }}" == "stable" ]]; then # FIXME: remove after v0.45 release
-            python -m pip install -r requirements-tests.txt
-          else
-            python -m pip install --group tests
-          fi
+          python -m pip install --group tests
           # pyscf is not compatible with numpy 2.4 yet
           python -m pip install cmake openfermionpyscf "numpy<2.4"
 
@@ -166,12 +179,6 @@ jobs:
         run: |
           # Required for CUQUANTUM_SDK path
           python -m pip install custatevec-cu${{ matrix.cuda_version }}
-
-      - name: Install required lightning_tensor only packages
-        if: matrix.pl_backend == 'lightning_tensor'
-        run: |
-          # Required for CUQUANTUM_SDK path
-          python -m pip install cutensornet-cu${{ matrix.cuda_version }}
 
       - name: Checkout PennyLane for release or latest build
         if: inputs.pennylane-version == 'release' || inputs.pennylane-version == 'latest'
@@ -185,15 +192,20 @@ jobs:
         run: |
           cd pennylane
           git checkout main
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Switch to release build of PennyLane
         if: inputs.pennylane-version == 'release'
         run: |
           cd pennylane
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          RC_BRANCH=$(git branch -a --list "origin/v2.*rc*" | sort -V | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v2.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
+          python -m pip uninstall -y pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Install Stable PennyLane
         if: inputs.pennylane-version == 'stable'
@@ -206,15 +218,16 @@ jobs:
         run: |
           rm -rf build
           PL_BACKEND=lightning_qubit python scripts/configure_pyproject_toml.py || true
-          PL_BACKEND=lightning_qubit python -m pip install . -vv
+          PL_BACKEND=lightning_qubit python -m pip install $PENNYLANE2_PIP_ARGS . -vv
 
           rm -rf build
           PL_BACKEND=${{ matrix.pl_backend }} python scripts/configure_pyproject_toml.py || true
           CMAKE_ARGS="-DCMAKE_C_COMPILER=$(which gcc-$GCC_VERSION) \
                       -DCMAKE_CXX_COMPILER=$(which g++-$GCC_VERSION) \
                       -DCMAKE_CUDA_HOST_COMPILER=$(which gcc-$GCC_VERSION) \
+                      -DCMAKE_CUDA_ARCHITECTURES=${{ env.CI_CUDA_ARCH }} \
                       -DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst" \
-          PL_BACKEND=${{ matrix.pl_backend }} python -m pip install . -vv
+          PL_BACKEND=${{ matrix.pl_backend }} python -m pip install $PENNYLANE2_PIP_ARGS . -vv
 
       - name: Run PennyLane unit tests
         env:
@@ -223,8 +236,8 @@ jobs:
         if: matrix.pl_backend == 'lightning_gpu'
         run: |
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
-          pl-device-test --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
-          pl-device-test --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --skip-ops --shots=10000 $COVERAGE_FLAGS --cov-append
+          $DEVICE_TEST_COMMAND --device ${DEVICENAME} --shots=None --skip-ops $COVERAGE_FLAGS --cov-append
 
       - name: Run PennyLane Lightning unit tests
         env:
@@ -240,7 +253,7 @@ jobs:
         run: |
           python -m pip install build
           PL_BACKEND=lightning_qubit python scripts/configure_pyproject_toml.py
-          SKIP_COMPILATION=True python -m pip install . -vv
+          SKIP_COMPILATION=True python -m pip install $PENNYLANE2_PIP_ARGS . -vv
 
           DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
           PL_BACKEND=${DEVICENAME} python scripts/configure_pyproject_toml.py

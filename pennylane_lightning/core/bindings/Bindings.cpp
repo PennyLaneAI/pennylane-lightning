@@ -28,13 +28,13 @@ namespace Pennylane::NanoBindings {
 
 namespace nb = nanobind;
 
-#if defined(LIGHTNING_MODULE_NAME)
+#ifdef LIGHTNING_MODULE_NAME
 
 /**
  * @brief Add Lightning State-vector C++ classes, methods and functions to
  * Python module using Nanobind.
  */
-NB_MODULE(LIGHTNING_MODULE_NAME, m) {
+NB_MODULE(LIGHTNING_MODULE_NAME, m) { // NOLINT(hicpp-vararg)
 #ifdef NDEBUG
     // Disable leak warnings in release mode. These are often false positives
     // caused by 3rd party libraries
@@ -58,29 +58,6 @@ NB_MODULE(LIGHTNING_MODULE_NAME, m) {
     registerBackendSpecificInfoMPI(m);
     registerLightningClassBindingsMPI<StateVectorMPIBackends>(m);
 #endif
-}
-#endif
-
-#if defined(LIGHTNING_TENSOR_MODULE_NAME)
-/**
- * @brief Add LightningTensor C++ classes, methods and functions to Python
- * module.
- */
-NB_MODULE(LIGHTNING_TENSOR_MODULE_NAME, m) {
-#ifdef NDEBUG
-    // Disable leak warnings in release mode. These are often false positives
-    // caused by 3rd party libraries
-    // https://nanobind.readthedocs.io/en/latest/refleaks.html#additional-sources-of-leaks
-    nb::set_leak_warnings(false);
-#endif
-
-    // Register general info
-    registerInfo(m);
-
-    // Register bindings for backend-specific info:
-    registerBackendSpecificInfo(m);
-
-    registerLightningClassBindings<TensorNetworkBackends>(m);
 }
 #endif
 } // namespace Pennylane::NanoBindings

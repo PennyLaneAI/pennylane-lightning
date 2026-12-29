@@ -106,23 +106,6 @@ using namespace Pennylane::LightningGPU::NanoBindings;
 } // namespace
 /// @endcond
 
-#elif _ENABLE_PLTENSOR == 1
-#include "BindingsCudaUtils.hpp"
-#include "LTensorTNCudaBindings.hpp"
-#include "MeasurementsTNCuda.hpp"
-#include "ObservablesTNCuda.hpp"
-
-#define LIGHTNING_TENSOR_MODULE_NAME lightning_tensor_ops
-
-/// @cond DEV
-namespace {
-using namespace Pennylane::LightningTensor::TNCuda;
-using namespace Pennylane::LightningTensor::TNCuda::Observables;
-using namespace Pennylane::LightningTensor::TNCuda::Measures;
-using namespace Pennylane::LightningTensor::TNCuda::NanoBindings;
-} // namespace
-/// @endcond
-
 #else
 static_assert(false, "Backend not found.");
 #endif
@@ -182,21 +165,9 @@ void applyControlledMatrix(
     const std::vector<bool> &controlled_values,
     const std::vector<std::size_t> &wires, bool inverse = false) {
     using ComplexT = typename StateT::ComplexT;
-#ifdef _ENABLE_PLTENSOR
-    std::vector<ComplexT> conv_matrix;
-    if (matrix.size()) {
-        conv_matrix =
-            std::vector<ComplexT>{matrix.data(), matrix.data() + matrix.size()};
-    }
-
-    st.applyControlledOperation("applyControlledMatrix", controlled_wires,
-                                controlled_values, wires, inverse, {},
-                                conv_matrix);
-#else
     st.applyControlledMatrix(PL_reinterpret_cast<const ComplexT>(matrix.data()),
                              controlled_wires, controlled_values, wires,
                              inverse);
-#endif
 }
 
 /**
@@ -204,8 +175,7 @@ void applyControlledMatrix(
  * Register the applyMatrix and applyControlledMatrix functions to the given
  * state.
  *
- * @tparam StateT The type used to represent the state (statevector,
- * tensornet, etc.)
+ * @tparam StateT The type used to represent the statevector
  * @tparam PyClass Nanobind's class object type
  *
  * @param pyclass Nanobind's class object to bind statevector
@@ -366,9 +336,6 @@ void registerInfo(nb::module_ &m) {
     m.def("runtime_info", &getRuntimeInfo, "Runtime information.");
 }
 
-#ifndef _ENABLE_PLTENSOR
-// These functions are used solely by the statevector simulators
-
 /**
  * @brief Create an aligned array for a given type, memory model and array size.
  *
@@ -424,17 +391,20 @@ auto allocateAlignedArray(std::size_t size, const nb::object &dtype,
     auto memory_model = bestCPUMemoryModel();
 
     // Convert dtype to string representation
-    std::string dtype_str = nb::cast<std::string>(dtype.attr("name"));
+    auto dtype_str = nb::cast<std::string>(dtype.attr("name"));
 
     if (dtype_str == "complex64") {
         return nb::cast(
             alignedArray<std::complex<float>>(memory_model, size, zeroInit));
-    } else if (dtype_str == "complex128") {
+    }
+    if (dtype_str == "complex128") {
         return nb::cast(
             alignedArray<std::complex<double>>(memory_model, size, zeroInit));
-    } else if (dtype_str == "float32") {
+    }
+    if (dtype_str == "float32") {
         return nb::cast(alignedArray<float>(memory_model, size, zeroInit));
-    } else if (dtype_str == "float64") {
+    }
+    if (dtype_str == "float64") {
         return nb::cast(alignedArray<double>(memory_model, size, zeroInit));
     }
 
@@ -454,7 +424,6 @@ void registerArrayAlignmentBindings(nb::module_ &m) {
           "Allocate aligned array with specified dtype", nb::arg("size"),
           nb::arg("dtype"), nb::arg("zero_init") = false);
 }
-#endif // ifndef _ENABLE_PLTENSOR
 
 /**
  * @brief Register backend-agnostic observables.
@@ -475,16 +444,6 @@ void registerBackendAgnosticObservables(nb::module_ &m) {
     const std::string bitsize =
         std::is_same_v<PrecisionT, float> ? "64" : "128";
 
-#ifdef _ENABLE_PLTENSOR
-    // These classes are specific to the statevector simulator.
-    using ObservableT = ObservableTNCuda<StateT>;
-    using NamedObsT = NamedObsTNCuda<StateT>;
-    using HermitianObsT = HermitianObsTNCuda<StateT>;
-    using TensorProdObsT = TensorProdObsTNCuda<StateT>;
-    using HamiltonianT = HamiltonianTNCuda<StateT>;
-
-    const std::string prefix = std::string(StateT::method);
-#else
     // These classes are specific to the statevector simulators.
     using ObservableT = Observable<StateT>;
     using NamedObsT = NamedObs<StateT>;
@@ -492,8 +451,7 @@ void registerBackendAgnosticObservables(nb::module_ &m) {
     using TensorProdObsT = TensorProdObs<StateT>;
     using HamiltonianT = Hamiltonian<StateT>;
 
-    const std::string prefix = "";
-#endif
+    const std::string prefix;
 
     using ObsPtr = std::shared_ptr<ObservableT>;
 
@@ -650,7 +608,7 @@ generateSamples(MeasurementsT &M, std::size_t num_wires,
 template <class MeasurementsT, class ObservableT, class PyClass>
 void registerBackendAgnosticMeasurements(PyClass &pyclass) {
     // These functions are common to all *statevector* simulators
-#ifndef _ENABLE_PLTENSOR
+
     // Set random seed.
     pyclass.def("set_random_seed",
                 [](MeasurementsT &M, std::size_t seed) { M.setSeed(seed); });
@@ -662,7 +620,6 @@ void registerBackendAgnosticMeasurements(PyClass &pyclass) {
     // Add generate_samples method
     pyclass.def("generate_samples", &generateSamples<MeasurementsT>,
                 "Generate samples for all wires.");
-#endif
 
     // Add probs method for specific wires.
     pyclass.def("probs", &probsForWires<MeasurementsT>,
@@ -683,11 +640,8 @@ void registerBackendAgnosticMeasurements(PyClass &pyclass) {
             return M.var(*ob);
         },
         "Calculate variance for an observable.");
-
-    // TODO: generate_samples method for specific wires for ltensor
 }
 
-#ifndef _ENABLE_PLTENSOR
 /**
  * @brief Register AdjointJacobian class.
  * Register the registerAdjointJacobian function to the given module.
@@ -920,14 +874,13 @@ void registerBackendAgnosticStateVectorMethods(PyClass &pyclass) {
         "Set the state vector to the data contained in 'state'.",
         nb::arg("state"), nb::arg("wires"), nb::arg("async") = false);
 }
-#endif // ifndef _ENABLE_PLTENSOR
 
 /**
  * @brief Templated class to build lightning class bindings.
  *
  * Build the lightning class bindings for the given state.
  *
- * @tparam StateT State representation type (e.g., a StateVector, TensorNet).
+ * @tparam StateT State representation type (e.g., a StateVector).
  * @param m Nanobind module.
  */
 template <class StateT> void lightningClassBindings(nb::module_ &m) {
@@ -936,17 +889,11 @@ template <class StateT> void lightningClassBindings(nb::module_ &m) {
     const std::string bitsize =
         std::is_same_v<PrecisionT, float> ? "64" : "128";
 
-#ifdef _ENABLE_PLTENSOR
-    std::string class_name =
-        std::string(StateT::method) + "TensorNetC" + bitsize;
-    auto pyclass = nb::class_<StateT>(m, class_name.c_str());
-#else
     // StateVector class
     std::string class_name = "StateVectorC" + bitsize;
     auto pyclass = nb::class_<StateT>(m, class_name.c_str());
     registerBackendAgnosticStateVectorMethods<StateT>(pyclass);
     registerBackendSpecificStateVectorMethods<StateT>(pyclass);
-#endif
 
     // Register gates
     registerGates<StateT>(pyclass);
@@ -970,17 +917,10 @@ template <class StateT> void lightningClassBindings(nb::module_ &m) {
     //                              Measurements
     //***********************************************************************//
 
-#ifdef _ENABLE_PLTENSOR
-    using MeasurementsT = MeasurementsTNCuda<StateT>;
-    using ObservableT = ObservableTNCuda<StateT>;
-
-    const std::string prefix = std::string(StateT::method);
-#else
     using MeasurementsT = Measurements<StateT>;
     using ObservableT = Observable<StateT>;
 
-    const std::string prefix = "";
-#endif
+    const std::string prefix;
 
     /* Measurements class */
     class_name = prefix + "MeasurementsC" + bitsize;
@@ -1003,9 +943,7 @@ template <class StateT> void lightningClassBindings(nb::module_ &m) {
     /* Algorithms submodule */
     nb::module_ alg_submodule = m.def_submodule(
         "algorithms", "Submodule for the algorithms functionality.");
-#ifndef _ENABLE_PLTENSOR
     registerBackendAgnosticAlgorithms<StateT>(alg_submodule);
-#endif
     registerBackendSpecificAlgorithms<StateT>(alg_submodule);
 }
 

@@ -1,24 +1,34 @@
 name: Update dev version automatically
 on:
-  pull_request_target:
+  pull_request:
     branches:
-      - master
+      - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+  pull-requests: read
 
 jobs:
   update-dev-version:
     name: Update version for development branches
-    runs-on: ubuntu-24.04
+    # Fork PRs and Dependabot-triggered runs get no Actions secrets under pull_request,
+    # so the version is bumped manually (or by a later push from a maintainer).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on:
+      group: 'PennyLaneAI-Static-IP-Runners'
+      labels: ['pl-2-core-gh-runner']
     steps:
 
-      - name: Checkout PennyLane-Lightning master
+      - name: Checkout PennyLane-Lightning main
         uses: actions/checkout@v4
         with:
-          ref: master
+          ref: main
           path: main
 
       - name: Checkout PennyLane-Lightning PR
@@ -37,9 +47,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install Python Dependencies
-        run: pip install semver
-
       - name: Capture Current Version in Pull Request
         id: old_version
         run: echo "version=$(grep -o '__version__ = "[^"]\+[0-9]\+"' pr/pennylane_lightning/core/_version.py | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
@@ -49,7 +56,7 @@ jobs:
           python3 \
            main/.github/workflows/dev_version_script.py \
            --pr-path "${{ github.workspace }}/pr" \
-           --master-path "${{ github.workspace }}/main"
+           --main-path "${{ github.workspace }}/main"
 
       - name: Capture Changed version
         id: new_version
@@ -69,3 +76,12 @@ jobs:
             git commit -m "Auto update version from '$OLD_VERSION' to '$NEW_VERSION'"
             git push
           fi
+
+  dependabot-notice:
+    name: Dependabot PRs need a manual version update
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "::error::Dependabot-triggered runs get no Actions secrets, so the dev version can't be updated automatically. Push to this branch (e.g. merge main) to trigger the update, or bump pennylane_lightning/core/_version.py manually."
+          exit 1

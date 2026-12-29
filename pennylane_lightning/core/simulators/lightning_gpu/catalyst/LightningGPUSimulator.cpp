@@ -266,7 +266,9 @@ bool LightningGPUSimulator::checkSingleQubitDisentangled(size_t wire,
 
     PL_ABORT_IF(wire >= num_qubits, "Invalid wire: wire must be < num_qubits");
 
-    const size_t lower_mask = (1UL << wire) - 1;
+    const size_t bit_pos = num_qubits - 1U - wire;
+
+    const size_t lower_mask = (1UL << bit_pos) - 1;
     const size_t upper_mask = sv_size - lower_mask - 1;
 
     // The resulting 2x2 reduced density matrix of the complement system to
@@ -279,8 +281,8 @@ bool LightningGPUSimulator::checkSingleQubitDisentangled(size_t wire,
             for (size_t k = 0; k < (sv_size / 2); k++) {
                 size_t idx_wire_0 =
                     ((upper_mask & k) << 1UL) + (lower_mask & k);
-                size_t idx_i = idx_wire_0 + (i << wire);
-                size_t idx_j = idx_wire_0 + (j << wire);
+                size_t idx_i = idx_wire_0 + (i << bit_pos);
+                size_t idx_j = idx_wire_0 + (j << bit_pos);
 
                 sum += state_data[idx_i] * std::conj(state_data[idx_j]);
             }
@@ -784,16 +786,30 @@ auto LightningGPUSimulator::PauliMeasure(const std::string &pauli_word,
         }
     }
 
-    for (std::size_t i = 1; i < pauli_word.size(); i++) {
-        this->NamedOperation("CNOT", {}, {wires[i], wires[0]});
+    // Identity entries do not contribute to the parity
+    std::vector<QubitIdType> parity_wires;
+    parity_wires.reserve(wires.size());
+    for (std::size_t i = 0; i < pauli_word.size(); i++) {
+        if (pauli_word[i] != 'I') {
+            parity_wires.push_back(wires[i]);
+        }
+    }
+
+    if (parity_wires.empty()) {
+        // All-identity Pauli words always have eigenvalue +1
+        return const_cast<Result>(&GLOBAL_RESULT_FALSE_CONST);
+    }
+
+    for (std::size_t i = 1; i < parity_wires.size(); i++) {
+        this->NamedOperation("CNOT", {}, {parity_wires[i], parity_wires[0]});
     }
 
     // Measure in the computational basis
-    Result res = this->Measure(wires[0]);
+    Result res = this->Measure(parity_wires[0]);
     bool mres = *res;
 
-    for (std::size_t i = 1; i < pauli_word.size(); i++) {
-        this->NamedOperation("CNOT", {}, {wires[i], wires[0]});
+    for (std::size_t i = 1; i < parity_wires.size(); i++) {
+        this->NamedOperation("CNOT", {}, {parity_wires[i], parity_wires[0]});
     }
 
     for (size_t i = 0; i < pauli_word.size(); i++) {

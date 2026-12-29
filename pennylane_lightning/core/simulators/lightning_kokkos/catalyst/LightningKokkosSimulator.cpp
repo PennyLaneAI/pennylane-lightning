@@ -41,7 +41,7 @@ auto LightningKokkosSimulator::AllocateQubit() -> QubitIdType {
         const auto &original_data = this->device_sv->getDataVector();
 
         const size_t dsize = original_data.size();
-        RT_ASSERT(dsize == 1UL << num_qubits);
+        RT_ASSERT(dsize == std::size_t{1} << num_qubits);
 
         std::vector<Kokkos::complex<double>> new_data(dsize << 1UL);
 
@@ -77,12 +77,12 @@ auto LightningKokkosSimulator::AllocateQubit() -> QubitIdType {
 
 auto LightningKokkosSimulator::AllocateQubits(std::size_t num_qubits)
     -> std::vector<QubitIdType> {
-    if (!num_qubits) {
+    if (num_qubits == 0U) {
         return {};
     }
 
     // at the first call when num_qubits == 0
-    if (!this->GetNumQubits()) {
+    if (this->GetNumQubits() == 0U) {
         this->device_sv = std::make_unique<StateVectorT>(num_qubits);
         return this->qubit_manager.AllocateRange(0, num_qubits);
     }
@@ -153,7 +153,7 @@ void LightningKokkosSimulator::reduceStateVector() {
 
     for (auto qid : all_qubits) {
         size_t device_wire = this->qubit_manager.getDeviceId(qid);
-        wire_id_pairs.push_back({device_wire, qid});
+        wire_id_pairs.emplace_back(device_wire, qid);
     }
 
     // Sort by device wire index
@@ -162,7 +162,7 @@ void LightningKokkosSimulator::reduceStateVector() {
     // Create a new state vector with reduced size
     auto old_data = this->device_sv->getDataVector();
     size_t num_qubits_after = wire_id_pairs.size();
-    size_t new_size = 1UL << num_qubits_after;
+    size_t new_size = std::size_t{1} << num_qubits_after;
 
     std::vector<Kokkos::complex<double>> new_data(new_size);
 
@@ -216,10 +216,10 @@ void LightningKokkosSimulator::reduceStateVector() {
             // So device wire 0 corresponds to the MSB (bit n-1)
             size_t new_bit_pos = num_qubits_after - 1 - i;
 
-            if ((new_idx >> new_bit_pos) & 1) {
-                old_idx |= (1UL << old_bit_pos);
+            if (((new_idx >> new_bit_pos) & 1) != 0U) {
+                old_idx |= (std::size_t{1} << old_bit_pos);
             } else {
-                old_idx &= ~(1UL << old_bit_pos);
+                old_idx &= ~(std::size_t{1} << old_bit_pos);
             }
         }
 
@@ -269,7 +269,9 @@ bool LightningKokkosSimulator::checkSingleQubitDisentangled(size_t wire,
 
     PL_ABORT_IF(wire >= num_qubits, "Invalid wire: wire must be < num_qubits");
 
-    const size_t lower_mask = (1UL << wire) - 1;
+    const size_t bit_pos = num_qubits - 1U - wire;
+
+    const size_t lower_mask = (std::size_t{1} << bit_pos) - 1;
     const size_t upper_mask = sv_size - lower_mask - 1;
 
     // The resulting 2x2 reduced density matrix of the complement system to
@@ -282,8 +284,8 @@ bool LightningKokkosSimulator::checkSingleQubitDisentangled(size_t wire,
             for (size_t k = 0; k < (sv_size / 2); k++) {
                 size_t idx_wire_0 =
                     ((upper_mask & k) << 1UL) + (lower_mask & k);
-                size_t idx_i = idx_wire_0 + (i << wire);
-                size_t idx_j = idx_wire_0 + (j << wire);
+                size_t idx_i = idx_wire_0 + (i << bit_pos);
+                size_t idx_j = idx_wire_0 + (j << bit_pos);
 
                 sum += state_data[idx_i] * Kokkos::conj(state_data[idx_j]);
             }
@@ -317,8 +319,8 @@ void LightningKokkosSimulator::checkReleasedQubitsDisentangled() {
     //     and Tr(ρ_released^2) = 1 (pure state)
     const auto &state_data = this->device_sv->getDataVector();
     const size_t num_released = free_device_qubits.size();
-    const size_t released_space_size = 1UL << num_released;
-    const size_t active_space_size = 1UL << num_active;
+    const size_t released_space_size = std::size_t{1} << num_released;
+    const size_t active_space_size = std::size_t{1} << num_active;
 
     // Map (released_idx, active_idx) to full state vector index.
     // The state vector uses interleaved indexing where released and active
@@ -335,13 +337,13 @@ void LightningKokkosSimulator::checkReleasedQubitsDisentangled() {
             if (is_released) {
                 const size_t new_bit_pos = num_released - 1 - released_bit;
                 if ((released_idx >> new_bit_pos) & 1) {
-                    idx |= (1UL << bit_pos);
+                    idx |= (std::size_t{1} << bit_pos);
                 }
                 released_bit++;
             } else {
                 const size_t new_bit_pos = num_active - 1 - active_bit;
                 if ((active_idx >> new_bit_pos) & 1) {
-                    idx |= (1UL << bit_pos);
+                    idx |= (std::size_t{1} << bit_pos);
                 }
                 active_bit++;
             }
@@ -412,7 +414,7 @@ void LightningKokkosSimulator::SetState(DataView<std::complex<double>, 1> &data,
                                         std::vector<QubitIdType> &wires) {
     reduceStateVector();
 
-    std::size_t expected_wires = static_cast<std::size_t>(log2(data.size()));
+    auto expected_wires = static_cast<std::size_t>(log2(data.size()));
     RT_ASSERT(expected_wires == wires.size());
     std::vector<Kokkos::complex<double>> data_vector(data.begin(), data.end());
     this->device_sv->setStateVector(data_vector, getDeviceWires(wires));
@@ -450,8 +452,30 @@ void LightningKokkosSimulator::NamedOperation(
         RT_FAIL_IF(this->tape_recording,
                    "PauliRot operation is not supported when tape "
                    "recording is active"); // TODO: support caching
-        this->device_sv->applyPauliRot(dev_wires, inverse, params,
-                                       optional_params[0]);
+
+        // Strips identity Pauli and its corresponding wires.
+        // Mirrors the Python execution logic in _state_vector.py.
+        const std::string &pauli_word = optional_params[0];
+        RT_FAIL_IF(pauli_word.size() != dev_wires.size(),
+                   "PauliRot word and wires must have the same length");
+        std::string new_pauli_word;
+        std::vector<std::size_t> new_wires;
+        new_pauli_word.reserve(pauli_word.size());
+        new_wires.reserve(dev_wires.size());
+        for (std::size_t i = 0; i < pauli_word.size(); ++i) {
+            if (pauli_word[i] != 'I') {
+                new_pauli_word.push_back(pauli_word[i]);
+                new_wires.push_back(dev_wires[i]);
+            }
+        }
+
+        if (new_pauli_word.empty()) {
+            // All-identity = global phase, no state change needed
+            return;
+        }
+
+        this->device_sv->applyPauliRot(new_wires, inverse, params,
+                                       new_pauli_word);
         return;
     }
 
@@ -559,7 +583,8 @@ auto LightningKokkosSimulator::Expval(ObsIdType obsKey) -> double {
     auto m = getMeasurements();
     m.setSeed(this->generateSeed());
 
-    return device_shots ? m.expval(*obs, device_shots, {}) : m.expval(*obs);
+    return (device_shots != 0U) ? m.expval(*obs, device_shots, {})
+                                : m.expval(*obs);
 }
 
 auto LightningKokkosSimulator::Var(ObsIdType obsKey) -> double {
@@ -576,7 +601,7 @@ auto LightningKokkosSimulator::Var(ObsIdType obsKey) -> double {
     auto m = getMeasurements();
     m.setSeed(this->generateSeed());
 
-    return device_shots ? m.var(*obs, device_shots) : m.var(*obs);
+    return (device_shots != 0U) ? m.var(*obs, device_shots) : m.var(*obs);
 }
 
 void LightningKokkosSimulator::State(DataView<std::complex<double>, 1> &state) {
@@ -608,7 +633,7 @@ void LightningKokkosSimulator::Probs(DataView<double, 1> &probs) {
     auto m = getMeasurements();
     m.setSeed(this->generateSeed());
 
-    auto &&dv_probs = device_shots ? m.probs(device_shots) : m.probs();
+    auto &&dv_probs = (device_shots != 0U) ? m.probs(device_shots) : m.probs();
 
     RT_FAIL_IF(probs.size() != dv_probs.size(),
                "Invalid size for the pre-allocated probabilities");
@@ -629,8 +654,8 @@ void LightningKokkosSimulator::PartialProbs(
 
     auto dev_wires = getDeviceWires(wires);
 
-    auto &&dv_probs =
-        device_shots ? m.probs(dev_wires, device_shots) : m.probs(dev_wires);
+    auto &&dv_probs = (device_shots != 0U) ? m.probs(dev_wires, device_shots)
+                                           : m.probs(dev_wires);
 
     RT_FAIL_IF(probs.size() != dv_probs.size(),
                "Invalid size for the pre-allocated partial-probabilities");
@@ -698,7 +723,7 @@ void LightningKokkosSimulator::PartialSample(
 void LightningKokkosSimulator::Counts(DataView<double, 1> &eigvals,
                                       DataView<int64_t, 1> &counts) {
     const std::size_t numQubits = this->GetNumQubits();
-    const std::size_t numElements = 1U << numQubits;
+    const std::size_t numElements = std::size_t{1} << numQubits;
 
     RT_FAIL_IF(eigvals.size() != numElements || counts.size() != numElements,
                "Invalid size for the pre-allocated counts");
@@ -720,7 +745,7 @@ void LightningKokkosSimulator::Counts(DataView<double, 1> &eigvals,
         std::bitset<CHAR_BIT * sizeof(double)> basisState;
         std::size_t idx = numQubits;
         for (std::size_t wire = 0; wire < numQubits; wire++) {
-            basisState[--idx] = li_samples[shot * numQubits + wire];
+            basisState[--idx] = (li_samples[shot * numQubits + wire] != 0U);
         }
         counts(static_cast<std::size_t>(basisState.to_ulong())) += 1;
     }
@@ -731,7 +756,7 @@ void LightningKokkosSimulator::PartialCounts(
     const std::vector<QubitIdType> &wires) {
     const std::size_t numWires = wires.size();
     const std::size_t numQubits = this->GetNumQubits();
-    const std::size_t numElements = 1U << numWires;
+    const std::size_t numElements = std::size_t{1} << numWires;
 
     RT_FAIL_IF(numWires > numQubits, "Invalid number of wires");
     RT_FAIL_IF(!isValidQubits(wires), "Invalid given wires to measure");
@@ -758,7 +783,7 @@ void LightningKokkosSimulator::PartialCounts(
         std::bitset<CHAR_BIT * sizeof(double)> basisState;
         std::size_t idx = dev_wires.size();
         for (auto wire : dev_wires) {
-            basisState[--idx] = li_samples[shot * numQubits + wire];
+            basisState[--idx] = (li_samples[shot * numQubits + wire] != 0U);
         }
         counts(static_cast<std::size_t>(basisState.to_ulong())) += 1;
     }
@@ -768,9 +793,9 @@ auto LightningKokkosSimulator::Measure(QubitIdType wire,
                                        std::optional<int32_t> postselect)
     -> Result {
     // get a measurement
-    std::vector<QubitIdType> wires = {reinterpret_cast<QubitIdType>(wire)};
+    std::vector<QubitIdType> wires = {wire};
 
-    std::vector<double> probs(1U << wires.size());
+    std::vector<double> probs(std::size_t{1} << wires.size());
     DataView<double, 1> buffer_view(probs);
     auto device_shots = GetDeviceShots();
     SetDeviceShots(0);
@@ -780,7 +805,7 @@ auto LightningKokkosSimulator::Measure(QubitIdType wire,
     // It represents the measured result, true for 1, false for 0
     bool mres = Lightning::simulateDraw(probs, postselect, this->gen);
     auto dev_wires = getDeviceWires(wires);
-    this->device_sv->collapse(dev_wires[0], mres ? 1 : 0);
+    this->device_sv->collapse(dev_wires[0], mres);
     return mres ? const_cast<Result>(&GLOBAL_RESULT_TRUE_CONST)
                 : const_cast<Result>(&GLOBAL_RESULT_FALSE_CONST);
 }
@@ -815,19 +840,30 @@ auto LightningKokkosSimulator::PauliMeasure(
         }
     }
 
-    for (std::size_t i = 1; i < pauli_word.size(); i++) {
-        this->NamedOperation("CNOT", {}, {wires[i], wires[0]});
+    // Identity entries do not contribute to the parity
+    std::vector<QubitIdType> parity_wires;
+    parity_wires.reserve(wires.size());
+    for (std::size_t i = 0; i < pauli_word.size(); i++) {
+        if (pauli_word[i] != 'I') {
+            parity_wires.push_back(wires[i]);
+        }
+    }
+
+    if (parity_wires.empty()) {
+        // All-identity Pauli words always have eigenvalue +1
+        return const_cast<Result>(&GLOBAL_RESULT_FALSE_CONST);
+    }
+
+    for (std::size_t i = 1; i < parity_wires.size(); i++) {
+        this->NamedOperation("CNOT", {}, {parity_wires[i], parity_wires[0]});
     }
 
     // Measure in the computational basis
-    bool mres = true;
-    for (const auto &wire : wires) {
-        Result res = this->Measure(wire);
-        mres = mres && (*res);
-    }
+    Result res = this->Measure(parity_wires[0]);
+    bool mres = *res;
 
-    for (std::size_t i = 1; i < pauli_word.size(); i++) {
-        this->NamedOperation("CNOT", {}, {wires[i], wires[0]});
+    for (std::size_t i = 1; i < parity_wires.size(); i++) {
+        this->NamedOperation("CNOT", {}, {parity_wires[i], parity_wires[0]});
     }
 
     for (size_t i = 0; i < pauli_word.size(); i++) {
@@ -867,7 +903,7 @@ void LightningKokkosSimulator::Gradient(
     const std::size_t jac_size =
         num_train_params * this->cache_manager.getNumObservables();
 
-    if (!jac_size) {
+    if (jac_size == 0U) {
         return;
     }
 

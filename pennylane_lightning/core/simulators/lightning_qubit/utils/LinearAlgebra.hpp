@@ -25,6 +25,10 @@
 #include <span>
 #include <vector>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "Macros.hpp"
 #include "TypeTraits.hpp" // remove_complex_t
 #include "Util.hpp"       // ConstSum, ConstMult, ConstMultConj
@@ -86,26 +90,30 @@ template <class T,
 inline static void
 omp_innerProdC(const std::complex<T> *v1, const std::complex<T> *v2,
                std::complex<T> &result, const std::size_t data_size) {
-#if defined(_OPENMP)
-#pragma omp declare reduction(sm : std::complex<T> : omp_out =                 \
+    // Accumulate in double precision to prevent catastrophic summation drift
+    // on large complex64 statevectors (e.g. 2^32 elements across bounded
+    // threads).
+    std::complex<double> acc{0.0, 0.0};
+#ifdef _OPENMP
+#pragma omp declare reduction(sm : std::complex<double> : omp_out =            \
                                   ConstSum(omp_out, omp_in))                   \
-    initializer(omp_priv = std::complex<T>{0, 0})
-#endif
+    initializer(omp_priv = std::complex<double>{0.0, 0.0})
 
-#if defined(_OPENMP)
     std::size_t nthreads = data_size / NTERMS;
-    if (nthreads < 1) {
-        nthreads = 1;
-    }
-#endif
+    const auto max_threads = static_cast<std::size_t>(omp_get_max_threads());
+    nthreads = std::clamp<std::size_t>(
+        nthreads, 1, std::max<std::size_t>(max_threads, 1));
 
-#if defined(_OPENMP)
 #pragma omp parallel for num_threads(nthreads) default(none)                   \
-    shared(v1, v2, data_size) reduction(sm : result)
+    shared(v1, v2, data_size) reduction(sm : acc)
 #endif
     for (std::size_t i = 0; i < data_size; i++) {
-        result = ConstSum(result, ConstMultConj(*(v1 + i), *(v2 + i)));
+        const auto a = static_cast<std::complex<double>>(*(v1 + i));
+        const auto b = static_cast<std::complex<double>>(*(v2 + i));
+        acc = ConstSum(acc, ConstMultConj(a, b));
     }
+    result = std::complex<T>(static_cast<T>(acc.real()),
+                             static_cast<T>(acc.imag()));
 }
 
 /**
@@ -271,7 +279,7 @@ inline static void CFTranspose(const std::complex<T> *mat,
  */
 template <class T, class Allocator = std::allocator<T>>
 inline auto Transpose(std::span<const T> mat, std::size_t m, std::size_t n,
-                      Allocator allocator = std::allocator<T>())
+                      const Allocator &allocator = std::allocator<T>())
     -> std::vector<T, Allocator> {
     if (mat.size() != m * n) {
         throw std::invalid_argument(
@@ -326,7 +334,7 @@ void omp_scaleAndAdd(std::size_t dim, std::complex<T> a,
             y[i] += a * x[i];
         }
     } else {
-#if defined(_OPENMP)
+#ifdef _OPENMP
 #pragma omp parallel for default(none) firstprivate(a, dim, x, y)
 #endif
         for (std::size_t i = 0; i < dim; i++) {

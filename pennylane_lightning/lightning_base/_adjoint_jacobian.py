@@ -19,14 +19,21 @@ from abc import ABC, abstractmethod
 from typing import Any, List
 
 import numpy as np
-import pennylane as qml
-from pennylane import BasisState, StatePrep
-from pennylane.exceptions import QuantumFunctionError
-from pennylane.measurements import ExpectationMP, MeasurementProcess, StateMP
-from pennylane.operation import Operation
-from pennylane.tape import QuantumTape
+import pennylane2 as qp
+from pennylane2 import BasisState, StatePrep
+from pennylane2.exceptions import QuantumFunctionError
+from pennylane2.measurements import ExpectationMP, MeasurementProcess, StateMP
+from pennylane2.operation import Operation
+from pennylane2.tape import QuantumScript
 
 from pennylane_lightning.lightning_base._serialize import QuantumScriptSerializer
+
+
+def _is_mcx(operation: Operation) -> bool:
+    """Return whether an operation is a MultiControlledX, possibly wrapped in adjoints."""
+    while isinstance(operation, qp.ops.op_math.Adjoint):
+        operation = operation.base
+    return isinstance(operation, qp.MultiControlledX)
 
 
 class LightningBaseAdjointJacobian(ABC):
@@ -89,13 +96,13 @@ class LightningBaseAdjointJacobian(ABC):
         return "expval"
 
     def _process_jacobian_tape(
-        self, tape: QuantumTape, split_obs: bool = False, use_mpi: bool = False
+        self, tape: QuantumScript, split_obs: bool = False, use_mpi: bool = False
     ):
         """Process a tape, serializing and building a dictionary proper for
         the adjoint Jacobian calculation in the C++ layer.
 
         Args:
-            tape (QuantumTape): Operations and measurements that represent instructions for execution on Lightning.
+            tape (QuantumScript): Operations and measurements that represent instructions for execution on Lightning.
             split_obs (bool, optional): If splitting the observables in a list. Defaults to False.
             use_mpi (bool, optional): If distributing computation with MPI. Defaults to False.
 
@@ -125,14 +132,27 @@ class LightningBaseAdjointJacobian(ABC):
         record_tp_rows = []
         all_params = 0
 
+        # MultiControlledX has no native gate parameters, so exclude its control
+        # metadata from the tape's flat parameter indices.
+        mcx_param_indices = []
+        param_idx = 0
+        for operation in tape.operations:
+            if _is_mcx(operation):
+                mcx_param_indices.extend(range(param_idx, param_idx + len(operation.data)))
+            param_idx += len(operation.data)
+
         for op_idx, trainable_param in enumerate(trainable_params):
             # get op_idx-th operator among differentiable operators
             operation, _, _ = tape.get_operation(op_idx)
-            if isinstance(operation, Operation) and not isinstance(
-                operation, (BasisState, StatePrep)
+            if (
+                isinstance(operation, Operation)
+                and not isinstance(operation, (BasisState, StatePrep))
+                and not _is_mcx(operation)
             ):
-                # We now just ignore non-op or state preps
-                tp_shift.append(trainable_param)
+                # Ignore non-operations, state preparation, and MCX control metadata.
+                tp_shift.append(
+                    trainable_param - sum(i < trainable_param for i in mcx_param_indices)
+                )
                 record_tp_rows.append(all_params)
             all_params += 1
 
@@ -168,7 +188,7 @@ class LightningBaseAdjointJacobian(ABC):
         # must be 2-dimensional
         return tuple(tuple(np.array(j_) for j_ in j) for j in jac)
 
-    def _handle_raises(self, tape: QuantumTape, is_jacobian: bool, grad_vec=None):
+    def _handle_raises(self, tape: QuantumScript, is_jacobian: bool, grad_vec=None):
         """Handle the raises related with the tape for computing the Jacobian with the adjoint method or the vector-Jacobian products."""
 
         if tape.shots:
@@ -191,7 +211,7 @@ class LightningBaseAdjointJacobian(ABC):
                 )
 
         if not is_jacobian:
-            if qml.math.allclose(grad_vec, 0.0) or not tape_return_type:
+            if qp.math.allclose(grad_vec, 0.0) or not tape_return_type:
                 # the tape does not have measurements or the gradient is 0.0
                 return True
 
@@ -209,7 +229,7 @@ class LightningBaseAdjointJacobian(ABC):
         return False
 
     @abstractmethod
-    def calculate_jacobian(self, tape: QuantumTape):
+    def calculate_jacobian(self, tape: QuantumScript):
         """Computes the Jacobian with the adjoint method.
 
         .. code-block:: python
@@ -219,14 +239,14 @@ class LightningBaseAdjointJacobian(ABC):
             jacobian =  Lightning [Device] AdjointJacobian(statevector).calculate_jacobian(tape)
 
         Args:
-            tape (QuantumTape): Operations and measurements that represent instructions for execution on Lightning.
+            tape (QuantumScript): Operations and measurements that represent instructions for execution on Lightning.
 
         Returns:
             The Jacobian of a tape.
         """
 
     # pylint: disable=inconsistent-return-statements
-    def calculate_vjp(self, tape: QuantumTape, grad_vec):
+    def calculate_vjp(self, tape: QuantumScript, grad_vec):
         """Compute the vector-Jacobian products of a tape.
 
         .. code-block:: python
@@ -244,7 +264,7 @@ class LightningBaseAdjointJacobian(ABC):
         Here, :math:`dy` is the workflow cotangent (grad_vec), and :math:`J` the Jacobian.
 
         Args:
-            tape (QuantumTape): Operations and measurements that represent instructions for execution on Lightning.
+            tape (QuantumScript): Operations and measurements that represent instructions for execution on Lightning.
             grad_vec (tensor_like): Gradient-output vector, also called `dy` or cotangent. Must have shape matching the output
                 shape of the corresponding tape, i.e. number of measurements if the return type is expectation.
 
@@ -255,10 +275,10 @@ class LightningBaseAdjointJacobian(ABC):
         empty_array = self._handle_raises(tape, is_jacobian=False, grad_vec=grad_vec)
 
         if empty_array:
-            return qml.math.convert_like(np.zeros(len(tape.trainable_params)), grad_vec)
+            return qp.math.convert_like(np.zeros(len(tape.trainable_params)), grad_vec)
 
         # Proceed, because tape_return_type is Expectation.
-        if qml.math.ndim(grad_vec) == 0:
+        if qp.math.ndim(grad_vec) == 0:
             grad_vec = (grad_vec,)
 
         if len(grad_vec) != len(tape.measurements):
@@ -276,11 +296,11 @@ class LightningBaseAdjointJacobian(ABC):
         if len(tape.trainable_params) == 0:
             return np.array([], dtype=self.qubit_state.dtype)
 
-        ham = qml.simplify(qml.dot(grad_vec, [m.obs for m in tape.measurements]))
+        ham = qp.simplify(qp.dot(grad_vec, [m.obs for m in tape.measurements]))
 
-        new_tape = qml.tape.QuantumScript(
+        new_tape = qp.tape.QuantumScript(
             tape.operations,
-            [qml.expval(ham)],
+            [qp.expval(ham)],
             shots=tape.shots,
             trainable_params=tape.trainable_params,
         )

@@ -44,7 +44,9 @@ class BLASLibLoaderManager final {
 #ifdef __APPLE__
     const std::string blas_lib_name_ = "libscipy_openblas.dylib";
 #elif defined(_MSC_VER)
-    const std::string blas_lib_name_ = "libscipy_openblas.dll";
+    // scipy-openblas32 >= 0.3.34.481.4 dropped the "lib" prefix on Windows
+    const std::string blas_lib_name_ = "scipy_openblas.dll";
+    const std::string blas_lib_name_legacy_ = "libscipy_openblas.dll";
 #else
     const std::string blas_lib_name_ = "libscipy_openblas.so";
 #endif
@@ -59,6 +61,11 @@ class BLASLibLoaderManager final {
         if (std::filesystem::exists(SCIPY_OPENBLAS32_LIB)) {
             std::filesystem::path scipyLibsPath(SCIPY_OPENBLAS32_LIB);
             auto libPath = scipyLibsPath / blas_lib_name_.c_str();
+#ifdef _MSC_VER
+            if (!std::filesystem::exists(libPath)) {
+                libPath = scipyLibsPath / blas_lib_name_legacy_.c_str();
+            }
+#endif
             libPathStr = libPath.string(); // For static lib search
         } else {
             // LCOV_EXCL_START

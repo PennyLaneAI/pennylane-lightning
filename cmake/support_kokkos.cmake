@@ -5,7 +5,7 @@
 # Include this file only once
 include_guard()
 
-set(KOKKOS_VERSION 4.5.00)
+set(KOKKOS_VERSION 5.1.0)
 
 # Macro to aid in finding Kokkos with 3 potential install options:
 # 1. Fully integrated Kokkos packages and CMake module files
@@ -101,6 +101,6 @@ macro(findMPI_LK external_libs)
             target_link_options(${external_libs} INTERFACE ${MPI_EXTRA_FLAGS_LIST})
         endif()
 
-        target_link_libraries(${external_libs} INTERFACE MPI::MPI_CXX)
+        target_link_libraries(${external_libs} INTERFACE MPI::MPI_CXX ${CMAKE_DL_LIBS})
     endif()
 endmacro()

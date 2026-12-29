@@ -8,15 +8,15 @@ A ``lightning.kokkos`` device can be loaded using:
 
 .. code-block:: python
 
-    import pennylane as qml
-    dev = qml.device("lightning.kokkos", wires=2)
+    import pennylane2 as qp
+    dev = qp.device("lightning.kokkos", wires=2)
 
 The ``lightning.kokkos`` device also directly supports quantum circuit gradients using the adjoint differentiation method.
 By default, this method is enabled. It can also be explicitly specified using the ``diff_method`` argument when creating a device:
 
 .. code-block:: python
 
-    qml.qnode(dev, diff_method="adjoint")
+    qp.qnode(dev, diff_method="adjoint")
     def circuit(params):
         ...
 
@@ -34,57 +34,57 @@ Supported operations and observables
 .. autosummary::
     :nosignatures:
 
-    ~pennylane.BasisState
-    ~pennylane.BlockEncode
-    ~pennylane.CNOT
-    ~pennylane.ControlledPhaseShift
-    ~pennylane.ControlledQubitUnitary
-    ~pennylane.CRot
-    ~pennylane.CRX
-    ~pennylane.CRY
-    ~pennylane.CRZ
-    ~pennylane.CSWAP
-    ~pennylane.CY
-    ~pennylane.CZ
-    ~pennylane.DiagonalQubitUnitary
-    ~pennylane.DoubleExcitation
-    ~pennylane.DoubleExcitationMinus
-    ~pennylane.DoubleExcitationPlus
-    ~pennylane.ECR
-    ~pennylane.GlobalPhase
-    ~pennylane.Hadamard
-    ~pennylane.Identity
-    ~pennylane.IsingXX
-    ~pennylane.IsingXY
-    ~pennylane.IsingYY
-    ~pennylane.IsingZZ
-    ~pennylane.ISWAP
-    ~pennylane.MultiControlledX
-    ~pennylane.MultiRZ
-    ~pennylane.OrbitalRotation
-    ~pennylane.PauliX
-    ~pennylane.PauliY
-    ~pennylane.PauliZ
-    ~pennylane.PauliRot
-    ~pennylane.PhaseShift
-    ~pennylane.PSWAP
-    ~pennylane.QubitCarry
-    ~pennylane.QubitSum
-    ~pennylane.QubitUnitary
-    ~pennylane.Rot
-    ~pennylane.RX
-    ~pennylane.RY
-    ~pennylane.RZ
-    ~pennylane.S
-    ~pennylane.SingleExcitation
-    ~pennylane.SingleExcitationMinus
-    ~pennylane.SingleExcitationPlus
-    ~pennylane.SISWAP
-    ~pennylane.SQISW
-    ~pennylane.SWAP
-    ~pennylane.SX
-    ~pennylane.T
-    ~pennylane.Toffoli
+    ~pennylane2.BasisState
+    ~pennylane2.BlockEncode
+    ~pennylane2.CNOT
+    ~pennylane2.ControlledPhaseShift
+    ~pennylane2.ControlledQubitUnitary
+    ~pennylane2.CRot
+    ~pennylane2.CRX
+    ~pennylane2.CRY
+    ~pennylane2.CRZ
+    ~pennylane2.CSWAP
+    ~pennylane2.CY
+    ~pennylane2.CZ
+    ~pennylane2.DiagonalQubitUnitary
+    ~pennylane2.DoubleExcitation
+    ~pennylane2.DoubleExcitationMinus
+    ~pennylane2.DoubleExcitationPlus
+    ~pennylane2.ECR
+    ~pennylane2.GlobalPhase
+    ~pennylane2.Hadamard
+    ~pennylane2.Identity
+    ~pennylane2.IsingXX
+    ~pennylane2.IsingXY
+    ~pennylane2.IsingYY
+    ~pennylane2.IsingZZ
+    ~pennylane2.ISWAP
+    ~pennylane2.MultiControlledX
+    ~pennylane2.MultiRZ
+    ~pennylane2.OrbitalRotation
+    ~pennylane2.PauliX
+    ~pennylane2.PauliY
+    ~pennylane2.PauliZ
+    ~pennylane2.PauliRot
+    ~pennylane2.PhaseShift
+    ~pennylane2.PSWAP
+    ~pennylane2.QubitCarry
+    ~pennylane2.QubitSum
+    ~pennylane2.QubitUnitary
+    ~pennylane2.Rot
+    ~pennylane2.RX
+    ~pennylane2.RY
+    ~pennylane2.RZ
+    ~pennylane2.S
+    ~pennylane2.SingleExcitation
+    ~pennylane2.SingleExcitationMinus
+    ~pennylane2.SingleExcitationPlus
+    ~pennylane2.SISWAP
+    ~pennylane2.SQISW
+    ~pennylane2.SWAP
+    ~pennylane2.SX
+    ~pennylane2.T
+    ~pennylane2.Toffoli
 
 .. raw:: html
 
@@ -99,23 +99,30 @@ Supported operations and observables
 .. autosummary::
     :nosignatures:
 
-    ~pennylane.Identity
-    ~pennylane.Hadamard
-    ~pennylane.PauliX
-    ~pennylane.PauliY
-    ~pennylane.PauliZ
-    ~pennylane.Projector
-    ~pennylane.Hermitian
-    ~pennylane.Hamiltonian
-    ~pennylane.SparseHamiltonian
-    ~pennylane.ops.op_math.Exp
-    ~pennylane.ops.op_math.Prod
-    ~pennylane.ops.op_math.SProd
-    ~pennylane.ops.op_math.Sum
+    ~pennylane2.Identity
+    ~pennylane2.Hadamard
+    ~pennylane2.PauliX
+    ~pennylane2.PauliY
+    ~pennylane2.PauliZ
+    ~pennylane2.Projector
+    ~pennylane2.Hermitian
+    ~pennylane2.Hamiltonian
+    ~pennylane2.SparseHamiltonian
+    ~pennylane2.ops.op_math.Exp
+    ~pennylane2.ops.op_math.Prod
+    ~pennylane2.ops.op_math.SProd
+    ~pennylane2.ops.op_math.Sum
 
 .. raw:: html
 
     </div>
+
+**Multi-threading on CPUs:**
+
+The Linux wheels use the Kokkos OpenMP backend, so gate application, measurements and gradients
+run on several threads. Set the number of threads with ``OMP_NUM_THREADS`` before importing
+PennyLane, or with ``kokkos_args`` on the first device you create. See :doc:`/dev/parallelism`
+for details.
 
 **Distributed simulation with MPI:**
 
@@ -128,13 +135,13 @@ With ``lightning.kokkos`` installed with MPI support, distributed simulation can
 .. code-block:: python
 
     from mpi4py import MPI
-    import pennylane as qml
+    import pennylane2 as qp
 
-    dev = qml.device('lightning.kokkos', wires=30, mpi=True)
-    @qml.qnode(dev)
+    dev = qp.device('lightning.kokkos', wires=30, mpi=True)
+    @qp.qnode(dev)
     def circuit_mpi():
-        qml.PauliX(wires=[0])
-        return qml.state()
+        qp.PauliX(wires=[0])
+        return qp.state()
     local_state_vector = circuit_mpi()
 
 .. note::
@@ -142,24 +149,24 @@ With ``lightning.kokkos`` installed with MPI support, distributed simulation can
 
 Currently, the ``lightning.kokkos`` device with MPI supports all the ``gate operations`` and ``observables`` that a single process ``lightning.kokkos`` device supports, excluding ``SparseHamiltonian``.
 
-By default, each MPI process will return the overall simulation results, except for the ``qml.state()`` and ``qml.probs()`` methods for which each MPI process only returns the local simulation
-results for the ``qml.state()`` and ``qml.probs()`` methods to avoid buffer overflow. It is the user's responsibility to ensure correct data collection for those two methods (e.g. using MPI Gather). Here are examples of collecting
-the local simulation results for ``qml.state()`` and ``qml.probs()`` methods:
+By default, each MPI process will return the overall simulation results, except for the ``qp.state()`` and ``qp.probs()`` methods for which each MPI process only returns the local simulation
+results for the ``qp.state()`` and ``qp.probs()`` methods to avoid buffer overflow. It is the user's responsibility to ensure correct data collection for those two methods (e.g. using MPI Gather). Here are examples of collecting
+the local simulation results for ``qp.state()`` and ``qp.probs()`` methods:
 
-The workflow for collecting local state vector (using the ``qml.state()`` method) to ``rank 0`` is as follows:
+The workflow for collecting local state vector (using the ``qp.state()`` method) to ``rank 0`` is as follows:
 
 .. code-block:: python
 
     from mpi4py import MPI
-    import pennylane as qml
+    import pennylane2 as qp
     comm = MPI.COMM_WORLD
-    rank = comm.Get_rank() 
+    rank = comm.Get_rank()
 
-    dev = qml.device('lightning.kokkos', wires=30, mpi=True)
-    @qml.qnode(dev)
+    dev = qp.device('lightning.kokkos', wires=30, mpi=True)
+    @qp.qnode(dev)
     def circuit_mpi():
-        qml.PauliX(wires=[0])
-        return qml.state()
+        qp.PauliX(wires=[0])
+        return qp.state()
 
     local_state_vector = circuit_mpi()
 
@@ -167,27 +174,27 @@ The workflow for collecting local state vector (using the ``qml.state()`` method
     state_vector = comm.gather(local_state_vector, root=0)
     if rank == 0:
         print(state_vector)
-    
-The workflow for collecting local probability (using the ``qml.probs()`` method) to ``rank 0`` is as follows:
+
+The workflow for collecting local probability (using the ``qp.probs()`` method) to ``rank 0`` is as follows:
 
 .. code-block:: python
-    
+
     from mpi4py import MPI
-    import pennylane as qml
+    import pennylane2 as qp
     import numpy as np
 
     comm = MPI.COMM_WORLD
     rank = comm.Get_rank()
-    dev = qml.device('lightning.kokkos', wires=30, mpi=True)
+    dev = qp.device('lightning.kokkos', wires=30, mpi=True)
     prob_wires = [0, 1]
 
-    @qml.qnode(dev)
+    @qp.qnode(dev)
     def mpi_circuit():
-        qml.Hadamard(wires=1)
-        return qml.probs(wires=prob_wires)
+        qp.Hadamard(wires=1)
+        return qp.probs(wires=prob_wires)
 
     local_probs = mpi_circuit()
- 
+
     #For data collection across MPI processes.
     recv_counts = comm.gather(len(local_probs),root=0)
     if rank == 0:
@@ -202,5 +209,5 @@ The workflow for collecting local probability (using the ``qml.probs()`` method)
 Then the python script can be executed with the following command (for example on 4 MPI processes):
 
 .. code-block:: console
-    
+
     $ mpirun -np 4 python pennylane_quantum_script.py

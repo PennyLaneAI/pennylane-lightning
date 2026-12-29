@@ -46,10 +46,10 @@ GENERATE_DEVICE_FACTORY(LightningSimulator,
  */
 TEST_CASE("LightningSimulator::constructor", "[constructibility]") {
     SECTION("LightningSimulator") {
-        REQUIRE(std::is_constructible<LQSimulator>::value);
+        REQUIRE(std::is_constructible_v<LQSimulator>);
     }
     SECTION("LightningSimulator(string))") {
-        REQUIRE(std::is_constructible<LQSimulator, std::string>::value);
+        REQUIRE(std::is_constructible_v<LQSimulator, std::string>);
     }
 }
 
@@ -87,6 +87,32 @@ TEST_CASE("LightningSimulator::unit_tests", "[unit tests]") {
             Catch::Matchers::ContainsSubstring(
                 "Cannot stop an already stopped cache manager"));
     }
+}
+
+TEST_CASE("Test Qubit Reuse", "[qubit reuse]") {
+    std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
+    std::vector<intptr_t> Qs = LQsim->AllocateQubits(2);
+    intptr_t Q = LQsim->AllocateQubit();
+
+    LQsim->PauliMeasure("XYZ", {Qs[0], Qs[1], Q});
+    LQsim->PauliMeasure("Z", {Q});
+    LQsim->ReleaseQubit(Q);
+    REQUIRE_NOTHROW(Q = LQsim->AllocateQubit());
+
+    LQsim->PauliMeasure("Z", {Qs[0]});
+    LQsim->ReleaseQubit(Qs[0]);
+    LQsim->PauliMeasure("Z", {Qs[1]});
+    LQsim->ReleaseQubit(Qs[1]);
+    REQUIRE_NOTHROW(Qs = LQsim->AllocateQubits(2));
+
+    LQsim->NamedOperation("PauliX", {}, {Q}, false);
+
+    std::vector<double> probs(2);
+    DataView<double, 1> probs_view(probs);
+    LQsim->PartialProbs(probs_view, {Q});
+
+    CHECK(probs[0] == Approx(0.0).margin(1e-6));
+    CHECK(probs[1] == Approx(1.0).margin(1e-6));
 }
 
 TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
@@ -809,6 +835,55 @@ TEST_CASE("LightningSimulator::GateSet", "[GateSet]") {
             PLApproxComplex(std::complex<double>{0.96891242, 0}).epsilon(1e-5));
         CHECK(state[1] == PLApproxComplex(std::complex<double>{0, -0.24740396})
                               .epsilon(1e-5));
+    }
+
+    SECTION("Test PauliRot with identity entries") {
+        std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
+        constexpr std::size_t n_qubits = 2;
+        std::vector<intptr_t> Qs_a = LQsim->AllocateQubits(n_qubits);
+
+        LQsim->NamedOperation("PauliRot", {0.5}, {Qs_a[0], Qs_a[1]}, false, {},
+                              {},
+                              /*pauli_string=*/{"YI"});
+        std::vector<std::complex<double>> state_a(1U << n_qubits);
+        DataView<std::complex<double>, 1> view_a(state_a);
+        LQsim->State(view_a);
+
+        LQsim->ReleaseQubits(Qs_a);
+        std::vector<intptr_t> Qs_b = LQsim->AllocateQubits(n_qubits);
+
+        LQsim->NamedOperation("PauliRot", {0.5}, {Qs_b[0]}, false, {}, {},
+                              /*pauli_string=*/{"Y"});
+        std::vector<std::complex<double>> state_b(1U << n_qubits);
+        DataView<std::complex<double>, 1> view_b(state_b);
+        LQsim->State(view_b);
+
+        std::complex<double> overlap{0.0, 0.0};
+        for (std::size_t i = 0; i < state_a.size(); ++i) {
+            overlap += std::conj(state_a[i]) * state_b[i];
+        }
+        CHECK(std::abs(overlap) == Approx(1.0).margin(1e-5));
+    }
+
+    SECTION("Test PauliRot with all identity entries") {
+        std::unique_ptr<LQSimulator> LQsim = std::make_unique<LQSimulator>();
+        constexpr std::size_t n_qubits = 2;
+        std::vector<intptr_t> Qs = LQsim->AllocateQubits(n_qubits);
+
+        LQsim->NamedOperation("PauliRot", {0.5}, {Qs[0], Qs[1]}, false, {}, {},
+                              /*pauli_string=*/{"II"});
+
+        std::vector<std::complex<double>> state(1U << n_qubits);
+        DataView<std::complex<double>, 1> view(state);
+        LQsim->State(view);
+
+        std::vector<std::complex<double>> expected(1U << n_qubits);
+        expected[0] = {1.0, 0.0};
+        std::complex<double> overlap{0.0, 0.0};
+        for (std::size_t i = 0; i < state.size(); ++i) {
+            overlap += std::conj(state[i]) * expected[i];
+        }
+        CHECK(std::abs(overlap) == Approx(1.0).margin(1e-5));
     }
 
     SECTION("Test PauliRot runtime failures") {

@@ -26,7 +26,7 @@
 #include "AVXUtil.hpp"
 
 // Clang warns constexpr __m256i constructor, but it works.
-#if defined(__clang__)
+#ifdef __clang__
 #pragma clang diagnostic ignored "-Winvalid-constexpr"
 #endif
 

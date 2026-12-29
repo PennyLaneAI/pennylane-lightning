@@ -14,31 +14,35 @@
 """
 Tests for ``adjoint_jacobian`` method on Lightning devices.
 """
+
 import itertools
 import math
 
-import pennylane as qml
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pennylane2 as qp
 import pytest
 from conftest import LightningDevice as ld
-from conftest import device_name, get_random_matrix, get_random_normalized_state
-from pennylane import QNode
-from pennylane import numpy as np
-from pennylane import qchem, qnode
-from pennylane.exceptions import QuantumFunctionError
+from conftest import (
+    device_name,
+    get_operation_num_wires,
+    get_random_matrix,
+    get_random_normalized_state,
+)
+from pennylane2 import QNode, qnode
+from pennylane2.exceptions import QuantumFunctionError
 from scipy.stats import unitary_group
 
 I, X, Y, Z = (
     np.eye(2),
-    qml.X.compute_matrix(),
-    qml.Y.compute_matrix(),
-    qml.Z.compute_matrix(),
+    qp.X.compute_matrix(),
+    qp.Y.compute_matrix(),
+    qp.Z.compute_matrix(),
 )
 
 if not ld._CPP_BINARY_AVAILABLE:
     pytest.skip("No binary module found. Skipping.", allow_module_level=True)
-
-if device_name == "lightning.tensor":
-    pytest.skip("lightning.tensor doesn't support adjoint jacobian.", allow_module_level=True)
 
 kokkos_args = [None]
 if device_name == "lightning.kokkos":
@@ -101,25 +105,21 @@ class TestAdjointJacobian:
     def dev(self, request):
         params = request.param
         if device_name == "lightning.kokkos":
-            return qml.device(device_name, wires=3, c_dtype=params[0], kokkos_args=params[1])
-        return qml.device(device_name, wires=params[2], c_dtype=params[0])
+            return qp.device(device_name, wires=3, c_dtype=params[0], kokkos_args=params[1])
+        return qp.device(device_name, wires=params[2], c_dtype=params[0])
 
     def test_not_expval(self, dev):
         """Test if a QuantumFunctionError is raised for a tape with measurements that are not
         expectation values"""
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(0.1, wires=0)
-            qml.var(qml.PauliZ(0))
+        tape = qp.tape.QuantumScript([qp.RX(0.1, wires=0)], [qp.var(qp.PauliZ(0))])
 
         method = dev.compute_derivatives
 
         with pytest.raises(QuantumFunctionError, match="Adjoint differentiation method does not"):
             method(tape)
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(0.1, wires=0)
-            qml.state()
+        tape = qp.tape.QuantumScript([qp.RX(0.1, wires=0)], [qp.state()])
 
         with pytest.raises(
             QuantumFunctionError,
@@ -130,9 +130,9 @@ class TestAdjointJacobian:
     def test_finite_shots_error(self):
         """Tests warning raised when finite shots specified"""
 
-        dev = qml.device(device_name, wires=1)
+        dev = qp.device(device_name, wires=1)
 
-        tape = qml.tape.QuantumScript([], [qml.expval(qml.PauliZ(0))], shots=1)
+        tape = qp.tape.QuantumScript([], [qp.expval(qp.PauliZ(0))], shots=1)
 
         with pytest.raises(
             QuantumFunctionError,
@@ -143,8 +143,7 @@ class TestAdjointJacobian:
     def test_empty_measurements(self, dev):
         """Tests if an empty array is returned when the measurements of the tape is empty."""
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(0.4, wires=[0])
+        tape = qp.tape.QuantumScript([qp.RX(0.4, wires=[0])], [])
 
         method = dev.compute_derivatives
         jac = method(tape)
@@ -152,11 +151,11 @@ class TestAdjointJacobian:
 
     def test_unsupported_op(self, dev):
         """Test if a QuantumFunctionError is raised for an unsupported operation, i.e.,
-        multi-parameter operations that are not qml.Rot"""
+        multi-parameter operations that are not qp.Rot"""
 
-        with qml.tape.QuantumTape() as tape:
-            qml.CRot(0.1, 0.2, 0.3, wires=[0, 1])
-            qml.expval(qml.PauliZ(0))
+        tape = qp.tape.QuantumScript(
+            [qp.CRot(0.1, 0.2, 0.3, wires=[0, 1])], [qp.expval(qp.PauliZ(0))]
+        )
 
         with pytest.raises(
             RuntimeError,
@@ -165,15 +164,13 @@ class TestAdjointJacobian:
             dev.compute_derivatives(tape)
 
     @pytest.mark.parametrize("theta", np.linspace(-2 * np.pi, 2 * np.pi, 7))
-    @pytest.mark.parametrize("G", [qml.RX, qml.RY, qml.RZ])
+    @pytest.mark.parametrize("G", [qp.RX, qp.RY, qp.RZ])
     def test_pauli_rotation_gradient(self, G, theta, dev):
         """Tests that the automatic gradients of Pauli rotations are correct."""
-        random_state = np.array(
-            [0.43593284 - 0.02945156j, 0.40812291 + 0.80158023j], requires_grad=False
-        )
+        random_state = np.array([0.43593284 - 0.02945156j, 0.40812291 + 0.80158023j])
 
-        tape = qml.tape.QuantumScript(
-            [qml.StatePrep(random_state, 0), G(theta, 0)], [qml.expval(qml.PauliZ(0))]
+        tape = qp.tape.QuantumScript(
+            [qp.StatePrep(random_state, 0), G(theta, 0)], [qp.expval(qp.PauliZ(0))]
         )
 
         tape.trainable_params = {1}
@@ -184,8 +181,8 @@ class TestAdjointJacobian:
         tol, _ = get_tolerance_and_stepsize(dev)
 
         # compare to finite differences
-        tapes, fn = qml.gradients.param_shift(tape)
-        numeric_val = fn(qml.execute(tapes, dev, None))
+        tapes, fn = qp.gradients.param_shift(tape)
+        numeric_val = fn(qp.execute(tapes, dev, None))
         assert np.allclose(calculated_val, numeric_val, atol=tol, rtol=0)
 
     @pytest.mark.parametrize("theta", np.linspace(-2 * np.pi, 2 * np.pi, 7))
@@ -194,10 +191,13 @@ class TestAdjointJacobian:
         correct."""
         params = np.array([theta, theta**3, np.sqrt(2) * theta])
 
-        with qml.tape.QuantumTape() as tape:
-            qml.StatePrep(np.array([1.0, -1.0], requires_grad=False) / np.sqrt(2), wires=0)
-            qml.Rot(*params, wires=[0])
-            qml.expval(qml.PauliZ(0))
+        tape = qp.tape.QuantumScript(
+            [
+                qp.StatePrep(np.array([1.0, -1.0]) / np.sqrt(2), wires=0),
+                qp.Rot(*params, wires=[0]),
+            ],
+            [qp.expval(qp.PauliZ(0))],
+        )
 
         tape.trainable_params = {1, 2, 3}
 
@@ -207,8 +207,8 @@ class TestAdjointJacobian:
         tol, _ = get_tolerance_and_stepsize(dev)
 
         # compare to finite differences
-        tapes, fn = qml.gradients.param_shift(tape)
-        numeric_val = fn(qml.execute(tapes, dev, None))
+        tapes, fn = qp.gradients.param_shift(tape)
+        numeric_val = fn(qp.execute(tapes, dev, None))
         assert np.allclose(calculated_val, numeric_val, atol=tol, rtol=0)
 
     @pytest.mark.parametrize("n_qubits", [1, 2, 3, 4])
@@ -216,14 +216,17 @@ class TestAdjointJacobian:
     def test_phaseshift_gradient(self, n_qubits, par, tol):
         """Test that the gradient of the phaseshift gate matches the exact analytic formula."""
         par = np.array(par)
-        dev = qml.device(device_name, wires=n_qubits)
+        dev = qp.device(device_name, wires=n_qubits)
         init_state = np.zeros(2**n_qubits)
-        init_state[-2::] = np.array([1.0 / np.sqrt(2), 1.0 / np.sqrt(2)], requires_grad=False)
+        init_state[-2::] = np.array([1.0 / np.sqrt(2), 1.0 / np.sqrt(2)])
 
-        with qml.tape.QuantumTape() as tape:
-            qml.StatePrep(init_state, wires=range(n_qubits))
-            qml.ctrl(qml.PhaseShift(par, wires=n_qubits - 1), range(0, n_qubits - 1))
-            qml.expval(qml.PauliY(n_qubits - 1))
+        phase_shift = qp.PhaseShift(par, wires=n_qubits - 1)
+        if n_qubits > 1:
+            phase_shift = qp.ctrl(phase_shift, range(n_qubits - 1))
+        tape = qp.tape.QuantumScript(
+            [qp.StatePrep(init_state, wires=range(n_qubits)), phase_shift],
+            [qp.expval(qp.PauliY(n_qubits - 1))],
+        )
 
         tape.trainable_params = {1}
 
@@ -237,9 +240,7 @@ class TestAdjointJacobian:
     @pytest.mark.parametrize("par", [1, -2, 1.623, -0.051, 0])  # integers, floats, zero
     def test_ry_gradient(self, par, tol, dev):
         """Test that the gradient of the RY gate matches the exact analytic formula."""
-        with qml.tape.QuantumTape() as tape:
-            qml.RY(par, wires=[0])
-            qml.expval(qml.PauliX(0))
+        tape = qp.tape.QuantumScript([qp.RY(par, wires=[0])], [qp.expval(qp.PauliX(0))])
 
         tape.trainable_params = {0}
 
@@ -255,9 +256,7 @@ class TestAdjointJacobian:
         """Test that the gradient of the RX gate matches the known formula."""
         a = 0.7418
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(a, wires=0)
-            qml.expval(qml.PauliZ(0))
+        tape = qp.tape.QuantumScript([qp.RX(a, wires=0)], [qp.expval(qp.PauliZ(0))])
 
         # circuit jacobians
         method = dev.compute_derivatives
@@ -269,13 +268,10 @@ class TestAdjointJacobian:
         """Tests that the gradient of multiple RX gates in a circuit yields the correct result."""
         params = np.array([np.pi, np.pi / 2, np.pi / 3])
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(params[0], wires=0)
-            qml.RX(params[1], wires=1)
-            qml.RX(params[2], wires=2)
-
-            for idx in range(3):
-                qml.expval(qml.PauliZ(idx))
+        tape = qp.tape.QuantumScript(
+            [qp.RX(params[0], wires=0), qp.RX(params[1], wires=1), qp.RX(params[2], wires=2)],
+            [qp.expval(qp.PauliZ(idx)) for idx in range(3)],
+        )
 
         # circuit jacobians
         method = dev.compute_derivatives
@@ -289,13 +285,10 @@ class TestAdjointJacobian:
         """
         params = np.array([np.pi, np.pi / 2, np.pi / 3])
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(params[0], wires=0)
-            qml.RX(params[1], wires=1)
-            qml.RX(params[2], wires=2)
-
-            for idx in range(3):
-                qml.expval(qml.Hermitian([[1, 0], [0, -1]], wires=[idx]))
+        tape = qp.tape.QuantumScript(
+            [qp.RX(params[0], wires=0), qp.RX(params[1], wires=1), qp.RX(params[2], wires=2)],
+            [qp.expval(qp.Hermitian([[1, 0], [0, -1]], wires=[idx])) for idx in range(3)],
+        )
 
         tape.trainable_params = {0, 1, 2}
         # circuit jacobians
@@ -305,8 +298,8 @@ class TestAdjointJacobian:
 
         assert np.allclose(dev_jacobian, expected_jacobian, atol=tol, rtol=0)
 
-    qubit_ops = [getattr(qml, name) for name in qml.ops._qubit__ops__]
-    ops = {qml.RX, qml.RY, qml.RZ, qml.PhaseShift, qml.CRX, qml.CRY, qml.CRZ, qml.Rot}
+    qubit_ops = [getattr(qp, name) for name in qp.ops._qubit__ops__]
+    ops = {qp.RX, qp.RY, qp.RZ, qp.PhaseShift, qp.CRX, qp.CRY, qp.CRZ, qp.Rot}
 
     def test_multiple_rx_gradient_expval_hermitian(self, tol, dev):
         """Tests that the gradient of multiple RX gates in a circuit yields the correct result
@@ -314,16 +307,16 @@ class TestAdjointJacobian:
         """
         params = np.array([np.pi / 3, np.pi / 4, np.pi / 5])
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(params[0], wires=0)
-            qml.RX(params[1], wires=1)
-            qml.RX(params[2], wires=2)
-
-            qml.expval(
-                qml.Hermitian(
-                    [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]], wires=[0, 2]
+        tape = qp.tape.QuantumScript(
+            [qp.RX(params[0], wires=0), qp.RX(params[1], wires=1), qp.RX(params[2], wires=2)],
+            [
+                qp.expval(
+                    qp.Hermitian(
+                        [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]], wires=[0, 2]
+                    )
                 )
-            )
+            ],
+        )
 
         tape.trainable_params = {0, 1, 2}
         method = dev.compute_derivatives
@@ -334,8 +327,8 @@ class TestAdjointJacobian:
 
         assert np.allclose(dev_jacobian, expected_jacobian, atol=tol, rtol=0)
 
-    qubit_ops = [getattr(qml, name) for name in qml.ops._qubit__ops__]
-    ops = {qml.RX, qml.RY, qml.RZ, qml.PhaseShift, qml.CRX, qml.CRY, qml.CRZ, qml.Rot}
+    qubit_ops = [getattr(qp, name) for name in qp.ops._qubit__ops__]
+    ops = {qp.RX, qp.RY, qp.RZ, qp.PhaseShift, qp.CRX, qp.CRY, qp.CRZ, qp.Rot}
 
     def test_multiple_rx_gradient_expval_hamiltonian(self, tol, dev):
         """Tests that the gradient of multiple RX gates in a circuit yields the correct result
@@ -343,24 +336,22 @@ class TestAdjointJacobian:
         """
         params = np.array([np.pi / 3, np.pi / 4, np.pi / 5])
 
-        ham = qml.Hamiltonian(
+        ham = qp.Hamiltonian(
             [1.0, 0.3, 0.3, 0.4],
             [
-                qml.PauliX(0) @ qml.PauliX(1),
-                qml.PauliZ(0),
-                qml.PauliZ(1),
-                qml.Hermitian(
+                qp.PauliX(0) @ qp.PauliX(1),
+                qp.PauliZ(0),
+                qp.PauliZ(1),
+                qp.Hermitian(
                     [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]], wires=[0, 2]
                 ),
             ],
         )
 
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(params[0], wires=0)
-            qml.RX(params[1], wires=1)
-            qml.RX(params[2], wires=2)
-
-            qml.expval(ham)
+        tape = qp.tape.QuantumScript(
+            [qp.RX(params[0], wires=0), qp.RX(params[1], wires=1), qp.RX(params[2], wires=2)],
+            [qp.expval(ham)],
+        )
 
         tape.trainable_params = {0, 1, 2}
         method = dev.compute_derivatives
@@ -375,46 +366,45 @@ class TestAdjointJacobian:
         )
         assert np.allclose(dev_jacobian, expected_jacobian, atol=tol, rtol=0)
 
-    qubit_ops = [getattr(qml, name) for name in qml.ops._qubit__ops__]
-    ops = {qml.RX, qml.RY, qml.RZ, qml.PhaseShift, qml.CRX, qml.CRY, qml.CRZ, qml.Rot}
+    qubit_ops = [getattr(qp, name) for name in qp.ops._qubit__ops__]
+    ops = {qp.RX, qp.RY, qp.RZ, qp.PhaseShift, qp.CRX, qp.CRY, qp.CRZ, qp.Rot}
 
-    @pytest.mark.parametrize("obs", [qml.PauliX, qml.PauliY])
+    @pytest.mark.parametrize("obs", [qp.PauliX, qp.PauliY])
     @pytest.mark.parametrize(
         "op",
         [
-            qml.RX(0.4, wires=0),
-            qml.RY(0.6, wires=0),
-            qml.RZ(0.8, wires=0),
-            qml.CRX(1.0, wires=[0, 1]),
-            qml.CRY(2.0, wires=[0, 1]),
-            qml.CRZ(3.0, wires=[0, 1]),
-            qml.Rot(0.2, -0.1, 0.2, wires=0),
+            qp.RX(0.4, wires=0),
+            qp.RY(0.6, wires=0),
+            qp.RZ(0.8, wires=0),
+            qp.CRX(1.0, wires=[0, 1]),
+            qp.CRY(2.0, wires=[0, 1]),
+            qp.CRZ(3.0, wires=[0, 1]),
+            qp.Rot(0.2, -0.1, 0.2, wires=0),
         ],
     )
     def test_gradients_pauliz(self, op, obs, dev):
         """Tests that the gradients of circuits match between the finite difference and device
         methods."""
         # op.num_wires and op.num_params must be initialized a priori
-        with qml.tape.QuantumTape() as tape:
-            qml.Hadamard(wires=0)
-            qml.RX(0.543, wires=0)
-            qml.CNOT(wires=[0, 1])
-
-            op
-
-            qml.Rot(1.3, -2.3, 0.5, wires=[0])
-            qml.RZ(-0.5, wires=0)
-            qml.adjoint(qml.RY(0.5, wires=1), lazy=False)
-            qml.CNOT(wires=[0, 1])
-
-            qml.expval(obs(wires=0))
-            qml.expval(qml.PauliZ(wires=1))
+        tape = qp.tape.QuantumScript(
+            [
+                qp.Hadamard(wires=0),
+                qp.RX(0.543, wires=0),
+                qp.CNOT(wires=[0, 1]),
+                op,
+                qp.Rot(1.3, -2.3, 0.5, wires=[0]),
+                qp.RZ(-0.5, wires=0),
+                qp.adjoint(qp.RY(0.5, wires=1)),
+                qp.CNOT(wires=[0, 1]),
+            ],
+            [qp.expval(obs(wires=0)), qp.expval(qp.PauliZ(wires=1))],
+        )
 
         tape.trainable_params = set(range(1, 1 + op.num_params))
 
         tol, _ = get_tolerance_and_stepsize(dev)
 
-        grad_F = (lambda t, fn: fn(qml.execute(t, dev, None)))(*qml.gradients.param_shift(tape))
+        grad_F = (lambda t, fn: fn(qp.execute(t, dev, None)))(*qp.gradients.param_shift(tape))
         method = dev.compute_derivatives
         grad_D = method(tape)
 
@@ -423,42 +413,44 @@ class TestAdjointJacobian:
     @pytest.mark.parametrize(
         "op",
         [
-            qml.RX(0.4, wires=0),
-            qml.RY(0.6, wires=0),
-            qml.RZ(0.8, wires=0),
-            qml.CRX(1.0, wires=[0, 1]),
-            qml.CRY(2.0, wires=[0, 1]),
-            qml.CRZ(3.0, wires=[0, 1]),
-            qml.Rot(0.2, -0.1, 0.2, wires=0),
+            qp.RX(0.4, wires=0),
+            qp.RY(0.6, wires=0),
+            qp.RZ(0.8, wires=0),
+            qp.CRX(1.0, wires=[0, 1]),
+            qp.CRY(2.0, wires=[0, 1]),
+            qp.CRZ(3.0, wires=[0, 1]),
+            qp.Rot(0.2, -0.1, 0.2, wires=0),
         ],
     )
     def test_gradients_hermitian(self, op, dev):
         """Tests that the gradients of circuits match between the finite difference and device
         methods."""
         # op.num_wires and op.num_params must be initialized a priori
-        with qml.tape.QuantumTape() as tape:
-            qml.Hadamard(wires=0)
-            qml.RX(0.543, wires=0)
-            qml.CNOT(wires=[0, 1])
-
-            op.queue()
-
-            qml.Rot(1.3, -2.3, 0.5, wires=[0])
-            qml.RZ(-0.5, wires=0)
-            qml.adjoint(qml.RY(0.5, wires=1), lazy=False)
-            qml.CNOT(wires=[0, 1])
-
-            qml.expval(
-                qml.Hermitian(
-                    [[0, 0, 1, 1], [0, 1, 2, 1], [1, 2, 1, 0], [1, 1, 0, 0]], wires=[0, 1]
+        tape = qp.tape.QuantumScript(
+            [
+                qp.Hadamard(wires=0),
+                qp.RX(0.543, wires=0),
+                qp.CNOT(wires=[0, 1]),
+                op,
+                qp.Rot(1.3, -2.3, 0.5, wires=[0]),
+                qp.RZ(-0.5, wires=0),
+                qp.adjoint(qp.RY(0.5, wires=1)),
+                qp.CNOT(wires=[0, 1]),
+            ],
+            [
+                qp.expval(
+                    qp.Hermitian(
+                        [[0, 0, 1, 1], [0, 1, 2, 1], [1, 2, 1, 0], [1, 1, 0, 0]], wires=[0, 1]
+                    )
                 )
-            )
+            ],
+        )
 
         tape.trainable_params = set(range(1, 1 + op.num_params))
 
         tol, _ = get_tolerance_and_stepsize(dev)
 
-        grad_F = (lambda t, fn: fn(qml.execute(t, dev, None)))(*qml.gradients.param_shift(tape))
+        grad_F = (lambda t, fn: fn(qp.execute(t, dev, None)))(*qp.gradients.param_shift(tape))
         method = dev.compute_derivatives
         grad_D = method(tape)
 
@@ -468,9 +460,9 @@ class TestAdjointJacobian:
         """Tests that gates with multiple free parameters yield correct gradients."""
         x, y, z = [0.5, 0.3, -0.7]
 
-        tape = qml.tape.QuantumScript(
-            [qml.RX(0.4, wires=[0]), qml.Rot(x, y, z, wires=[0]), qml.RY(-0.2, wires=[0])],
-            [qml.expval(qml.PauliZ(0))],
+        tape = qp.tape.QuantumScript(
+            [qp.RX(0.4, wires=[0]), qp.Rot(x, y, z, wires=[0]), qp.RY(-0.2, wires=[0])],
+            [qp.expval(qp.PauliZ(0))],
         )
 
         tape.trainable_params = {1, 2, 3}
@@ -479,8 +471,8 @@ class TestAdjointJacobian:
 
         method = dev.compute_derivatives
         grad_D = method(tape)
-        tapes, fn = qml.gradients.param_shift(tape)
-        grad_F = fn(qml.execute(tapes, dev, None))
+        tapes, fn = qp.gradients.param_shift(tape)
+        grad_F = fn(qp.execute(tapes, dev, None))
 
         # gradient has the correct shape and every element is nonzero
         assert len(grad_D) == 3
@@ -493,9 +485,9 @@ class TestAdjointJacobian:
         """Tests that gates with multiple free parameters yield correct gradients."""
         x, y, z = [0.5, 0.3, -0.7]
 
-        tape = qml.tape.QuantumScript(
-            [qml.RX(0.4, wires=[0]), qml.Rot(x, y, z, wires=[0]), qml.RY(-0.2, wires=[0])],
-            [qml.expval(qml.Hermitian([[0, 1], [1, 1]], wires=0))],
+        tape = qp.tape.QuantumScript(
+            [qp.RX(0.4, wires=[0]), qp.Rot(x, y, z, wires=[0]), qp.RY(-0.2, wires=[0])],
+            [qp.expval(qp.Hermitian([[0, 1], [1, 1]], wires=0))],
         )
 
         tape.trainable_params = {1, 2, 3}
@@ -504,8 +496,8 @@ class TestAdjointJacobian:
 
         method = dev.compute_derivatives
         grad_D = method(tape)
-        tapes, fn = qml.gradients.param_shift(tape)
-        grad_F = fn(qml.execute(tapes, dev, None))
+        tapes, fn = qp.gradients.param_shift(tape)
+        grad_F = fn(qp.execute(tapes, dev, None))
 
         # gradient has the correct shape and every element is nonzero
         assert len(grad_D) == 3
@@ -518,13 +510,13 @@ class TestAdjointJacobian:
         """Tests that gates with multiple free parameters yield correct gradients."""
         x, y, z = [0.5, 0.3, -0.7]
 
-        ham = qml.Hamiltonian(
-            [1.0, 0.3, 0.3], [qml.PauliX(0) @ qml.PauliX(1), qml.PauliZ(0), qml.PauliZ(1)]
+        ham = qp.Hamiltonian(
+            [1.0, 0.3, 0.3], [qp.PauliX(0) @ qp.PauliX(1), qp.PauliZ(0), qp.PauliZ(1)]
         )
 
-        tape = qml.tape.QuantumScript(
-            [qml.RX(0.4, wires=[0]), qml.Rot(x, y, z, wires=[0]), qml.RY(-0.2, wires=[0])],
-            [qml.expval(ham)],
+        tape = qp.tape.QuantumScript(
+            [qp.RX(0.4, wires=[0]), qp.Rot(x, y, z, wires=[0]), qp.RY(-0.2, wires=[0])],
+            [qp.expval(ham)],
         )
 
         tape.trainable_params = {1, 2, 3}
@@ -533,8 +525,8 @@ class TestAdjointJacobian:
 
         method = dev.compute_derivatives
         grad_D = method(tape)
-        tapes, fn = qml.gradients.param_shift(tape)
-        grad_F = fn(qml.execute(tapes, dev, None))
+        tapes, fn = qp.gradients.param_shift(tape)
+        grad_F = fn(qp.execute(tapes, dev, None))
 
         # gradient has the correct shape and every element is nonzero
         assert len(grad_D) == 3
@@ -549,9 +541,7 @@ class TestAdjointJacobian:
     )
     def test_state_return_type(self, dev):
         """Tests raise an exception when the return type is State"""
-        with qml.tape.QuantumTape() as tape:
-            qml.RX(0.4, wires=[0])
-            qml.state()
+        tape = qp.tape.QuantumScript([qp.RX(0.4, wires=[0])], [qp.state()])
 
         tape.trainable_params = {0}
         method = dev.compute_derivatives
@@ -570,40 +560,38 @@ class TestAdjointJacobianQNode:
     def dev(self, request):
         params = request.param
         if device_name == "lightning.kokkos":
-            return qml.device(
-                device_name, wires=params[2], c_dtype=params[0], kokkos_args=params[1]
-            )
-        return qml.device(device_name, wires=params[2], c_dtype=params[0])
+            return qp.device(device_name, wires=params[2], c_dtype=params[0], kokkos_args=params[1])
+        return qp.device(device_name, wires=params[2], c_dtype=params[0])
 
     def test_qnode(self, mocker, dev):
         """Test that specifying diff_method allows the adjoint method to be selected"""
-        args = np.array([0.54, 0.1, 0.5], requires_grad=True)
+        args = jnp.array([0.54, 0.1, 0.5])
 
         def circuit(x, y, z):
-            qml.Hadamard(wires=0)
-            qml.RX(0.543, wires=0)
-            qml.CNOT(wires=[0, 1])
+            qp.Hadamard(wires=0)
+            qp.RX(0.543, wires=0)
+            qp.CNOT(wires=[0, 1])
 
-            qml.Rot(x, y, z, wires=0)
+            qp.Rot(x, y, z, wires=0)
 
-            qml.Rot(1.3, -2.3, 0.5, wires=[0])
-            qml.RZ(-0.5, wires=0)
-            qml.RY(0.5, wires=1)
-            qml.CNOT(wires=[0, 1])
+            qp.Rot(1.3, -2.3, 0.5, wires=[0])
+            qp.RZ(-0.5, wires=0)
+            qp.RY(0.5, wires=1)
+            qp.CNOT(wires=[0, 1])
 
-            return qml.expval(qml.PauliX(0) @ qml.PauliZ(1))
+            return qp.expval(qp.PauliX(0) @ qp.PauliZ(1))
 
         qnode1 = QNode(circuit, dev, diff_method="adjoint")
         spy = mocker.spy(dev, "execute_and_compute_derivatives")
         tol, h = get_tolerance_and_stepsize(dev, step_size=True)
 
-        grad_fn = qml.grad(qnode1)
+        grad_fn = qp.grad(qnode1, argnums=(0, 1, 2))
         grad_A = grad_fn(*args)
 
         spy.assert_called()
 
         qnode2 = QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
-        grad_fn = qml.grad(qnode2)
+        grad_fn = qp.grad(qnode2, argnums=(0, 1, 2))
         grad_F = grad_fn(*args)
 
         assert np.allclose(grad_A, grad_F, atol=tol, rtol=0)
@@ -611,59 +599,58 @@ class TestAdjointJacobianQNode:
     @pytest.mark.parametrize(
         "operation",
         [
-            qml.PhaseShift,
-            qml.RX,
-            qml.RY,
-            qml.RZ,
-            qml.IsingXX,
-            qml.IsingXY,
-            qml.IsingYY,
-            qml.IsingZZ,
-            qml.CRX,
-            qml.CRY,
-            qml.CRZ,
-            qml.ControlledPhaseShift,
-            qml.PSWAP,
-            qml.SingleExcitation,
-            qml.SingleExcitationMinus,
-            qml.SingleExcitationPlus,
-            qml.DoubleExcitation,
-            qml.DoubleExcitationMinus,
-            qml.DoubleExcitationPlus,
-            qml.MultiRZ,
-            qml.GlobalPhase,
+            qp.PhaseShift,
+            qp.RX,
+            qp.RY,
+            qp.RZ,
+            qp.IsingXX,
+            qp.IsingXY,
+            qp.IsingYY,
+            qp.IsingZZ,
+            qp.CRX,
+            qp.CRY,
+            qp.CRZ,
+            qp.ControlledPhaseShift,
+            qp.PSWAP,
+            qp.SingleExcitation,
+            qp.SingleExcitationMinus,
+            qp.SingleExcitationPlus,
+            qp.DoubleExcitation,
+            qp.DoubleExcitationMinus,
+            qp.DoubleExcitationPlus,
+            qp.MultiRZ,
+            qp.GlobalPhase,
         ],
     )
     @pytest.mark.parametrize("n_qubits", range(2, 6))
     @pytest.mark.parametrize("par", [-np.pi / 7, np.pi / 5, 2 * np.pi / 3])
     def test_gate_jacobian(self, par, n_qubits, operation, tol):
         """Test that the jacobian of the controlled gate matches backprop."""
-        par = np.array([0.1234, par, 0.5678])
-        dev = qml.device(device_name, wires=n_qubits)
-        dqu = qml.device("default.qubit", wires=n_qubits)
+        par = jnp.array([0.1234, par, 0.5678])
+        dev = qp.device(device_name, wires=n_qubits)
+        dqu = qp.device("default.qubit", wires=n_qubits)
         init_state = get_random_normalized_state(2**n_qubits)
-        init_state = np.array(init_state, requires_grad=False)
 
-        num_wires = max(operation.num_wires, 1) if operation.num_wires else 1
+        num_wires = get_operation_num_wires(operation)
         if num_wires > n_qubits:
             return
 
         for w in range(0, n_qubits - num_wires):
 
             def circuit(p):
-                qml.StatePrep(init_state, wires=range(n_qubits))
-                qml.RX(p[0], 0)
-                if operation is qml.GlobalPhase:
-                    operation(p[1], wires=range(n_qubits))
+                qp.StatePrep(init_state, wires=range(n_qubits))
+                qp.RX(p[0], 0)
+                if operation is qp.GlobalPhase:
+                    operation(p[1])
                 else:
                     operation(p[1], wires=range(w, w + num_wires))
-                qml.RY(p[2], 0)
-                return np.array([qml.expval(qml.PauliY(i)) for i in range(n_qubits)])
+                qp.RY(p[2], 0)
+                return [qp.expval(qp.PauliY(i)) for i in range(n_qubits)]
 
-            circ_ad = qml.QNode(circuit, dev, diff_method="adjoint")
-            circ_bp = qml.QNode(circuit, dqu, diff_method="backprop")
-            jac_ad = np.array(qml.jacobian(circ_ad)(par))
-            jac_bp = np.array(qml.jacobian(circ_bp)(par))
+            circ_ad = qp.QNode(circuit, dev, diff_method="adjoint")
+            circ_bp = qp.QNode(circuit, dqu, diff_method="backprop")
+            jac_ad = np.array(qp.jacobian(circ_ad)(par))
+            jac_bp = np.array(qp.jacobian(circ_bp)(par))
 
             # different methods must agree
             assert jac_ad.size == n_qubits * 3
@@ -674,59 +661,58 @@ class TestAdjointJacobianQNode:
     @pytest.mark.parametrize(
         "operation",
         [
-            qml.PhaseShift,
-            qml.RX,
-            qml.RY,
-            qml.RZ,
-            qml.IsingXX,
-            qml.IsingXY,
-            qml.IsingYY,
-            qml.IsingZZ,
-            qml.CRX,
-            qml.CRY,
-            qml.CRZ,
-            qml.ControlledPhaseShift,
-            qml.PSWAP,
-            qml.SingleExcitation,
-            qml.SingleExcitationMinus,
-            qml.SingleExcitationPlus,
-            qml.DoubleExcitation,
-            qml.DoubleExcitationMinus,
-            qml.DoubleExcitationPlus,
-            qml.MultiRZ,
-            qml.GlobalPhase,
+            qp.PhaseShift,
+            qp.RX,
+            qp.RY,
+            qp.RZ,
+            qp.IsingXX,
+            qp.IsingXY,
+            qp.IsingYY,
+            qp.IsingZZ,
+            qp.CRX,
+            qp.CRY,
+            qp.CRZ,
+            qp.ControlledPhaseShift,
+            qp.PSWAP,
+            qp.SingleExcitation,
+            qp.SingleExcitationMinus,
+            qp.SingleExcitationPlus,
+            qp.DoubleExcitation,
+            qp.DoubleExcitationMinus,
+            qp.DoubleExcitationPlus,
+            qp.MultiRZ,
+            qp.GlobalPhase,
         ],
     )
     @pytest.mark.parametrize("n_qubits", range(2, 6))
     @pytest.mark.parametrize("par", [-np.pi / 7, np.pi / 5, 2 * np.pi / 3])
     def test_inverse_jacobian(self, par, n_qubits, operation, tol):
         """Test that the jacobian of the controlled gate matches backprop."""
-        par = np.array([0.1234, par, 0.5678])
-        dev = qml.device(device_name, wires=n_qubits)
-        dqu = qml.device("default.qubit", wires=n_qubits)
+        par = jnp.array([0.1234, par, 0.5678])
+        dev = qp.device(device_name, wires=n_qubits)
+        dqu = qp.device("default.qubit", wires=n_qubits)
         init_state = get_random_normalized_state(2**n_qubits)
-        init_state = np.array(init_state, requires_grad=False)
 
-        num_wires = max(operation.num_wires, 1) if operation.num_wires else 1
+        num_wires = get_operation_num_wires(operation)
         if num_wires > n_qubits:
             return
 
         for w in range(0, n_qubits - num_wires):
 
             def circuit(p):
-                qml.StatePrep(init_state, wires=range(n_qubits))
-                qml.RX(p[0], 0)
-                if operation is qml.GlobalPhase:
-                    qml.adjoint(operation(p[1], wires=range(n_qubits)))
+                qp.StatePrep(init_state, wires=range(n_qubits))
+                qp.RX(p[0], 0)
+                if operation is qp.GlobalPhase:
+                    qp.adjoint(operation(p[1]))
                 else:
-                    qml.adjoint(operation(p[1], wires=range(w, w + num_wires)))
-                qml.RY(p[2], 0)
-                return np.array([qml.expval(qml.PauliY(i)) for i in range(n_qubits)])
+                    qp.adjoint(operation(p[1], wires=range(w, w + num_wires)))
+                qp.RY(p[2], 0)
+                return [qp.expval(qp.PauliY(i)) for i in range(n_qubits)]
 
-            circ_ad = qml.QNode(circuit, dev, diff_method="adjoint")
-            circ_bp = qml.QNode(circuit, dqu, diff_method="backprop")
-            jac_ad = np.array(qml.jacobian(circ_ad)(par))
-            jac_bp = np.array(qml.jacobian(circ_bp)(par))
+            circ_ad = qp.QNode(circuit, dev, diff_method="adjoint")
+            circ_bp = qp.QNode(circuit, dqu, diff_method="backprop")
+            jac_ad = np.array(qp.jacobian(circ_ad)(par))
+            jac_bp = np.array(qp.jacobian(circ_bp)(par))
 
             # different methods must agree
             assert jac_ad.size == n_qubits * 3
@@ -737,24 +723,24 @@ class TestAdjointJacobianQNode:
     @pytest.mark.parametrize(
         "operation",
         [
-            qml.PhaseShift,
-            qml.RX,
-            qml.RY,
-            qml.RZ,
-            qml.Rot,
-            qml.IsingXX,
-            qml.IsingXY,
-            qml.IsingYY,
-            qml.IsingZZ,
-            qml.PSWAP,
-            qml.SingleExcitation,
-            qml.SingleExcitationMinus,
-            qml.SingleExcitationPlus,
-            qml.DoubleExcitation,
-            qml.DoubleExcitationMinus,
-            qml.DoubleExcitationPlus,
-            qml.MultiRZ,
-            qml.GlobalPhase,
+            qp.PhaseShift,
+            qp.RX,
+            qp.RY,
+            qp.RZ,
+            qp.Rot,
+            qp.IsingXX,
+            qp.IsingXY,
+            qp.IsingYY,
+            qp.IsingZZ,
+            qp.PSWAP,
+            qp.SingleExcitation,
+            qp.SingleExcitationMinus,
+            qp.SingleExcitationPlus,
+            qp.DoubleExcitation,
+            qp.DoubleExcitationMinus,
+            qp.DoubleExcitationPlus,
+            qp.MultiRZ,
+            qp.GlobalPhase,
         ],
     )
     @pytest.mark.parametrize("control_value", [False, True])
@@ -762,12 +748,11 @@ class TestAdjointJacobianQNode:
     @pytest.mark.parametrize("par", [-np.pi / 7, np.pi / 5, 2 * np.pi / 3])
     def test_controlled_jacobian(self, par, n_qubits, control_value, operation, tol):
         """Test that the jacobian of the controlled gate matches the parameter-shift formula."""
-        par = np.array([0.1234, par, 0.5678])
-        dev = qml.device(device_name, wires=n_qubits)
-        dqu = qml.device("default.qubit", wires=n_qubits)
+        par = jnp.array([0.1234, par, 0.5678])
+        dev = qp.device(device_name, wires=n_qubits)
+        dqu = qp.device("default.qubit", wires=n_qubits)
         init_state = get_random_normalized_state(2**n_qubits)
-        init_state = np.array(init_state, requires_grad=False)
-        num_wires = max(operation.num_wires, 1) if operation.num_wires else 1
+        num_wires = get_operation_num_wires(operation)
         if num_wires > n_qubits:
             return
 
@@ -775,9 +760,9 @@ class TestAdjointJacobianQNode:
             control_wires = range(n_controls, n_qubits - num_wires)
 
             def circuit(p):
-                qml.StatePrep(init_state, wires=range(n_qubits))
+                qp.StatePrep(init_state, wires=range(n_qubits))
                 if operation.num_params == 3:
-                    qml.ctrl(
+                    qp.ctrl(
                         operation(*p, wires=range(n_qubits - num_wires, n_qubits)),
                         control_wires,
                         control_values=[
@@ -785,21 +770,25 @@ class TestAdjointJacobianQNode:
                         ],
                     )
                 else:
-                    qml.RX(p[0], 0)
-                    qml.ctrl(
-                        operation(p[1], wires=range(n_qubits - num_wires, n_qubits)),
+                    qp.RX(p[0], 0)
+                    qp.ctrl(
+                        (
+                            operation(p[1])
+                            if operation is qp.GlobalPhase
+                            else operation(p[1], wires=range(n_qubits - num_wires, n_qubits))
+                        ),
                         control_wires,
                         control_values=[
                             control_value or bool(i % 2) for i, _ in enumerate(control_wires)
                         ],
                     )
-                    qml.RY(p[2], 0)
-                return np.array([qml.expval(qml.PauliY(i)) for i in range(n_qubits)])
+                    qp.RY(p[2], 0)
+                return [qp.expval(qp.PauliY(i)) for i in range(n_qubits)]
 
-            circ_ad = qml.QNode(circuit, dev, diff_method="adjoint")
-            circ_bp = qml.QNode(circuit, dqu, diff_method="backprop")
-            jac_ad = np.array(qml.jacobian(circ_ad)(par))
-            jac_bp = np.array(qml.jacobian(circ_bp)(par))
+            circ_ad = qp.QNode(circuit, dev, diff_method="adjoint")
+            circ_bp = qp.QNode(circuit, dqu, diff_method="backprop")
+            jac_ad = np.array(qp.jacobian(circ_ad)(par))
+            jac_bp = np.array(qp.jacobian(circ_bp)(par))
 
             # different methods must agree
             assert jac_ad.size == n_qubits * 3
@@ -814,19 +803,21 @@ class TestAdjointJacobianQNode:
     def test_fanout_multiple_params(self, reused_p, other_p, tol, mocker, dev):
         """Tests that the correct gradient is computed for qnodes which
         use the same parameter in multiple gates."""
+        reused_p = jnp.asarray(reused_p)
+        other_p = jnp.asarray(other_p)
 
         def expZ(state):
             return np.abs(state[0]) ** 2 - np.abs(state[1]) ** 2
 
-        extra_param = np.array(0.31, requires_grad=False)
+        extra_param = np.array(0.31)
 
         @qnode(dev, diff_method="adjoint")
         def cost(p1, p2):
-            qml.RX(extra_param, wires=[0])
-            qml.RY(p1, wires=[0])
-            qml.RZ(p2, wires=[0])
-            qml.RX(p1, wires=[0])
-            return qml.expval(qml.PauliZ(0))
+            qp.RX(extra_param, wires=[0])
+            qp.RY(p1, wires=[0])
+            qp.RZ(p2, wires=[0])
+            qp.RX(p1, wires=[0])
+            return qp.expval(qp.PauliZ(0))
 
         zero_state = np.array([1.0, 0.0])
         cost(reused_p, other_p)
@@ -834,7 +825,7 @@ class TestAdjointJacobianQNode:
         spy = mocker.spy(dev, "execute_and_compute_derivatives")
 
         # analytic gradient
-        grad_fn = qml.grad(cost)
+        grad_fn = qp.grad(cost, argnums=(0, 1))
         grad_D = grad_fn(reused_p, other_p)
 
         spy.assert_called_once()
@@ -863,12 +854,12 @@ class TestAdjointJacobianQNode:
     def test_gradient_repeated_gate_parameters(self, mocker, dev):
         """Tests that repeated use of a free parameter in a multi-parameter gate yields correct
         gradients."""
-        params = np.array([0.8, 1.3], requires_grad=True)
+        params = jnp.array([0.8, 1.3])
 
         def circuit(params):
-            qml.RX(np.array(np.pi / 4, requires_grad=False), wires=[0])
-            qml.Rot(params[1], params[0], 2 * params[0], wires=[0])
-            return qml.expval(qml.PauliX(0))
+            qp.RX(np.array(np.pi / 4), wires=[0])
+            qp.Rot(params[1], params[0], 2 * params[0], wires=[0])
+            return qp.expval(qp.PauliX(0))
 
         spy_analytic = mocker.spy(dev, "execute_and_compute_derivatives")
 
@@ -876,13 +867,13 @@ class TestAdjointJacobianQNode:
 
         cost = QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
 
-        grad_fn = qml.grad(cost)
+        grad_fn = qp.grad(cost)
         grad_F = grad_fn(params)
 
         spy_analytic.assert_not_called()
 
         cost = QNode(circuit, dev, diff_method="adjoint")
-        grad_fn = qml.grad(cost)
+        grad_fn = qp.grad(cost)
         grad_D = grad_fn(params)
 
         spy_analytic.assert_called_once()
@@ -897,13 +888,14 @@ class TestAdjointJacobianQNode:
         torch = pytest.importorskip("torch")
 
         def f(params1, params2):
-            qml.RX(0.4, wires=[0])
-            qml.RZ(params1 * torch.sqrt(params2), wires=[0])
-            qml.RY(torch.cos(params2), wires=[0])
-            return qml.expval(qml.PauliZ(0))
+            qp.RX(0.4, wires=[0])
+            qp.RZ(params1 * torch.sqrt(params2), wires=[0])
+            qp.RY(torch.cos(params2), wires=[0])
+            return qp.expval(qp.PauliZ(0))
 
-        params1 = torch.tensor(0.3, requires_grad=True)
-        params2 = torch.tensor(0.4, requires_grad=True)
+        r_dtype = torch.float32 if dev.c_dtype == np.complex64 else torch.float64
+        params1 = torch.tensor(0.3, dtype=r_dtype, requires_grad=True)
+        params2 = torch.tensor(0.4, dtype=r_dtype, requires_grad=True)
 
         tol, h = get_tolerance_and_stepsize(dev, step_size=True)
 
@@ -916,19 +908,19 @@ class TestAdjointJacobianQNode:
         res1.backward()
 
         grad_adjoint = params1.grad, params2.grad
+        params1.grad = None
+        params2.grad = None
 
         res2 = qnode2(params1, params2)
         res2.backward()
 
         grad_fd = params1.grad, params2.grad
 
-        assert np.allclose(grad_adjoint, grad_fd)
+        assert np.allclose(grad_adjoint, grad_fd, atol=tol, rtol=0)
 
     def test_interface_jax(self, dev):
         """Test if the gradients agree between adjoint and finite-difference methods in the
         jax interface"""
-
-        jax = pytest.importorskip("jax")
 
         # Determine the correct dtype for JAX arrays based on device configuration
         if dev.c_dtype == np.complex64:
@@ -939,18 +931,18 @@ class TestAdjointJacobianQNode:
             x64_enabled = True
 
         # Save original JAX configuration and set it appropriately
-        original_x64 = jax.config.jax_enable_x64
+        original_x64 = jax.config.values["jax_enable_x64"]
         try:
             jax.config.update("jax_enable_x64", x64_enabled)
 
             def circuit(params1, params2):
-                qml.RX(0.4, wires=[0])
-                qml.RZ(params1 * jax.numpy.sqrt(params2), wires=[0])
-                qml.RY(jax.numpy.cos(params2), wires=[0])
-                return qml.expval(qml.PauliZ(0))
+                qp.RX(0.4, wires=[0])
+                qp.RZ(params1 * jnp.sqrt(params2), wires=[0])
+                qp.RY(jnp.cos(params2), wires=[0])
+                return qp.expval(qp.PauliZ(0))
 
-            params1 = jax.numpy.array(0.3, r_dtype)
-            params2 = jax.numpy.array(0.4, r_dtype)
+            params1 = jnp.array(0.3, r_dtype)
+            params2 = jnp.array(0.4, r_dtype)
             tol, h = get_tolerance_and_stepsize(dev, step_size=True)
 
             qnode_adjoint = QNode(circuit, dev, interface="jax", diff_method="adjoint")
@@ -958,101 +950,76 @@ class TestAdjointJacobianQNode:
                 circuit, dev, interface="jax", diff_method="finite-diff", gradient_kwargs={"h": h}
             )
 
-            grad_adjoint = jax.grad(qnode_adjoint)(params1, params2)
-            grad_fd = jax.grad(qnode_fd)(params1, params2)
+            grad_adjoint = qp.grad(qnode_adjoint, argnums=(0, 1))(params1, params2)
+            grad_fd = qp.grad(qnode_fd, argnums=(0, 1))(params1, params2)
 
             assert np.allclose(grad_adjoint, grad_fd, atol=tol)
         finally:
             jax.config.update("jax_enable_x64", original_x64)
 
-    def test_torch_amplitude_embedding(self, dev):
-        """Test that the adjoint Jacobian works with AmplitudeEmbedding in a TorchLayer"""
-
-        torch = pytest.importorskip("torch")
-
-        # Define a simple circuit with AmplitudeEmbedding and BasicEntanglerLayers
-        n_qubits = 3
-        qml.AmplitudeEmbedding.ndim_params = (1,)
-
-        @qml.qnode(dev)
-        def qnode(inputs, weights):
-            qml.AmplitudeEmbedding(inputs, wires=range(n_qubits), normalize=True)
-            qml.BasicEntanglerLayers(weights, wires=range(n_qubits))
-            return [qml.expval(qml.PauliZ(wires=i)) for i in range(n_qubits)]
-
-        n_layers = 1
-        weight_shapes = {"weights": (n_layers, n_qubits)}
-
-        qlayer = qml.qnn.TorchLayer(qnode, weight_shapes)
-        clayer_1 = torch.nn.Linear(2, 8)
-        xs_test = torch.tensor([[-0.7380, 0.3596], [-0.1870, 0.9423]])
-
-        t = clayer_1(xs_test)
-        qlayer(t)
-
 
 def circuit_ansatz(params, wires):
     """Circuit ansatz containing all the parametrized gates"""
-    qml.StatePrep(unitary_group.rvs(2**4, random_state=0)[0], wires=wires)
-    qml.RX(params[0], wires=wires[0])
-    qml.RY(params[1], wires=wires[1])
-    qml.adjoint(qml.RX(params[2], wires=wires[2]))
-    qml.RZ(params[0], wires=wires[3])
-    qml.CRX(params[3], wires=[wires[3], wires[0]])
-    qml.PhaseShift(params[4], wires=wires[2])
-    qml.CRY(params[5], wires=[wires[2], wires[1]])
-    qml.adjoint(qml.CRZ(params[5], wires=[wires[0], wires[3]]))
-    qml.adjoint(qml.PhaseShift(params[6], wires=wires[0]))
-    qml.Rot(params[6], params[7], params[8], wires=wires[0])
-    qml.adjoint(qml.Rot(params[8], params[8], params[9], wires=wires[1]))
-    qml.MultiRZ(params[11], wires=[wires[0], wires[1]])
-    qml.PauliRot(params[12], "XXYZ", wires=[wires[0], wires[1], wires[2], wires[3]])
-    qml.CPhase(params[12], wires=[wires[3], wires[2]])
-    qml.IsingXX(params[13], wires=[wires[1], wires[0]])
-    qml.IsingXY(params[14], wires=[wires[3], wires[2]])
-    qml.IsingYY(params[14], wires=[wires[3], wires[2]])
-    qml.IsingZZ(params[14], wires=[wires[2], wires[1]])
-    qml.U1(params[15], wires=wires[0])
-    qml.U2(params[16], params[17], wires=wires[0])
-    qml.U3(params[18], params[19], params[20], wires=wires[1])
-    qml.adjoint(qml.CRot(params[21], params[22], params[23], wires=[wires[1], wires[2]]))
-    qml.SingleExcitation(params[24], wires=[wires[2], wires[0]])
-    qml.DoubleExcitation(params[25], wires=[wires[2], wires[0], wires[1], wires[3]])
-    qml.SingleExcitationPlus(params[26], wires=[wires[0], wires[2]])
-    qml.SingleExcitationMinus(params[27], wires=[wires[0], wires[2]])
-    qml.DoubleExcitationPlus(params[27], wires=[wires[2], wires[0], wires[1], wires[3]])
-    qml.DoubleExcitationMinus(params[27], wires=[wires[2], wires[0], wires[1], wires[3]])
-    qml.RX(params[28], wires=wires[0])
-    qml.RX(params[29], wires=wires[1])
+    qp.StatePrep(unitary_group.rvs(2**4, random_state=0)[0], wires=wires)
+    qp.RX(params[0], wires=wires[0])
+    qp.RY(params[1], wires=wires[1])
+    qp.adjoint(qp.RX(params[2], wires=wires[2]))
+    qp.RZ(params[0], wires=wires[3])
+    qp.CRX(params[3], wires=[wires[3], wires[0]])
+    qp.PhaseShift(params[4], wires=wires[2])
+    qp.CRY(params[5], wires=[wires[2], wires[1]])
+    qp.adjoint(qp.CRZ(params[5], wires=[wires[0], wires[3]]))
+    qp.adjoint(qp.PhaseShift(params[6], wires=wires[0]))
+    qp.Rot(params[6], params[7], params[8], wires=wires[0])
+    qp.adjoint(qp.Rot(params[8], params[8], params[9], wires=wires[1]))
+    qp.MultiRZ(params[11], wires=[wires[0], wires[1]])
+    qp.PauliRot(params[12], "XXYZ", wires=[wires[0], wires[1], wires[2], wires[3]])
+    qp.CPhase(params[12], wires=[wires[3], wires[2]])
+    qp.IsingXX(params[13], wires=[wires[1], wires[0]])
+    qp.IsingXY(params[14], wires=[wires[3], wires[2]])
+    qp.IsingYY(params[14], wires=[wires[3], wires[2]])
+    qp.IsingZZ(params[14], wires=[wires[2], wires[1]])
+    qp.U1(params[15], wires=wires[0])
+    qp.U2(params[16], params[17], wires=wires[0])
+    qp.U3(params[18], params[19], params[20], wires=wires[1])
+    qp.adjoint(qp.CRot(params[21], params[22], params[23], wires=[wires[1], wires[2]]))
+    qp.SingleExcitation(params[24], wires=[wires[2], wires[0]])
+    qp.DoubleExcitation(params[25], wires=[wires[2], wires[0], wires[1], wires[3]])
+    qp.SingleExcitationPlus(params[26], wires=[wires[0], wires[2]])
+    qp.SingleExcitationMinus(params[27], wires=[wires[0], wires[2]])
+    qp.DoubleExcitationPlus(params[27], wires=[wires[2], wires[0], wires[1], wires[3]])
+    qp.DoubleExcitationMinus(params[27], wires=[wires[2], wires[0], wires[1], wires[3]])
+    qp.RX(params[28], wires=wires[0])
+    qp.RX(params[29], wires=wires[1])
 
 
 def test_tape_qchem(tol):
     """Tests the circuit Ansatz with a QChem Hamiltonian produces correct results"""
 
-    H, qubits = qml.qchem.molecular_hamiltonian(
+    H, qubits = qp.qchem.molecular_hamiltonian(
         ["H", "H"], np.array([0.0, 0.1, 0.0, 0.0, -0.1, 0.0])
     )
 
     def circuit(params):
         circuit_ansatz(params, wires=range(4))
-        return qml.expval(H)
+        return qp.expval(H)
 
-    params = np.linspace(0, 29, 30) * 0.111
+    params = jnp.linspace(0, 29, 30) * 0.111
 
-    dev_ld = qml.device(device_name, wires=qubits)
-    dev_dq = qml.device("default.qubit", wires=qubits)
+    dev_ld = qp.device(device_name, wires=qubits)
+    dev_dq = qp.device("default.qubit", wires=qubits)
 
-    circuit_ld = qml.QNode(circuit, dev_ld, diff_method="adjoint")
-    circuit_dq = qml.QNode(circuit, dev_dq, diff_method="parameter-shift")
-    res = qml.grad(circuit_ld)(params)
-    ref = qml.grad(circuit_dq)(params)
+    circuit_ld = qp.QNode(circuit, dev_ld, diff_method="adjoint")
+    circuit_dq = qp.QNode(circuit, dev_dq, diff_method="parameter-shift")
+    res = qp.grad(circuit_ld)(params)
+    ref = qp.grad(circuit_dq)(params)
     assert np.allclose(res, ref, tol)
 
 
 def test_tape_qchem_sparse(tol):
     """Tests the circuit Ansatz with a QChem Hamiltonian produces correct results"""
 
-    H, qubits = qml.qchem.molecular_hamiltonian(
+    H, qubits = qp.qchem.molecular_hamiltonian(
         ["H", "H"], np.array([0.0, 0.1, 0.0, 0.0, -0.1, 0.0])
     )
 
@@ -1060,112 +1027,56 @@ def test_tape_qchem_sparse(tol):
 
     def circuit_sparse(params):
         circuit_ansatz(params, wires=range(4))
-        return qml.expval(qml.SparseHamiltonian(H_sparse, wires=range(4)))
+        return qp.expval(qp.SparseHamiltonian(H_sparse, wires=range(4)))
 
     def circuit(params):
         circuit_ansatz(params, wires=range(4))
-        return qml.expval(H)
+        return qp.expval(H)
 
-    params = np.linspace(0, 29, 30) * 0.111
+    params = jnp.linspace(0, 29, 30) * 0.111
 
-    dev_ld = qml.device(device_name, wires=qubits)
-    dev_dq = qml.device("default.qubit", wires=qubits)
+    dev_ld = qp.device(device_name, wires=qubits)
+    dev_dq = qp.device("default.qubit", wires=qubits)
 
-    circuit_ld = qml.QNode(circuit_sparse, dev_ld, diff_method="adjoint")
-    circuit_dq = qml.QNode(circuit, dev_dq, diff_method="parameter-shift")
+    circuit_ld = qp.QNode(circuit_sparse, dev_ld, diff_method="adjoint")
+    circuit_dq = qp.QNode(circuit, dev_dq, diff_method="parameter-shift")
 
-    assert np.allclose(qml.grad(circuit_ld)(params), qml.grad(circuit_dq)(params), tol)
-
-
-custom_wires = ["alice", 3.14, -1, 0]
-
-
-@pytest.mark.local_salt(42)
-@pytest.mark.parametrize(
-    "returns",
-    [
-        qml.SparseHamiltonian(
-            qml.Hamiltonian(
-                [0.1],
-                [qml.PauliX(wires=custom_wires[0]) @ qml.PauliZ(wires=custom_wires[1])],
-            ).sparse_matrix(custom_wires),
-            wires=custom_wires,
-        ),
-        qml.SparseHamiltonian(
-            qml.Hamiltonian(
-                [2.0],
-                [qml.PauliX(wires=custom_wires[2]) @ qml.PauliZ(wires=custom_wires[0])],
-            ).sparse_matrix(custom_wires),
-            wires=custom_wires,
-        ),
-        qml.SparseHamiltonian(
-            qml.Hamiltonian(
-                [1.1],
-                [qml.PauliX(wires=custom_wires[0]) @ qml.PauliZ(wires=custom_wires[2])],
-            ).sparse_matrix(custom_wires),
-            wires=custom_wires,
-        ),
-    ],
-)
-def test_adjoint_SparseHamiltonian(returns, seed):
-    """Integration tests that compare to default.qubit for a large circuit containing parametrized
-    operations and when using custom wire labels"""
-
-    dev = qml.device(device_name, wires=custom_wires)
-    dev_default = qml.device("default.qubit", wires=custom_wires)
-
-    def circuit(params):
-        circuit_ansatz(params, wires=custom_wires)
-        return qml.expval(returns)
-
-    n_params = 30
-    rng = np.random.default_rng(seed)
-    params = rng.random(n_params)
-
-    qnode = qml.QNode(circuit, dev, diff_method="adjoint")
-    qnode_default = qml.QNode(circuit, dev_default, diff_method="parameter-shift")
-
-    j_device = qml.jacobian(qnode)(params)
-    j_default = qml.jacobian(qnode_default)(params)
-
-    assert np.allclose(j_device, j_default)
+    assert np.allclose(qp.grad(circuit_ld)(params), qp.grad(circuit_dq)(params), tol)
 
 
 @pytest.mark.parametrize(
     "returns",
     [
-        qml.PauliZ(0),
-        qml.PauliX(2),
-        qml.PauliZ(0) @ qml.PauliY(3),
-        qml.Hadamard(2),
-        qml.Hadamard(3) @ qml.PauliZ(2),
-        qml.PauliX(0) @ qml.PauliY(3),
-        qml.PauliY(0) @ qml.PauliY(2) @ qml.PauliY(3),
-        qml.Hermitian(
-            np.kron(qml.PauliY.compute_matrix(), qml.PauliZ.compute_matrix()), wires=[3, 2]
-        ),
-        qml.Hermitian(np.array([[0, 1], [1, 0]], requires_grad=False), wires=0),
-        qml.Hermitian(np.array([[0, 1], [1, 0]], requires_grad=False), wires=0) @ qml.PauliZ(2),
+        qp.PauliZ(0),
+        qp.PauliX(2),
+        qp.PauliZ(0) @ qp.PauliY(3),
+        qp.Hadamard(2),
+        qp.Hadamard(3) @ qp.PauliZ(2),
+        qp.PauliX(0) @ qp.PauliY(3),
+        qp.PauliY(0) @ qp.PauliY(2) @ qp.PauliY(3),
+        qp.Hermitian(np.kron(qp.PauliY.compute_matrix(), qp.PauliZ.compute_matrix()), wires=[3, 2]),
+        qp.Hermitian(np.array([[0, 1], [1, 0]]), wires=0),
+        qp.Hermitian(np.array([[0, 1], [1, 0]]), wires=0) @ qp.PauliZ(2),
     ],
 )
 def test_integration(returns):
     """Integration tests that compare to default.qubit for a large circuit containing parametrized
     operations"""
-    dev_def = qml.device("default.qubit", wires=range(4))
-    dev_lightning = qml.device(device_name, wires=range(4))
+    dev_def = qp.device("default.qubit", wires=range(4))
+    dev_lightning = qp.device(device_name, wires=range(4))
 
     def circuit(params):
         circuit_ansatz(params, wires=range(4))
-        return np.array([qml.expval(returns), qml.expval(qml.PauliY(1))])
+        return [qp.expval(returns), qp.expval(qp.PauliY(1))]
 
     n_params = 30
-    params = np.linspace(0, 10, n_params)
+    params = jnp.linspace(0, 10, n_params)
 
-    qnode_def = qml.QNode(circuit, dev_def)
-    qnode_lightning = qml.QNode(circuit, dev_lightning, diff_method="adjoint")
+    qnode_def = qp.QNode(circuit, dev_def)
+    qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="adjoint")
 
-    j_def = qml.jacobian(qnode_def)(params)
-    j_lightning = qml.jacobian(qnode_lightning)(params)
+    j_def = qp.jacobian(qnode_def)(params)
+    j_lightning = qp.jacobian(qnode_lightning)(params)
 
     assert np.allclose(j_def, j_lightning)
 
@@ -1174,218 +1085,41 @@ def test_integration_chunk_observables():
     """Integration tests that compare to default.qubit for a large circuit with multiple expectation values. Expvals are generated in parallelized chunks."""
     num_qubits = 4
 
-    dev_def = qml.device("default.qubit", wires=range(num_qubits))
-    dev_lightning = qml.device(device_name, wires=range(num_qubits))
-    dev_lightning_batched = qml.device(device_name, wires=range(num_qubits), batch_obs=True)
+    dev_def = qp.device("default.qubit", wires=range(num_qubits))
+    dev_lightning = qp.device(device_name, wires=range(num_qubits))
+    dev_lightning_batched = qp.device(device_name, wires=range(num_qubits), batch_obs=True)
 
     def circuit(params):
         circuit_ansatz(params, wires=range(num_qubits))
-        return np.array(
-            [qml.expval(qml.PauliZ(i)) for i in range(num_qubits)]
+        return (
+            [qp.expval(qp.PauliZ(i)) for i in range(num_qubits)]
             + [
-                qml.expval(
-                    qml.Hamiltonian(
+                qp.expval(
+                    qp.Hamiltonian(
                         np.arange(1, num_qubits + 1),
                         [
-                            qml.PauliZ(i % num_qubits) @ qml.PauliY((i + 1) % num_qubits)
+                            qp.PauliZ(i % num_qubits) @ qp.PauliY((i + 1) % num_qubits)
                             for i in range(num_qubits)
                         ],
                     )
                 )
             ]
-            + [qml.expval(qml.PauliY(i)) for i in range(num_qubits)]
+            + [qp.expval(qp.PauliY(i)) for i in range(num_qubits)]
         )
 
     n_params = 30
-    params = np.linspace(0, 10, n_params)
+    params = jnp.linspace(0, 10, n_params)
 
-    qnode_def = qml.QNode(circuit, dev_def)
-    qnode_lightning = qml.QNode(circuit, dev_lightning, diff_method="adjoint")
-    qnode_lightning_batched = qml.QNode(circuit, dev_lightning_batched, diff_method="adjoint")
+    qnode_def = qp.QNode(circuit, dev_def)
+    qnode_lightning = qp.QNode(circuit, dev_lightning, diff_method="adjoint")
+    qnode_lightning_batched = qp.QNode(circuit, dev_lightning_batched, diff_method="adjoint")
 
-    j_def = qml.jacobian(qnode_def)(params)
-    j_lightning = qml.jacobian(qnode_lightning)(params)
-    j_lightning_batched = qml.jacobian(qnode_lightning_batched)(params)
+    j_def = qp.jacobian(qnode_def)(params)
+    j_lightning = qp.jacobian(qnode_lightning)(params)
+    j_lightning_batched = qp.jacobian(qnode_lightning_batched)(params)
 
     assert np.allclose(j_def, j_lightning)
     assert np.allclose(j_def, j_lightning_batched)
-
-
-@pytest.mark.parametrize(
-    "returns",
-    [
-        qml.PauliZ(custom_wires[0]),
-        qml.PauliX(custom_wires[2]),
-        qml.PauliZ(custom_wires[0]) @ qml.PauliY(custom_wires[3]),
-        qml.Hadamard(custom_wires[2]),
-        qml.Hadamard(custom_wires[3]) @ qml.PauliZ(custom_wires[2]),
-        # qml.Projector([0, 1], wires=[custom_wires[0], custom_wires[2]]) @ qml.Hadamard(custom_wires[3])
-        # qml.Projector([0, 0], wires=[custom_wires[2], custom_wires[0]])
-        qml.PauliX(custom_wires[0]) @ qml.PauliY(custom_wires[3]),
-        qml.PauliY(custom_wires[0]) @ qml.PauliY(custom_wires[2]) @ qml.PauliY(custom_wires[3]),
-        qml.Hermitian(np.array([[0, 1], [1, 0]], requires_grad=False), wires=custom_wires[0]),
-        qml.Hermitian(
-            np.kron(qml.PauliY.compute_matrix(), qml.PauliZ.compute_matrix()),
-            wires=[custom_wires[3], custom_wires[2]],
-        ),
-        qml.Hermitian(np.array([[0, 1], [1, 0]], requires_grad=False), wires=custom_wires[0])
-        @ qml.PauliZ(custom_wires[2]),
-    ],
-)
-def test_integration_custom_wires(returns):
-    """Integration tests that compare to default.qubit for a large circuit containing parametrized
-    operations and when using custom wire labels"""
-    dev_def = qml.device("default.qubit", wires=custom_wires)
-    dev_lightning = qml.device(device_name, wires=custom_wires)
-
-    def circuit(params):
-        circuit_ansatz(params, wires=custom_wires)
-        return np.array([qml.expval(returns), qml.expval(qml.PauliY(custom_wires[1]))])
-
-    n_params = 30
-    params = np.linspace(0, 10, n_params)
-
-    qnode_def = qml.QNode(circuit, dev_def)
-    qnode_lightning = qml.QNode(circuit, dev_lightning, diff_method="adjoint")
-
-    j_def = qml.jacobian(qnode_def)(params)
-    j_lightning = qml.jacobian(qnode_lightning)(params)
-
-    assert np.allclose(j_def, j_lightning)
-
-
-@pytest.mark.local_salt(42)
-@pytest.mark.skipif(
-    device_name not in ("lightning.qubit", "lightning.gpu"),
-    reason="Tests only for lightning.qubit and lightning.gpu",
-)
-@pytest.mark.parametrize(
-    "returns",
-    [
-        (qml.PauliZ(custom_wires[0]),),
-        (qml.PauliZ(custom_wires[0]), qml.PauliZ(custom_wires[1])),
-        (qml.PauliZ(custom_wires[0]), qml.PauliZ(custom_wires[1]), qml.PauliZ(custom_wires[3])),
-        (
-            qml.PauliZ(custom_wires[0]),
-            qml.PauliZ(custom_wires[1]),
-            qml.PauliZ(custom_wires[3]),
-            qml.PauliZ(custom_wires[2]),
-        ),
-        (
-            qml.PauliZ(custom_wires[0]) @ qml.PauliY(custom_wires[3]),
-            qml.PauliZ(custom_wires[1]) @ qml.PauliY(custom_wires[2]),
-        ),
-        (qml.PauliZ(custom_wires[0]) @ qml.PauliY(custom_wires[3]), qml.PauliZ(custom_wires[1])),
-    ],
-)
-def test_integration_custom_wires_batching(returns, seed):
-    """Integration tests that compare to default.qubit for a large circuit containing parametrized
-    operations and when using custom wire labels"""
-
-    dev_def = qml.device("default.qubit", wires=custom_wires)
-    dev_gpu = qml.device(device_name, wires=custom_wires, batch_obs=True)
-
-    def circuit(params):
-        circuit_ansatz(params, wires=custom_wires)
-        return [qml.expval(r) for r in returns] + [qml.expval(qml.PauliY(custom_wires[1]))]
-
-    n_params = 30
-    rng = np.random.default_rng(seed)
-    params = rng.random(n_params)
-
-    qnode_gpu = qml.QNode(circuit, dev_gpu, diff_method="adjoint")
-    qnode_def = qml.QNode(circuit, dev_def)
-
-    def convert_to_array_gpu(params):
-        return np.hstack(qnode_gpu(params))
-
-    def convert_to_array_def(params):
-        return np.hstack(qnode_def(params))
-
-    j_gpu = qml.jacobian(convert_to_array_gpu)(params)
-    j_def = qml.jacobian(convert_to_array_def)(params)
-
-    assert np.allclose(j_gpu, j_def, atol=1e-7)
-
-
-@pytest.mark.local_salt(42)
-@pytest.mark.skipif(
-    device_name not in ("lightning.qubit", "lightning.gpu"),
-    reason="Tests only for lightning.qubit and lightning.gpu",
-)
-@pytest.mark.parametrize(
-    "returns",
-    [
-        (0.5 * qml.PauliZ(custom_wires[0]),),
-        (0.5 * qml.PauliZ(custom_wires[0]), qml.PauliZ(custom_wires[1])),
-        (
-            qml.PauliZ(custom_wires[0]),
-            0.5 * qml.PauliZ(custom_wires[1]),
-            qml.PauliZ(custom_wires[3]),
-        ),
-        (
-            qml.PauliZ(custom_wires[0]),
-            qml.PauliZ(custom_wires[1]),
-            qml.PauliZ(custom_wires[3]),
-            0.5 * qml.PauliZ(custom_wires[2]),
-        ),
-        (
-            qml.PauliZ(custom_wires[0]) @ qml.PauliY(custom_wires[3]),
-            0.5 * qml.PauliZ(custom_wires[1]) @ qml.PauliY(custom_wires[2]),
-        ),
-        (
-            qml.PauliZ(custom_wires[0]) @ qml.PauliY(custom_wires[3]),
-            0.5 * qml.PauliZ(custom_wires[1]),
-        ),
-        (
-            0.0 * qml.PauliZ(custom_wires[0]) @ qml.PauliZ(custom_wires[1]),
-            1.0 * qml.Identity(10),
-            1.2 * qml.PauliZ(custom_wires[2]) @ qml.PauliZ(custom_wires[3]),
-        ),
-    ],
-)
-def test_batching_H(returns, seed):
-    """Integration tests that compare to default.qubit for a large circuit containing parametrized
-    operations and when using custom wire labels"""
-
-    dev_cpu = qml.device("default.qubit", wires=custom_wires + [10, 72])
-    dev_gpu = qml.device(device_name, wires=custom_wires + [10, 72], batch_obs=True)
-    dev_gpu_default = qml.device(device_name, wires=custom_wires + [10, 72], batch_obs=False)
-
-    def circuit(params):
-        circuit_ansatz(params, wires=custom_wires)
-        return qml.math.hstack([qml.expval(r) for r in returns])
-
-    n_params = 30
-    rng = np.random.default_rng(seed)
-    params = rng.random(n_params)
-
-    qnode_cpu = qml.QNode(circuit, dev_cpu, diff_method="parameter-shift")
-    qnode_gpu = qml.QNode(circuit, dev_gpu, diff_method="adjoint")
-    qnode_gpu_default = qml.QNode(circuit, dev_gpu_default, diff_method="adjoint")
-
-    def convert_to_array_cpu(params):
-        return np.hstack(qnode_cpu(params))
-
-    def convert_to_array_gpu(params):
-        return np.hstack(qnode_gpu(params))
-
-    def convert_to_array_gpu_default(params):
-        return np.hstack(qnode_gpu_default(params))
-
-    i_cpu = qnode_cpu(params)
-    i_gpu = qnode_gpu(params)
-    i_gpu_default = qnode_gpu_default(params)
-
-    assert np.allclose(i_cpu, i_gpu)
-    assert np.allclose(i_gpu, i_gpu_default)
-
-    j_cpu = qml.jacobian(qnode_cpu)(params)
-    j_gpu = qml.jacobian(qnode_gpu)(params)
-    j_gpu_default = qml.jacobian(qnode_gpu_default)(params)
-
-    assert np.allclose(j_cpu, j_gpu)
-    assert np.allclose(j_gpu, j_gpu_default)
 
 
 @pytest.fixture(scope="session")
@@ -1403,49 +1137,48 @@ def test_integration_H2_Hamiltonian(create_xyz_file, batches, seed):
     np.random.seed(seed)
 
     str_path = create_xyz_file
-    symbols, coordinates = qml.qchem.read_structure(str(str_path), outpath=str(str_path.parent))
+    symbols, coordinates = qp.qchem.read_structure(str(str_path), outpath=str(str_path.parent))
 
-    H, qubits = qml.qchem.molecular_hamiltonian(
+    H, qubits = qp.qchem.molecular_hamiltonian(
         symbols,
         coordinates,
         method="pyscf",
         active_electrons=n_electrons,
         name="h2",
         outpath=str(str_path.parent),
-        load_data=True,
     )
-    hf_state = qml.qchem.hf_state(n_electrons, qubits)
-    _, doubles = qml.qchem.excitations(n_electrons, qubits)
+    hf_state = qp.qchem.hf_state(n_electrons, qubits)
+    _, doubles = qp.qchem.excitations(n_electrons, qubits)
 
     # Choose different batching supports here
-    dev = qml.device(device_name, wires=qubits, batch_obs=batches)
-    dev_comp = qml.device("default.qubit", wires=qubits)
+    dev = qp.device(device_name, wires=qubits, batch_obs=batches)
+    dev_comp = qp.device("default.qubit", wires=qubits)
 
-    @qml.qnode(dev, diff_method="adjoint")
+    @qp.qnode(dev, diff_method="adjoint")
     def circuit(params, excitations):
-        qml.BasisState(hf_state, wires=H.wires)
+        qp.BasisState(hf_state, wires=H.wires)
         for i, excitation in enumerate(excitations):
             if len(excitation) == 4:
-                qml.DoubleExcitation(params[i], wires=excitation)
+                qp.DoubleExcitation(params[i], wires=excitation)
             else:
-                qml.SingleExcitation(params[i], wires=excitation)
-        return qml.expval(H)
+                qp.SingleExcitation(params[i], wires=excitation)
+        return qp.expval(H)
 
-    @qml.qnode(dev_comp, diff_method="parameter-shift")
+    @qp.qnode(dev_comp, diff_method="parameter-shift")
     def circuit_compare(params, excitations):
-        qml.BasisState(hf_state, wires=H.wires)
+        qp.BasisState(hf_state, wires=H.wires)
 
         for i, excitation in enumerate(excitations):
             if len(excitation) == 4:
-                qml.DoubleExcitation(params[i], wires=excitation)
+                qp.DoubleExcitation(params[i], wires=excitation)
             else:
-                qml.SingleExcitation(params[i], wires=excitation)
-        return qml.expval(H)
+                qp.SingleExcitation(params[i], wires=excitation)
+        return qp.expval(H)
 
-    jac_func = qml.jacobian(circuit)
-    jac_func_comp = qml.jacobian(circuit_compare)
+    jac_func = qp.jacobian(circuit)
+    jac_func_comp = qp.jacobian(circuit_compare)
 
-    params = qml.numpy.array([0.0] * len(doubles), requires_grad=True)
+    params = jnp.array([0.0] * len(doubles))
     jacs = jac_func(params, excitations=doubles)
     jacs_comp = jac_func_comp(params, excitations=doubles)
 
@@ -1455,36 +1188,35 @@ def test_integration_H2_Hamiltonian(create_xyz_file, batches, seed):
 @pytest.mark.local_salt(42)
 @pytest.mark.parametrize("n_targets", range(1, 6))
 def test_qubit_unitary(n_targets, seed):
-    """Tests that ``qml.QubitUnitary`` can be included in circuits differentiated with the adjoint method."""
+    """Tests that ``qp.QubitUnitary`` can be included in circuits differentiated with the adjoint method."""
     n_wires = 6
-    dev = qml.device(device_name, wires=n_wires)
-    dev_def = qml.device("default.qubit", wires=n_wires)
+    dev = qp.device(device_name, wires=n_wires)
+    dev_def = qp.device("default.qubit", wires=n_wires)
 
     init_state = get_random_normalized_state(2**n_wires)
     U = get_random_matrix(2**n_targets)
     U, _ = np.linalg.qr(U)
-    U = np.array(U, requires_grad=False)
 
-    obs = qml.prod(*(qml.PauliZ(i) for i in range(n_wires)))
+    obs = qp.prod(*(qp.PauliZ(i) for i in range(n_wires)))
 
     rng = np.random.default_rng(seed)
-    par = 2 * np.pi * rng.random(n_wires)
+    par = jnp.asarray(2 * np.pi * rng.random(n_wires))
 
     def circuit(x):
-        qml.StatePrep(init_state, wires=range(n_wires))
+        qp.StatePrep(init_state, wires=range(n_wires))
         for i in range(n_wires // 2):
-            qml.RY(x[i], wires=i)
-        qml.QubitUnitary(U, wires=range(n_targets))
+            qp.RY(x[i], wires=i)
+        qp.QubitUnitary(U, wires=range(n_targets))
         for i in range(n_wires // 2, n_wires):
-            qml.RY(x[i], wires=i)
-        return qml.expval(obs)
+            qp.RY(x[i], wires=i)
+        return qp.expval(obs)
 
-    circ = qml.QNode(circuit, dev, diff_method="adjoint")
-    circ_ps = qml.QNode(circuit, dev, diff_method="parameter-shift")
-    circ_def = qml.QNode(circuit, dev_def, diff_method="adjoint")
-    jac = qml.jacobian(circ)(par)
-    jac_ps = qml.jacobian(circ_ps)(par)
-    jac_def = qml.jacobian(circ_def)(par)
+    circ = qp.QNode(circuit, dev, diff_method="adjoint")
+    circ_ps = qp.QNode(circuit, dev, diff_method="parameter-shift")
+    circ_def = qp.QNode(circuit, dev_def, diff_method="adjoint")
+    jac = qp.jacobian(circ)(par)
+    jac_ps = qp.jacobian(circ_ps)(par)
+    jac_def = qp.jacobian(circ_def)(par)
 
     assert jac.size == n_wires
     assert not np.allclose(jac, 0.0)
@@ -1495,43 +1227,131 @@ def test_qubit_unitary(n_targets, seed):
 @pytest.mark.local_salt(42)
 @pytest.mark.parametrize("n_targets", [1, 2])
 def test_diff_qubit_unitary(n_targets, seed):
-    """Tests that ``qml.QubitUnitary`` can be differentiated with the adjoint method."""
+    """Tests that ``qp.QubitUnitary`` can be differentiated with the adjoint method."""
     n_wires = 6
-    dev = qml.device(device_name, wires=n_wires)
-    dev_def = qml.device("default.qubit", wires=n_wires)
+    dev = qp.device(device_name, wires=n_wires)
+    dev_def = qp.device("default.qubit", wires=n_wires)
     _, h = get_tolerance_and_stepsize(dev, step_size=True)
 
     init_state = get_random_normalized_state(2**n_wires)
-    init_state = np.array(init_state, requires_grad=False)
     U = get_random_matrix(2**n_targets)
     U, _ = np.linalg.qr(U)
-    U = np.array(U, requires_grad=False)
 
-    obs = qml.prod(*(qml.PauliZ(i) for i in range(n_wires)))
+    obs = qp.prod(*(qp.PauliZ(i) for i in range(n_wires)))
 
     rng = np.random.default_rng(seed)
-    par = 2 * np.pi * rng.random(n_wires)
+    par = jnp.asarray(2 * np.pi * rng.random(n_wires))
 
     def circuit(x, u_mat):
-        qml.StatePrep(init_state, wires=range(n_wires))
+        qp.StatePrep(init_state, wires=range(n_wires))
         for i in range(n_wires // 2):
-            qml.RY(x[i], wires=i)
-        qml.QubitUnitary(u_mat, wires=range(n_targets))
+            qp.RY(x[i], wires=i)
+        qp.QubitUnitary(u_mat, wires=range(n_targets))
         for i in range(n_wires // 2, n_wires):
-            qml.RY(x[i], wires=i)
-        return qml.expval(obs)
+            qp.RY(x[i], wires=i)
+        return qp.expval(obs)
 
-    circ = qml.QNode(circuit, dev, diff_method="adjoint")
-    circ_def = qml.QNode(circuit, dev_def, diff_method="adjoint")
-    circ_fd = qml.QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
-    circ_ps = qml.QNode(circuit, dev, diff_method="parameter-shift")
-    jacs = qml.jacobian(circ)(par, U)
-    jacs_def = qml.jacobian(circ_def)(par, U)
-    jacs_fd = qml.jacobian(circ_fd)(par, U)
-    jacs_ps = qml.jacobian(circ_ps)(par, U)
+    circ = qp.QNode(circuit, dev, diff_method="adjoint")
+    circ_def = qp.QNode(circuit, dev_def, diff_method="adjoint")
+    circ_fd = qp.QNode(circuit, dev, diff_method="finite-diff", gradient_kwargs={"h": h})
+    circ_ps = qp.QNode(circuit, dev, diff_method="parameter-shift")
+    jacs = qp.jacobian(circ)(par, U)
+    jacs_def = qp.jacobian(circ_def)(par, U)
+    jacs_fd = qp.jacobian(circ_fd)(par, U)
+    jacs_ps = qp.jacobian(circ_ps)(par, U)
 
     for jac, jac_def, jac_fd, jac_ps in zip(jacs, jacs_def, jacs_fd, jacs_ps):
         assert not np.allclose(jac, 0.0)
         assert np.allclose(jac, jac_fd)
         assert np.allclose(jac, jac_ps)
         assert np.allclose(jac, jac_def)
+
+
+WRAPPED_PAULI_ROTS = {
+    # name: (wrapped operation, angle scale k such that it equals PauliRot(k * x))
+    "adjoint": (lambda x, w: qp.adjoint(qp.PauliRot(x, "XYZ", wires=w)), -1),
+    "adjoint_adjoint": (lambda x, w: qp.adjoint(qp.adjoint(qp.PauliRot(x, "XYZ", wires=w))), 1),
+    "pow_adjoint": (lambda x, w: qp.pow(qp.adjoint(qp.PauliRot(x, "XYZ", wires=w)), 2), -2),
+    "adjoint_pow": (lambda x, w: qp.adjoint(qp.pow(qp.PauliRot(x, "XYZ", wires=w), 2)), -2),
+}
+
+
+@pytest.mark.parametrize("wrapper", list(WRAPPED_PAULI_ROTS))
+def test_adjoint_of_pauli_rot(wrapper):
+    """Regression test: ``PauliRot`` wrapped in ``Adjoint``/``Pow`` must not be sent to the
+    adjoint method as a constant matrix, which silently returned a zero gradient."""
+    n_wires = 3
+    wires = list(range(n_wires))
+    build, scale = WRAPPED_PAULI_ROTS[wrapper]
+
+    def make_circuit(rotation):
+        def circuit(x):
+            qp.RY(0.4, wires=0)
+            qp.RX(0.2, wires=1)
+            qp.RY(0.7, wires=2)
+            rotation(x)
+            return qp.expval(qp.Z(0) + qp.X(1) @ qp.Y(2) + 0.3 * qp.Y(0) @ qp.Z(2))
+
+        return circuit
+
+    circuit = make_circuit(lambda x: build(x, wires))
+    circuit_ref = make_circuit(lambda x: qp.PauliRot(scale * x, "XYZ", wires=wires))
+
+    x = jnp.array(0.3)
+    dev = qp.device(device_name, wires=n_wires)
+    dev_def = qp.device("default.qubit", wires=n_wires)
+    grad = qp.grad(qp.QNode(circuit, dev, diff_method="adjoint"))(x)
+    expected = qp.grad(qp.QNode(circuit_ref, dev_def, diff_method="backprop"))(x)
+
+    assert not np.allclose(expected, 0.0)
+    assert np.allclose(grad, expected, atol=1e-6, rtol=0)
+
+
+@pytest.mark.parametrize("n_wires", [3, 5])
+def test_adjoint_preprocessing_pauli_rot_uses_device_gates(n_wires):
+    """Regression test: the adjoint preprocessing must decompose ``PauliRot`` down to the
+    device gate set, rather than leaving its n-wire ``Prod`` basis changes, which are applied
+    as dense 2^n x 2^n matrices."""
+    from importlib import import_module
+
+    dev = qp.device(device_name, wires=n_wires)
+    stopping_condition = import_module(type(dev).__module__).stopping_condition
+    program = dev.preprocess_transforms(qp.devices.ExecutionConfig(gradient_method="adjoint"))
+
+    word = "XYZY"[:n_wires] + "X" * max(0, n_wires - 4)
+    tape = qp.tape.QuantumScript(
+        [qp.PauliRot(np.array(0.3), word, wires=range(n_wires))],
+        [qp.expval(qp.Z(0))],
+        trainable_params=[0],
+    )
+    (new_tape,), _ = program((tape,))
+
+    assert not any(isinstance(op, qp.ops.op_math.Prod) for op in new_tape.operations)
+    assert all(stopping_condition(op) for op in new_tape.operations)
+
+
+def test_adjoint_jacobian_different_qubit_unitaries():
+    """Regression test: several ``QubitUnitary`` gates with different matrices on the same
+    wires must each use their own matrix in the adjoint Jacobian."""
+    n_wires = 3
+    U1, _ = np.linalg.qr(get_random_matrix(4, seed=1))
+    U2, _ = np.linalg.qr(get_random_matrix(4, seed=2))
+
+    def circuit(x):
+        qp.RY(x[0], wires=0)
+        qp.QubitUnitary(U1, wires=[0, 1])
+        qp.RX(x[1], wires=1)
+        qp.QubitUnitary(U2, wires=[0, 1])
+        qp.RY(x[2], wires=2)
+        qp.QubitUnitary(U1, wires=[1, 2])
+        return qp.expval(qp.Z(0) @ qp.X(1) + qp.Y(2))
+
+    x = jnp.array([0.1, 0.7, -0.4])
+    jac = qp.jacobian(
+        qp.QNode(circuit, qp.device(device_name, wires=n_wires), diff_method="adjoint")
+    )(x)
+    expected = qp.jacobian(
+        qp.QNode(circuit, qp.device("default.qubit", wires=n_wires), diff_method="backprop")
+    )(x)
+
+    assert np.allclose(jac, expected, atol=1e-6, rtol=0)

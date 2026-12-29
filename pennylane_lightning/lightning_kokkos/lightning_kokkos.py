@@ -23,27 +23,27 @@ from typing import List, Optional, Union
 from warnings import warn
 
 import numpy as np
-import pennylane as qml
+import pennylane2 as qp
 from numpy.random import BitGenerator, Generator, SeedSequence
 from numpy.typing import ArrayLike
-from pennylane.devices import ExecutionConfig
-from pennylane.devices.capabilities import OperatorProperties
-from pennylane.devices.modifiers import simulator_tracking, single_tape_support
-from pennylane.devices.preprocess import (
+from pennylane2.devices import ExecutionConfig
+from pennylane2.devices.capabilities import OperatorProperties
+from pennylane2.devices.modifiers import simulator_tracking, single_tape_support
+from pennylane2.devices.preprocess import (
     decompose,
     device_resolve_dynamic_wires,
     validate_device_wires,
     validate_measurements,
     validate_observables,
 )
-from pennylane.exceptions import DeviceError
-from pennylane.operation import Operator
-from pennylane.ops import MidMeasure
-from pennylane.transforms import defer_measurements, dynamic_one_shot
+from pennylane2.exceptions import DeviceError
+from pennylane2.operation import Operator
+from pennylane2.ops import MidMeasure
+from pennylane2.transforms import defer_measurements, dynamic_one_shot
 
 from pennylane_lightning.lightning_base.lightning_base import (
     LightningBase,
-    QuantumTape_or_Batch,
+    QuantumScript_or_Batch,
     Result_or_ResultBatch,
     adjoint_transforms,
     resolve_mcm_method,
@@ -79,8 +79,8 @@ _to_matrix_ops = {
 def stopping_condition(op: Operator, allow_mcms: bool = True) -> bool:
     """A function that determines whether or not an operation is supported by ``lightning.kokkos``."""
 
-    if isinstance(op, qml.PauliRot):
-        word = op._hyperparameters["pauli_word"]  # pylint: disable=protected-access
+    if isinstance(op, qp.PauliRot):
+        word = op.pauli_word
         # decomposes to IsingXX, etc. for n <= 2
         return reduce(lambda x, y: x + (y != "I"), word, 0) > 2
 
@@ -121,6 +121,14 @@ class LightningKokkos(LightningBase):
         mpi  (bool): Use MPI to distribute statevector across multiple processes.
         kokkos_args (InitializationSettings): binding for Kokkos::InitializationSettings
             (threading parameters).
+        comm_buffer_ratio (int): For ``mpi=True`` only. Sets the size of *each* MPI
+            communication buffer to
+            ``per_buffer = max(1, 2**(local_qubits - 1) // comm_buffer_ratio)``
+            complex elements, where ``local_qubits = total_qubits - log2(num_processes)``.
+            Two buffers (send and recv) are allocated per process. Larger values use less memory and
+            split each inter-process transfer into more chunks. The buffer size is not
+            capped; each MPI transfer is internally chunked to stay within the 32-bit MPI
+            count limit. Defaults to 1.
     """
 
     # General device options
@@ -141,7 +149,7 @@ class LightningKokkos(LightningBase):
     _to_matrix_ops = (
         _to_matrix_ops
         if "QubitUnitary"
-        in qml.devices.capabilities.load_toml_file(config_filepath)["operators"]["gates"]
+        in qp.devices.capabilities.load_toml_file(config_filepath)["operators"]["gates"]
         else None
     )
 
@@ -156,6 +164,7 @@ class LightningKokkos(LightningBase):
         # Kokkos arguments
         mpi: bool = False,
         kokkos_args=None,
+        comm_buffer_ratio: int = None,
     ):
         if not self._CPP_BINARY_AVAILABLE:
             raise ImportError(
@@ -176,6 +185,11 @@ class LightningKokkos(LightningBase):
         self._set_lightning_classes()
 
         self._mpi = mpi
+        if comm_buffer_ratio is not None:
+            if not mpi:
+                raise DeviceError("comm_buffer_ratio requires mpi=True")
+            if not isinstance(comm_buffer_ratio, int) or comm_buffer_ratio < 1:
+                raise DeviceError("comm_buffer_ratio must be a positive integer (>= 1)")
         if mpi:
             if wires is None:
                 raise DeviceError("Lightning-Kokkos-MPI does not support dynamic wires allocation.")
@@ -185,6 +199,7 @@ class LightningKokkos(LightningBase):
                 kokkos_args=kokkos_args,
                 mpi=True,
                 rng=self._rng,
+                comm_buffer_ratio=comm_buffer_ratio,
             )
         else:
             self._statevector = None
@@ -202,7 +217,7 @@ class LightningKokkos(LightningBase):
         self.LightningAdjointJacobian = LightningKokkosAdjointJacobian
 
     def setup_execution_config(
-        self, config: ExecutionConfig | None = None, circuit: qml.tape.QuantumScript | None = None
+        self, config: ExecutionConfig | None = None, circuit: qp.tape.QuantumScript | None = None
     ) -> ExecutionConfig:
         """
         Update the execution config with choices for how the device should be used and the device options.
@@ -247,7 +262,7 @@ class LightningKokkos(LightningBase):
 
     def preprocess_transforms(
         self, execution_config: ExecutionConfig | None = None
-    ) -> qml.CompilePipeline:
+    ) -> qp.CompilePipeline:
         """This function defines the device transform program to be applied and an updated device configuration.
 
         Args:
@@ -255,7 +270,7 @@ class LightningKokkos(LightningBase):
                 parameters needed to fully describe the execution.
 
         Returns:
-            qml.CompilePipeline, ExecutionConfig: A transform program that when called returns :class:`~.QuantumTape`'s that the
+            qp.CompilePipeline, ExecutionConfig: A transform program that when called returns :class:`~.QuantumScript`'s that the
             device can natively execute as well as a postprocessing function to be called after execution, and a configuration
             with unset specifications filled in.
 
@@ -270,7 +285,7 @@ class LightningKokkos(LightningBase):
             execution_config = ExecutionConfig()
 
         exec_config = execution_config
-        pipeline = qml.CompilePipeline()
+        pipeline = qp.CompilePipeline()
 
         gate_set = self.capabilities.gate_set()
         allow_mcms = False
@@ -280,11 +295,11 @@ class LightningKokkos(LightningBase):
             allow_mcms = True
             _stopping_condition = allow_mcms_stopping_condition
 
-        if qml.capture.enabled():
+        if qp.capture.enabled():
             if exec_config.mcm_config.mcm_method == "deferred":
-                pipeline.add_transform(qml.defer_measurements, num_wires=len(self.wires))
+                pipeline.add_transform(qp.defer_measurements, num_wires=len(self.wires))
             pipeline.add_transform(
-                qml.transforms.decompose,
+                qp.transforms.decompose,
                 gate_set=gate_set,
                 stopping_condition=_stopping_condition,
             )
@@ -318,23 +333,27 @@ class LightningKokkos(LightningBase):
                 dynamic_one_shot, postselect_mode=exec_config.mcm_config.postselect_mode
             )
 
-        pipeline.add_transform(qml.transforms.broadcast_expand)
+        pipeline.add_transform(qp.transforms.broadcast_expand)
 
         if exec_config.gradient_method == "adjoint":
-            pipeline += adjoint_transforms(self, allow_mcms)
+            # Decompose to the device gate set, so that e.g. the n-wire ``Prod`` basis changes
+            # from the ``PauliRot`` decomposition are not applied as dense 2^n x 2^n matrices.
+            pipeline += adjoint_transforms(
+                self, allow_mcms, device_stopping_condition=_stopping_condition
+            )
 
         return pipeline
 
     # pylint: disable=unused-argument
     def execute(
         self,
-        circuits: QuantumTape_or_Batch,
+        circuits: QuantumScript_or_Batch,
         execution_config: ExecutionConfig | None = None,
     ) -> Result_or_ResultBatch:
         """Execute a circuit or a batch of circuits and turn it into results.
 
         Args:
-            circuits (Union[QuantumTape, Sequence[QuantumTape]]): the quantum circuits to be executed
+            circuits (Union[QuantumScript, Sequence[QuantumScript]]): the quantum circuits to be executed
             execution_config (ExecutionConfig): a datastructure with additional information required for execution
 
         Returns:
@@ -345,7 +364,7 @@ class LightningKokkos(LightningBase):
         results = []
         for circuit in circuits:
             if self._wire_map is not None:
-                [circuit], _ = qml.map_wires(circuit, self._wire_map)
+                [circuit], _ = qp.map_wires(circuit, self._wire_map)
             results.append(
                 self.simulate(
                     self.dynamic_wires_from_circuit(circuit),
@@ -360,7 +379,7 @@ class LightningKokkos(LightningBase):
     def supports_derivatives(
         self,
         execution_config: ExecutionConfig | None = None,
-        circuit: Optional[qml.tape.QuantumTape] = None,
+        circuit: Optional[qp.tape.QuantumScript] = None,
     ) -> bool:
         """Check whether or not derivatives are available for a given configuration and circuit.
 
@@ -368,7 +387,7 @@ class LightningKokkos(LightningBase):
 
         Args:
             execution_config (ExecutionConfig): The configuration of the desired derivative calculation
-            circuit (QuantumTape): An optional circuit to check derivatives support for.
+            circuit (QuantumScript): An optional circuit to check derivatives support for.
 
         Returns:
             Bool: Whether or not a derivative can be calculated provided the given information

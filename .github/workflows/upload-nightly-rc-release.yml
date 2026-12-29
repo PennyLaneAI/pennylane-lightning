@@ -6,10 +6,16 @@ on:
       - cron: "30 7 * * 1-5"
   workflow_dispatch:
 
+permissions:
+  contents: write
+  id-token: write 
+
 jobs:
   setup-rc:
     name: Setup the release
-    runs-on: ubuntu-24.04
+    runs-on:  
+      group: 'PennyLaneAI-Static-IP-Runners'
+      labels: ['pl-2-core-gh-runner']   
     outputs:
       rc_branch: ${{ steps.check_rc.outputs.rc_branch }}
       branch_exists: ${{ steps.check_rc.outputs.branch_exists }}
@@ -17,13 +23,13 @@ jobs:
     - name: Checkout Lightning repo
       uses: actions/checkout@v4
       with:
-        ref: master
+        ref: main
 
     # Sets up Python environment
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        python-version: "3.12"
         
     # Ensure setuptools is up-to-date for pyproject.toml processing
     - name: Install latest setuptools 
@@ -33,11 +39,23 @@ jobs:
 
     - name: Check for rc branch
       id: check_rc
+      env:
+        # Optional override, e.g. for a final release that reuses the branch of an earlier pre-release
+        RC_BRANCH: ${{ vars.LIGHTNING_RC_BRANCH }}
       run: |
-        VERSION=$(python setup.py --version)
-        IFS=. read MAJ MIN PAT <<< "${VERSION%-dev[0-9]*}"
-        RC_BRANCH="v${MAJ}.$((MIN-1)).${PAT}_rc"
-        if git ls-remote --exit-code origin "refs/heads/$RC_BRANCH"; then
+        if [ -z "$RC_BRANCH" ]; then
+          # Newest vX.Y.Z_rc branch, until the release script creates vX.Y.Z_release or vX.Y.Z is tagged.
+          # Pre-release tags are not checked, since vX.Y.ZbN tags may exist without an RC branch.
+          RC_BRANCH=$(git ls-remote --heads origin 'refs/heads/v*_rc' \
+            | sed 's|.*refs/heads/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+_rc$' \
+            | sort -V | tail -n 1 || true)
+          if [ -n "$RC_BRANCH" ] && { git ls-remote --exit-code --heads origin "refs/heads/${RC_BRANCH%_rc}_release" > /dev/null \
+              || git ls-remote --exit-code --tags origin "refs/tags/${RC_BRANCH%_rc}" > /dev/null; }; then
+            echo "${RC_BRANCH} is already released, skipping"
+            RC_BRANCH=""
+          fi
+        fi
+        if [ -n "$RC_BRANCH" ] && git ls-remote --exit-code origin "refs/heads/$RC_BRANCH"; then
           echo "branch_exists=true" >> $GITHUB_OUTPUT
           echo "rc_branch=$RC_BRANCH" >> $GITHUB_OUTPUT
           echo "Found rc branch: $RC_BRANCH"
@@ -69,6 +87,7 @@ jobs:
     uses: ./.github/workflows/wheel_linux_aarch64_cuda.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
   build-linux-x86_64:
     needs: setup-rc
@@ -76,6 +95,7 @@ jobs:
     uses: ./.github/workflows/wheel_linux_x86_64.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
   build-linux-x86_64-cuda:
     needs: setup-rc
@@ -83,6 +103,7 @@ jobs:
     uses: ./.github/workflows/wheel_linux_x86_64_cuda.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
   build-linux-aarch64:
     needs: setup-rc
@@ -90,6 +111,7 @@ jobs:
     uses: ./.github/workflows/wheel_linux_aarch64.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
   build-macos-arm64:
     needs: setup-rc
@@ -97,6 +119,7 @@ jobs:
     uses: ./.github/workflows/wheel_macos_arm64.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
   build-windows-x86_64:
     needs: setup-rc
@@ -104,6 +127,7 @@ jobs:
     uses: ./.github/workflows/wheel_win_x86_64.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
   build-linux-x86_64_rocm:
     needs: setup-rc
@@ -111,6 +135,7 @@ jobs:
     uses: ./.github/workflows/wheel_linux_x86_64_rocm.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
   
   build-noarch:
     needs: setup-rc
@@ -118,17 +143,48 @@ jobs:
     uses: ./.github/workflows/wheel_noarch.yml
     with:
       branch: ${{ needs.setup-rc.outputs.rc_branch }}
+      skip_upload: true
 
-  trigger-catalyst-rc:
+  upload-to-testpypi:
     needs: [build-linux-aarch64-cuda, build-linux-x86_64, build-linux-x86_64-cuda, build-linux-aarch64, build-macos-arm64, build-windows-x86_64, build-linux-x86_64_rocm, build-noarch]
-    name: Trigger Catalyst RC workflow
+    if: ${{ always() && !cancelled() && contains(needs.*.result, 'success') }}
+    name: Upload RC wheels to TestPyPI
     runs-on: ubuntu-24.04
+    environment: testpypi
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download all wheel artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-wheels-*"
+          path: dist/
+          merge-multiple: true
+
+      - name: List downloaded wheels
+        run: |
+          echo "=== All wheels ==="
+          find dist/ -name "*.whl" | sort
+
+      - name: Upload to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          attestations: false
+          skip-existing: true
+      
+  trigger-catalyst-rc:
+    needs: [setup-rc, upload-to-testpypi]
+    if: ${{ always() && !cancelled() && needs.setup-rc.result == 'success' && needs.setup-rc.outputs.branch_exists == 'true' }}
+    name: Trigger Catalyst RC workflow
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     
     steps:
       - name: Checkout Lightning repo
         uses: actions/checkout@v4
         with:
-          ref: master
+          ref: main
 
       - name: Trigger Catalyst RC workflow
         env:

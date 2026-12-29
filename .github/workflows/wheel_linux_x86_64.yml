@@ -1,7 +1,7 @@
 name: Wheel::Linux::x86_64
 
 # **What it does**: Builds python wheels for Linux (ubuntu-24.04) architecture x86_64 and store it as artifacts.
-#                   Python versions: 3.11, 3.12, 3.13, 3.14.
+#                   Python versions: 3.12, 3.13, 3.14.
 # **Why we have it**: To build wheels for pennylane-lightning installation.
 # **Who does it impact**: Wheels to be uploaded to PyPI.
 
@@ -17,30 +17,36 @@ on:
       - ready_for_review
   push:
     branches:
-      - master
-  release:
-    types: [published]
+      - main
   workflow_dispatch:
   workflow_call:
     inputs:
       branch:
         required: false
-        type: string  
+        type: string
+      skip_upload:
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: wheel_linux_x86_64-${{ github.ref }}
+  group: wheel_linux_x86_64-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   set_wheel_build_matrix:
     if: |
       github.event_name != 'pull_request' ||
-      (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:build_wheels')) 
+      (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:build_wheels'))
     name: "Set wheel build matrix"
     uses: ./.github/workflows/set_wheel_build_matrix.yml
     with:
       event_name: ${{ github.event_name }}
       workflow_name: wheel_linux_x86_64
+      branch: ${{ inputs.branch }}
 
   build_dependencies:
     needs: [set_wheel_build_matrix]
@@ -71,8 +77,9 @@ jobs:
       - name: Install dependencies (AlmaLinux)
         if: ${{ (matrix.container_img == 'quay.io/pypa/manylinux_2_28_x86_64') && (steps.kokkos-cache.outputs.cache-hit != 'true') }}
         run: |
-          dnf update -y && dnf install -y cmake ninja-build
-          echo "COMPILER=g++" >> $GITHUB_ENV
+          dnf update -y && dnf install -y cmake ninja-build gcc-toolset-${GCC_VERSION}
+          source /opt/rh/gcc-toolset-${GCC_VERSION}/enable -y
+          echo "COMPILER=$(which g++)" >> $GITHUB_ENV
 
       - name: Clone Kokkos libs
         if: steps.kokkos-cache.outputs.cache-hit != 'true'
@@ -104,13 +111,13 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        pl_backend: ["lightning_kokkos", "lightning_qubit"]
+        pl_backend: ["lightning_kokkos", "lightning_qubit", "lightning_cliffish"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version) }}
         exec_model: ${{ fromJson(needs.set_wheel_build_matrix.outputs.exec_model) }}
         kokkos_version: ${{ fromJson(needs.set_wheel_build_matrix.outputs.kokkos_version) }}
         container_img: ["quay.io/pypa/manylinux_2_28_x86_64"]
     timeout-minutes: 30
-    name: Linux::${{ matrix.arch }} - ${{ matrix.pl_backend }} (Python ${{ fromJson('{ "cp311-*":"3.11","cp312-*":"3.12", "cp313-*":"3.13", "cp314-*":"3.14" }')[matrix.cibw_build] }})
+    name: Linux::${{ matrix.arch }} - ${{ matrix.pl_backend }} (Python ${{ fromJson('{ "cp312-*":"3.12", "cp313-*":"3.13", "cp314-*":"3.14" }')[matrix.cibw_build] }})
     runs-on: blacksmith-4vcpu-ubuntu-2404
     container:
       image: ${{ matrix.container_img }}
@@ -126,8 +133,8 @@ jobs:
 
       - name: Checkout PennyLane-Lightning
         uses: actions/checkout@v4
-        with:        
-          ref: ${{ inputs.branch || github.ref }}         
+        with:
+          ref: ${{ inputs.branch || github.ref }}
 
       - name: Copy cached libraries
         if: steps.kokkos-cache.outputs.cache-hit == 'true'
@@ -141,7 +148,7 @@ jobs:
           dnf update -y && dnf install -y podman
 
       - name: Install dependencies
-        run: python3.12 -m pip install cibuildwheel~=3.1.4 tomlkit
+        run: python3.12 -m pip install cibuildwheel~=4.3.5 tomlkit
 
       - name: Configure pyproject.toml file
         run: PL_BACKEND="${{ matrix.pl_backend }}" python3.12 scripts/configure_pyproject_toml.py
@@ -165,25 +172,32 @@ jobs:
             source /opt/rh/gcc-toolset-13/enable -y
             PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
+          CIBW_TEST_ENVIRONMENT: >-
+            PIP_EXTRA_INDEX_URL=https://test.pypi.org/simple/
+            PIP_GROUP="${{ needs.set_wheel_build_matrix.outputs.group }}"
+
           CIBW_ENVIRONMENT: |
-            PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
-            CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release"
-            if ${{ matrix.pl_backend == 'lightning_qubit'}}
-            then
-              CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON"
-            fi
+            PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH" CMAKE_ARGS="${{ matrix.pl_backend == 'lightning_qubit' && '-DCMAKE_BUILD_TYPE=Release -DLQ_ENABLE_KERNEL_OMP=ON' || '-DCMAKE_BUILD_TYPE=Release' }}"
 
           CIBW_BEFORE_TEST: |
+            # Let cibuildwheel resolve the group with the built wheel, not with the test tools.
+            unset PIP_GROUP
             python -m pip install --group tests
-            if ${{ matrix.pl_backend == 'lightning_kokkos'}}
+            if ${{ matrix.pl_backend != 'lightning_qubit'}}
             then
               PL_BACKEND="lightning_qubit" python scripts/configure_pyproject_toml.py
-              SKIP_COMPILATION=True python -m pip install . -vv
+              SKIP_COMPILATION=True python -m pip install --no-deps . -vv
             fi
 
           CIBW_TEST_COMMAND: |
             DEVICENAME=`echo ${{ matrix.pl_backend }} | sed "s/_/./g"`
-            pl-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+            if ${{ matrix.pl_backend == 'lightning_cliffish'}}
+            then
+              # lightning.cliffish runs only under Catalyst: check that the wheel ships its device library
+              python -c "import os, pennylane2 as qp; dev = qp.device('lightning.cliffish', wires=2); assert os.path.isfile(dev.get_c_interface()[1])"
+            else
+              pl2-device-test --device=${DEVICENAME} --skip-ops -x --tb=short
+            fi
 
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
 
@@ -207,19 +221,22 @@ jobs:
           github.event_name == 'release' ||
           github.event_name == 'schedule' ||
           github.event_name == 'workflow_dispatch' ||
-          github.ref == 'refs/heads/master' ||
+          github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
         with:
-          name: ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp311-*":"py311","cp312-*":"py312", "cp313-*":"py313", "cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}.zip
+          name: ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp312-*":"py312", "cp313-*":"py313", "cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}.zip
           path: ./wheelhouse/*.whl
           retention-days: 1
           include-hidden-files: true
 
   upload-pypi:
     needs: [set_wheel_build_matrix, linux-wheels-x86-64]
+    if: ${{ !inputs.skip_upload }}
     strategy:
       matrix:
         arch: [x86_64]
+        # TODO : Add lightning_cliffish back when it is released, currently it is not available on PyPI. Uncomment and remove the line below after merging cliffish-hybdrid branch onto main.
+        # pl_backend: ["lightning_qubit", "lightning_kokkos", "lightning_cliffish"]
         pl_backend: ["lightning_qubit", "lightning_kokkos"]
         cibw_build: ${{ fromJson(needs.set_wheel_build_matrix.outputs.python_version) }}
     runs-on: ubuntu-24.04
@@ -235,20 +252,18 @@ jobs:
 
       - uses: actions/download-artifact@v4
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
-          github.ref == 'refs/heads/master' || 
+          github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
         with:
-          name: ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp311-*":"py311","cp312-*":"py312", "cp313-*":"py313", "cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}.zip
+          name: ${{ runner.os }}-wheels-${{ matrix.pl_backend }}-${{ fromJson('{ "cp312-*":"py312", "cp313-*":"py313", "cp314-*":"py314" }')[matrix.cibw_build] }}-${{ matrix.arch }}.zip
           path: dist
 
       - name: Upload wheels to TestPyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         if: |
-          github.event_name == 'release' ||
           github.event_name == 'schedule' ||
-          github.ref == 'refs/heads/master' || 
+          github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
         with:
           verbose: true

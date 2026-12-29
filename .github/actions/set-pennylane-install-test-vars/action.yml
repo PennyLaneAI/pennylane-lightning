@@ -1,0 +1,41 @@
+name: Set PennyLane install and test variables
+description: Set the PennyLane pip options, dependency group, and device test command for Lightning CI.
+inputs:
+  lightning-version:
+    description: Lightning compatibility target (latest, release or stable).
+    required: false
+  pennylane-version:
+    description: PennyLane compatibility target (latest, release or stable).
+    required: false
+  branch:
+    description: Explicit checkout ref for wheel builds, including nightly RC builds.
+    required: false
+outputs:
+  group:
+    description: Dependency group to install with local Lightning, or empty outside main CI.
+    value: ${{ steps.setup.outputs.group }}
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        LIGHTNING_VERSION: ${{ inputs.lightning-version || 'latest' }}
+        PENNYLANE_VERSION: ${{ inputs.pennylane-version || 'latest' }}
+        TARGET_BRANCH: ${{ inputs.branch || github.base_ref || github.ref_name }}
+      run: |
+        args="--extra-index-url=https://test.pypi.org/simple/"
+        command=pl2-device-test
+        group=""
+        if [[ $LIGHTNING_VERSION == stable ]]; then
+          # Classic Lightning uses PennyLane from PyPI.
+          args=""
+          command=pl-device-test
+        elif [[ $TARGET_BRANCH == main && $GITHUB_REF_TYPE != tag &&
+                $LIGHTNING_VERSION == latest && $PENNYLANE_VERSION == latest ]]; then
+          group=ci-ecosystem
+          args+=" --group $group"
+        fi
+        echo "PENNYLANE2_PIP_ARGS=$args" >> "$GITHUB_ENV"
+        echo "DEVICE_TEST_COMMAND=$command" >> "$GITHUB_ENV"
+        echo "group=$group" >> "$GITHUB_OUTPUT"

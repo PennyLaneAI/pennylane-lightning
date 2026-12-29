@@ -39,7 +39,7 @@ if not has_toml:
         "A TOML parser is required to configure 'pyproject.toml'. "
         f"We support any of the following TOML parsers: {toml_libs} "
         "You can install tomlkit via `pip install tomlkit`, or tomli via `pip install tomli`, "
-        "or use Python 3.11 or above which natively offers the tomllib library."
+        "or use Python 3.12 or above which natively offers the tomllib library."
     )
 
 try:
@@ -78,6 +78,17 @@ class CMakeBuild(build_ext):
             self.verbosity = "--verbose"
 
         super().finalize_options()
+
+    def get_ext_filename(self, fullname):
+        # lightning_cliffish has no Python module: the file setuptools packages and copies
+        # for editable installs is the Catalyst device library itself.
+        if backend == "lightning_cliffish":
+            shared_lib_ext = {"Linux": ".so", "Darwin": ".dylib"}[platform.system()]
+            return os.path.join(
+                *fullname.split(".")[:-1],
+                f"lib{backend}_catalyst{shared_lib_ext}",
+            )
+        return super().get_ext_filename(fullname)
 
     def build_extension(self, ext: CMakeExtension):
         self.build_temp = f"build_{backend}"
@@ -160,7 +171,7 @@ class CMakeBuild(build_ext):
             destination = os.path.join(os.getcwd(), f"build_{backend}")
             shutil.copy(source, destination)
 
-        if backend in ("lightning_kokkos", "lightning_qubit", "lightning_amdgpu"):
+        if backend in ("lightning_kokkos", "lightning_qubit", "lightning_amdgpu", "lightning_cliffish"):
             if platform.system() in ["Linux", "Darwin"]:
                 shared_lib_ext = {"Linux": ".so", "Darwin": ".dylib"}[platform.system()]
                 lib_name = "lightning_kokkos" if backend == "lightning_amdgpu" else backend

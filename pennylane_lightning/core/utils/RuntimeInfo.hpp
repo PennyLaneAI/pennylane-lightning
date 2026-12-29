@@ -41,12 +41,12 @@ class RuntimeInfo {
     struct InternalRuntimeInfo {
         InternalRuntimeInfo();
 
-        std::string vendor{};
-        std::string brand{};
-        std::bitset<BitWidth> f_1_ecx{};
-        std::bitset<BitWidth> f_1_edx{};
-        std::bitset<BitWidth> f_7_ebx{};
-        std::bitset<BitWidth> f_7_ecx{};
+        std::string vendor;
+        std::string brand;
+        std::bitset<BitWidth> f_1_ecx;
+        std::bitset<BitWidth> f_1_edx;
+        std::bitset<BitWidth> f_7_ebx;
+        std::bitset<BitWidth> f_7_ecx;
     };
     /// @endcond
 
@@ -56,17 +56,17 @@ class RuntimeInfo {
     }
 
   public:
-    static inline bool AVX() {
+    static bool AVX() {
         return getInternalRuntimeInfo().f_1_ecx[OffsetIndices::AVX];
     }
-    static inline bool AVX2() {
+    static bool AVX2() {
         return getInternalRuntimeInfo().f_7_ebx[OffsetIndices::AVX2];
     }
-    static inline bool FMA() {
+    static bool FMA() {
         // NOLINTNEXTLINE(readability-magic-numbers)
         return getInternalRuntimeInfo().f_1_ecx[OffsetIndices::FMA];
     }
-    static inline bool AVX512F() {
+    static bool AVX512F() {
         // NOLINTNEXTLINE(readability-magic-numbers)
         return getInternalRuntimeInfo().f_7_ebx[OffsetIndices::AVX512F];
     }

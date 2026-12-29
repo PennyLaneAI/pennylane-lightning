@@ -15,6 +15,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "BasicGateFunctors.hpp"
 #include "BitUtil.hpp"
@@ -25,6 +26,7 @@ namespace {
 using namespace Pennylane::Util;
 using Kokkos::kokkos_swap;
 using Pennylane::Gates::GeneratorOperation;
+using Pennylane::LightningKokkos::Util::RangePolicy;
 } // namespace
 /// @endcond
 
@@ -360,16 +362,15 @@ void applyGenMultiRZ(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
                      std::size_t num_qubits,
                      const std::vector<std::size_t> &wires,
                      [[maybe_unused]] bool inverse = false) {
-    std::size_t wires_parity = static_cast<std::size_t>(0U);
+    auto wires_parity = static_cast<std::size_t>(0U);
     for (std::size_t wire : wires) {
         wires_parity |= Pennylane::Util::exp2(num_qubits - wire - 1);
     }
     Kokkos::parallel_for(
-        Kokkos::RangePolicy<ExecutionSpace>(0,
-                                            Pennylane::Util::exp2(num_qubits)),
+        RangePolicy<ExecutionSpace>(0, Pennylane::Util::exp2(num_qubits)),
         KOKKOS_LAMBDA(std::size_t k) {
             arr_(k) *= static_cast<PrecisionT>(
-                1 - 2 * int(Kokkos::Impl::bit_count(k & wires_parity) % 2));
+                1 - 2 * (Kokkos::popcount(k & wires_parity) % 2));
         });
 }
 
@@ -396,7 +397,7 @@ template <class PrecisionT, class FuncT> class applyNCGenerator1Functor {
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
                              FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t n_wires = wires.size();
         const std::size_t n_contr = controlled_wires.size();
         const std::size_t nw_tot = n_contr + n_wires;
@@ -417,17 +418,17 @@ template <class PrecisionT, class FuncT> class applyNCGenerator1Functor {
             generateBitPatterns(all_wires, num_qubits);
 
         std::size_t k = 0;
-        mask = std::accumulate(
-            controlled_values.rbegin(), controlled_values.rend(),
-            std::size_t{0}, [&k](std::size_t acc, std::size_t value) {
-                return acc | (static_cast<std::size_t>(value) << k++);
-            });
+        mask = std::accumulate(controlled_values.rbegin(),
+                               controlled_values.rend(), std::size_t{0},
+                               [&k](std::size_t acc, std::size_t value) {
+                                   return acc | (value << k++);
+                               });
 
         i0 = indices_[mask << one];
         i1 = indices_[(mask << one) | one];
         indices = vector2view(indices_);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, Pennylane::Util::exp2(num_qubits - controlled_wires.size() -
                                          wires.size())),
             *this);
@@ -531,6 +532,28 @@ void applyNCGenGlobalPhase(
         [[maybe_unused]] const auto i0_ = i0;
         [[maybe_unused]] const auto i1_ = i1;
     };
+    // `applyNCGenerator1Functor` borrows a wire that is not controlled to act
+    // as its single target. When every qubit is a control wire there is no
+    // such wire, so project onto the one basis state that satisfies the
+    // control pattern here instead.
+    if (!controlled_wires.empty() && controlled_wires.size() == num_qubits) {
+        std::size_t index{0U};
+        for (std::size_t i = 0; i < num_qubits; i++) {
+            if (controlled_values[i]) {
+                index |= std::size_t{1U}
+                         << (num_qubits - controlled_wires[i] - 1);
+            }
+        }
+        Kokkos::parallel_for(
+            Kokkos::RangePolicy<ExecutionSpace>(0, exp2(num_qubits)),
+            KOKKOS_LAMBDA(std::size_t k) {
+                if (k != index) {
+                    arr_(k) = Kokkos::complex<PrecisionT>{0.0};
+                }
+            });
+        return;
+    }
+
     std::size_t target{0U};
     if (!controlled_wires.empty()) {
         for (std::size_t i = 0; i < num_qubits; i++) {
@@ -572,7 +595,7 @@ template <class PrecisionT, class FuncT> class applyNCGenerator2Functor {
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
                              FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t n_wires = wires.size();
         const std::size_t n_contr = controlled_wires.size();
         const std::size_t nw_tot = n_contr + n_wires;
@@ -593,18 +616,18 @@ template <class PrecisionT, class FuncT> class applyNCGenerator2Functor {
             generateBitPatterns(all_wires, num_qubits);
 
         std::size_t k = 0;
-        mask = std::accumulate(
-            controlled_values.rbegin(), controlled_values.rend(),
-            std::size_t{0}, [&k](std::size_t acc, std::size_t value) {
-                return acc | (static_cast<std::size_t>(value) << k++);
-            });
+        mask = std::accumulate(controlled_values.rbegin(),
+                               controlled_values.rend(), std::size_t{0},
+                               [&k](std::size_t acc, std::size_t value) {
+                                   return acc | (value << k++);
+                               });
         i00 = indices_[mask << two];
         i01 = indices_[(mask << two) | one];
         i10 = indices_[(mask << two) | two];
         i11 = indices_[(mask << two) | two | one];
         indices = vector2view(indices_);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, Pennylane::Util::exp2(num_qubits - controlled_wires.size() -
                                          wires.size())),
             *this);
@@ -808,7 +831,7 @@ template <class PrecisionT, class FuncT> class applyNCGenerator4Functor {
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
                              FuncT core_function_)
-        : arr(arr_), core_function(core_function_) {
+        : arr(std::move(arr_)), core_function(core_function_) {
         const std::size_t n_wires = wires.size();
         const std::size_t n_contr = controlled_wires.size();
         const std::size_t nw_tot = n_contr + n_wires;
@@ -829,16 +852,16 @@ template <class PrecisionT, class FuncT> class applyNCGenerator4Functor {
             generateBitPatterns(all_wires, num_qubits);
 
         std::size_t k = 0;
-        mask = std::accumulate(
-            controlled_values.rbegin(), controlled_values.rend(),
-            std::size_t{0}, [&k](std::size_t acc, std::size_t value) {
-                return acc | (static_cast<std::size_t>(value) << k++);
-            });
+        mask = std::accumulate(controlled_values.rbegin(),
+                               controlled_values.rend(), std::size_t{0},
+                               [&k](std::size_t acc, std::size_t value) {
+                                   return acc | (value << k++);
+                               });
         i0011 = indices_[(mask << 4U) + 3U];
         i1100 = indices_[(mask << 4U) + 12U];
         indices = vector2view(indices_);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<ExecutionSpace>(
+            RangePolicy<ExecutionSpace>(
                 0, Pennylane::Util::exp2(num_qubits - controlled_wires.size() -
                                          wires.size())),
             *this);
@@ -946,12 +969,11 @@ void applyNCGenMultiRZ(Kokkos::View<Kokkos::complex<PrecisionT> *> arr_,
         });
 
     Kokkos::parallel_for(
-        Kokkos::RangePolicy<ExecutionSpace>(0,
-                                            Pennylane::Util::exp2(num_qubits)),
+        RangePolicy<ExecutionSpace>(0, Pennylane::Util::exp2(num_qubits)),
         KOKKOS_LAMBDA(std::size_t k) {
             if (ctrls_mask == (ctrls_parity & k)) {
                 arr_(k) *= static_cast<PrecisionT>(
-                    1 - 2 * int(Kokkos::Impl::bit_count(k & wires_parity) % 2));
+                    1 - 2 * (Kokkos::popcount(k & wires_parity) % 2));
             } else {
                 arr_(k) = 0.0;
             }

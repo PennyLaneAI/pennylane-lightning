@@ -46,10 +46,10 @@ GENERATE_DEVICE_FACTORY(LightningKokkosSimulator,
  */
 TEST_CASE("LightningKokkosSimulator::constructor", "[constructibility]") {
     SECTION("LightningKokkosSimulator") {
-        REQUIRE(std::is_constructible<LKSimulator>::value);
+        REQUIRE(std::is_constructible_v<LKSimulator>);
     }
     SECTION("LightningKokkosSimulator(string))") {
-        REQUIRE(std::is_constructible<LKSimulator, std::string>::value);
+        REQUIRE(std::is_constructible_v<LKSimulator, std::string>);
     }
 }
 
@@ -87,6 +87,32 @@ TEST_CASE("LightningKokkosSimulator::unit_tests", "[unit tests]") {
             Catch::Matchers::ContainsSubstring(
                 "Cannot stop an already stopped cache manager"));
     }
+}
+
+TEST_CASE("Test Qubit Reuse", "[qubit reuse]") {
+    std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
+    std::vector<intptr_t> Qs = LKsim->AllocateQubits(2);
+    intptr_t Q = LKsim->AllocateQubit();
+
+    LKsim->PauliMeasure("XYZ", {Qs[0], Qs[1], Q});
+    LKsim->PauliMeasure("Z", {Q});
+    LKsim->ReleaseQubit(Q);
+    REQUIRE_NOTHROW(Q = LKsim->AllocateQubit());
+
+    LKsim->PauliMeasure("Z", {Qs[0]});
+    LKsim->ReleaseQubit(Qs[0]);
+    LKsim->PauliMeasure("Z", {Qs[1]});
+    LKsim->ReleaseQubit(Qs[1]);
+    REQUIRE_NOTHROW(Qs = LKsim->AllocateQubits(2));
+
+    LKsim->NamedOperation("PauliX", {}, {Q}, false);
+
+    std::vector<double> probs(2);
+    DataView<double, 1> probs_view(probs);
+    LKsim->PartialProbs(probs_view, {Q});
+
+    CHECK(probs[0] == Approx(0.0).margin(1e-6));
+    CHECK(probs[1] == Approx(1.0).margin(1e-6));
 }
 
 TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
@@ -844,6 +870,55 @@ TEST_CASE("LightningKokkosSimulator::GateSet", "[GateSet]") {
             PLApproxComplex(std::complex<double>{0.96891242, 0}).epsilon(1e-5));
         CHECK(state[1] == PLApproxComplex(std::complex<double>{0, -0.24740396})
                               .epsilon(1e-5));
+    }
+
+    SECTION("Test PauliRot with identity entries") {
+        std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
+        constexpr std::size_t n_qubits = 2;
+        std::vector<intptr_t> Qs_a = LKsim->AllocateQubits(n_qubits);
+
+        LKsim->NamedOperation("PauliRot", {0.5}, {Qs_a[0], Qs_a[1]}, false, {},
+                              {},
+                              /*pauli_string=*/{"YI"});
+        std::vector<std::complex<double>> state_a(1U << n_qubits);
+        DataView<std::complex<double>, 1> view_a(state_a);
+        LKsim->State(view_a);
+
+        LKsim->ReleaseQubits(Qs_a);
+        std::vector<intptr_t> Qs_b = LKsim->AllocateQubits(n_qubits);
+
+        LKsim->NamedOperation("PauliRot", {0.5}, {Qs_b[0]}, false, {}, {},
+                              /*pauli_string=*/{"Y"});
+        std::vector<std::complex<double>> state_b(1U << n_qubits);
+        DataView<std::complex<double>, 1> view_b(state_b);
+        LKsim->State(view_b);
+
+        std::complex<double> overlap{0.0, 0.0};
+        for (std::size_t i = 0; i < state_a.size(); ++i) {
+            overlap += std::conj(state_a[i]) * state_b[i];
+        }
+        CHECK(std::abs(overlap) == Approx(1.0).margin(1e-5));
+    }
+
+    SECTION("Test PauliRot with all identity entries") {
+        std::unique_ptr<LKSimulator> LKsim = std::make_unique<LKSimulator>();
+        constexpr std::size_t n_qubits = 2;
+        std::vector<intptr_t> Qs = LKsim->AllocateQubits(n_qubits);
+
+        LKsim->NamedOperation("PauliRot", {0.5}, {Qs[0], Qs[1]}, false, {}, {},
+                              /*pauli_string=*/{"II"});
+
+        std::vector<std::complex<double>> state(1U << n_qubits);
+        DataView<std::complex<double>, 1> view(state);
+        LKsim->State(view);
+
+        std::vector<std::complex<double>> expected(1U << n_qubits);
+        expected[0] = {1.0, 0.0};
+        std::complex<double> overlap{0.0, 0.0};
+        for (std::size_t i = 0; i < state.size(); ++i) {
+            overlap += std::conj(state[i]) * expected[i];
+        }
+        CHECK(std::abs(overlap) == Approx(1.0).margin(1e-5));
     }
 
     SECTION("Test PauliRot runtime failures") {

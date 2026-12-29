@@ -14,19 +14,24 @@ on:
       - ready_for_review
   push:
     branches:
-      - master
-  release:
-    types: [published]
+      - main
   workflow_dispatch:
   workflow_call:
     inputs:
       branch:
         required: false
         type: string  
+      skip_upload:
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: wheel_noarch-${{ github.ref }}
+  group: wheel_noarch-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   build-pure-python-wheel:
@@ -86,7 +91,7 @@ jobs:
           github.event_name == 'release' || 
           github.event_name == 'schedule' ||
           github.event_name == 'workflow_dispatch' || 
-          github.ref == 'refs/heads/master' ||
+          github.ref == 'refs/heads/main' ||
           steps.rc_build.outputs.match != ''
         with:
           name: pure-python-wheels-${{ matrix.pl_backend }}.zip
@@ -96,10 +101,13 @@ jobs:
 
   upload-pypi:
     needs: build-pure-python-wheel
+    if: ${{ !inputs.skip_upload }}
     strategy:
       matrix:
         pl_backend: ["lightning_qubit"]
     runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
 
     steps:
       - uses: actions-ecosystem/action-regex-match@main
@@ -109,19 +117,13 @@ jobs:
           regex: '^v[0-9]+\.[0-9]+\.[0-9]+[-_]rc$'
 
       - uses: actions/download-artifact@v4
-        if: |
-          github.event_name == 'release' || 
-          steps.rc_build.outputs.match != ''
+        if: steps.rc_build.outputs.match != ''
         with:
           name: pure-python-wheels-${{ matrix.pl_backend }}.zip
           path: dist
 
-      - name: Upload wheels to PyPI
-        if: |
-          github.event_name == 'release' || 
-          steps.rc_build.outputs.match != ''
+      - name: Upload wheels to TestPyPI
+        if: steps.rc_build.outputs.match != ''
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          user: __token__
-          password: ${{ secrets.TEST_PYPI_API_TOKEN }}
           repository-url: https://test.pypi.org/legacy/

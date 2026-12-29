@@ -20,6 +20,8 @@
 #include <complex>
 #include <cstddef>
 #include <cstdlib>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -62,7 +64,10 @@ namespace Pennylane::LightningKokkos {
  *
  * @tparam fp_t Floating-point precision type.
  */
+// Copy assignment is implicitly deleted (mutex and unique_ptr members) and
+// moves fall back to the copy constructor.
 template <class fp_t = double>
+// NOLINTNEXTLINE(*-special-member-functions)
 class StateVectorKokkos final
     : public StateVectorBase<fp_t, StateVectorKokkos<fp_t>> {
   private:
@@ -98,17 +103,18 @@ class StateVectorKokkos final
     using ScratchViewSizeT =
         Kokkos::View<std::size_t *, KokkosExecSpace::scratch_memory_space,
                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
-    using TeamPolicy = Kokkos::TeamPolicy<>;
+    using TeamPolicy = Util::TeamPolicy<>;
     using MemoryStorageT = Pennylane::Util::MemoryStorageLocation::Undefined;
 
     StateVectorKokkos() = delete;
-    StateVectorKokkos(std::size_t num_qubits,
-                      const Kokkos::InitializationSettings &kokkos_args = {})
+    explicit StateVectorKokkos(
+        std::size_t num_qubits,
+        const Kokkos::InitializationSettings &kokkos_args = {})
         : BaseType{num_qubits} {
         num_qubits_ = num_qubits;
 
         {
-            const std::lock_guard<std::mutex> lock(init_mutex_);
+            const std::scoped_lock lock(init_mutex_);
             if (!Kokkos::is_initialized()) {
                 Kokkos::initialize(kokkos_args);
             }
@@ -138,7 +144,8 @@ class StateVectorKokkos final
         KokkosVector sv_view =
             getView(); // circumvent error capturing this with KOKKOS_LAMBDA
         Kokkos::parallel_for(
-            sv_view.size(), KOKKOS_LAMBDA(std::size_t i) {
+            RangePolicy<KokkosExecSpace>(0, sv_view.size()),
+            KOKKOS_LAMBDA(std::size_t i) {
                 sv_view(i) =
                     (i == index) ? ComplexT{1.0, 0.0} : ComplexT{0.0, 0.0};
             });
@@ -195,7 +202,8 @@ class StateVectorKokkos final
         KokkosVector sv_view =
             getView(); // circumvent error capturing this with KOKKOS_LAMBDA
         Kokkos::parallel_for(
-            indices.size(), KOKKOS_LAMBDA(std::size_t i) {
+            RangePolicy<KokkosExecSpace>(0, indices.size()),
+            KOKKOS_LAMBDA(std::size_t i) {
                 sv_view(d_indices[i]) = d_values[i];
             });
     }
@@ -235,7 +243,8 @@ class StateVectorKokkos final
         auto d_wires = vector2view(wires);
         initZeros();
         Kokkos::parallel_for(
-            num_state, KOKKOS_LAMBDA(std::size_t i) {
+            RangePolicy<KokkosExecSpace>(0, num_state),
+            KOKKOS_LAMBDA(std::size_t i) {
                 std::size_t index{0U};
                 for (std::size_t w = 0; w < d_wires.size(); w++) {
                     const std::size_t bit = (i & (one << w)) >> w;
@@ -298,8 +307,9 @@ class StateVectorKokkos final
      * @param hostdata_ Host vector for state vector
      * @param kokkos_args Arguments for Kokkos initialization
      */
-    StateVectorKokkos(std::vector<ComplexT> hostdata_,
-                      const Kokkos::InitializationSettings &kokkos_args = {})
+    explicit StateVectorKokkos(
+        std::vector<ComplexT> hostdata_,
+        const Kokkos::InitializationSettings &kokkos_args = {})
         : StateVectorKokkos(hostdata_.data(), hostdata_.size(), kokkos_args) {}
 
     /**
@@ -309,8 +319,9 @@ class StateVectorKokkos final
      * @param kokkos_args Arguments for Kokkos initialization
      */
     template <class complex>
-    StateVectorKokkos(std::vector<complex> hostdata_,
-                      const Kokkos::InitializationSettings &kokkos_args = {})
+    explicit StateVectorKokkos(
+        std::vector<complex> hostdata_,
+        const Kokkos::InitializationSettings &kokkos_args = {})
         : StateVectorKokkos(reinterpret_cast<ComplexT *>(hostdata_.data()),
                             hostdata_.size(), kokkos_args) {}
 
@@ -332,7 +343,7 @@ class StateVectorKokkos final
     ~StateVectorKokkos() {
         data_.reset();
         {
-            const std::lock_guard<std::mutex> lock(init_mutex_);
+            const std::scoped_lock lock(init_mutex_);
             if (!is_exit_reg_) {
                 is_exit_reg_ = true;
                 std::atexit([]() {
@@ -399,7 +410,7 @@ class StateVectorKokkos final
      * @param wires Wires to apply gate to.
      * @param inverse Indicates whether to use adjoint of gate.
      */
-    void applyMultiQubitOp(const KokkosVector matrix,
+    void applyMultiQubitOp(const KokkosVector &matrix,
                            const std::vector<std::size_t> &wires,
                            bool inverse = false) {
         const std::size_t num_qubits = this->getNumQubits();
@@ -408,7 +419,11 @@ class StateVectorKokkos final
         KokkosVector matrix_trans("matrix_trans", matrix.size());
 
         if (inverse) {
-            Kokkos::MDRangePolicy<DoubleLoopRank> policy_2d({0, 0}, {dim, dim});
+            // MDRangePolicy bounds are Kokkos::Array<int64_t, rank> regardless
+            // of IndexType, so cast from size_t to silence -Wnarrowing.
+            MDRangePolicy<2, KokkosExecSpace> policy_2d(
+                {0, 0}, {static_cast<std::int64_t>(dim),
+                         static_cast<std::int64_t>(dim)});
             Kokkos::parallel_for(
                 policy_2d, KOKKOS_LAMBDA(std::size_t i, std::size_t j) {
                     matrix_trans(i + j * dim) =
@@ -419,30 +434,37 @@ class StateVectorKokkos final
         }
         switch (wires.size()) {
         case 1:
-            Kokkos::parallel_for(
-                two2N, apply1QubitOpFunctor<fp_t>(*data_, num_qubits,
-                                                  matrix_trans, wires));
+            Kokkos::parallel_for(RangePolicy<KokkosExecSpace>(0, two2N),
+                                 apply1QubitOpFunctor<fp_t>(
+                                     *data_, num_qubits, matrix_trans, wires));
             break;
         case 2:
-            Kokkos::parallel_for(
-                two2N, apply2QubitOpFunctor<fp_t>(*data_, num_qubits,
-                                                  matrix_trans, wires));
+            Kokkos::parallel_for(RangePolicy<KokkosExecSpace>(0, two2N),
+                                 apply2QubitOpFunctor<fp_t>(
+                                     *data_, num_qubits, matrix_trans, wires));
             break;
         case 3:
-            Kokkos::parallel_for(
-                two2N, apply3QubitOpFunctor<fp_t>(*data_, num_qubits,
-                                                  matrix_trans, wires));
+            Kokkos::parallel_for(RangePolicy<KokkosExecSpace>(0, two2N),
+                                 apply3QubitOpFunctor<fp_t>(
+                                     *data_, num_qubits, matrix_trans, wires));
             break;
         case 4:
-            Kokkos::parallel_for(
-                two2N, apply4QubitOpFunctor<fp_t>(*data_, num_qubits,
-                                                  matrix_trans, wires));
+            Kokkos::parallel_for(RangePolicy<KokkosExecSpace>(0, two2N),
+                                 apply4QubitOpFunctor<fp_t>(
+                                     *data_, num_qubits, matrix_trans, wires));
             break;
         default:
             // TODO: explore runtime determine L0 or L1 scratch level (for GPU
             // shared memory), or SIMD
             std::size_t scratch_size = ScratchViewComplex::shmem_size(dim) +
                                        ScratchViewSizeT::shmem_size(dim);
+            // Kokkos stores TeamPolicy league_size as a 32-bit int on the
+            // CUDA/HIP backends, so abort rather than silently truncate when
+            // the number of teams would exceed the 2^31 league_size limit.
+            PL_ABORT_IF(
+                two2N >= (std::size_t{1} << 31),
+                "Number of thread teams exceeds the Kokkos TeamPolicy "
+                "league_size limit (2^31) on GPU backends for this gate.");
             Kokkos::parallel_for(
                 "multiQubitOpFunctor",
                 TeamPolicy(two2N, Kokkos::AUTO, dim)
@@ -510,7 +532,7 @@ class StateVectorKokkos final
      * @param inverse Indicates whether to use adjoint of gate. (Default to
      * false)
      */
-    void applyNCMultiQubitOp(const KokkosVector matrix,
+    void applyNCMultiQubitOp(const KokkosVector &matrix,
                              const std::vector<std::size_t> &controlled_wires,
                              const std::vector<bool> &controlled_values,
                              const std::vector<std::size_t> &wires,
@@ -523,7 +545,9 @@ class StateVectorKokkos final
         KokkosVector matrix_trans("matrix_trans", matrix.size());
 
         if (inverse) {
-            Kokkos::MDRangePolicy<DoubleLoopRank> policy_2d({0, 0}, {dim, dim});
+            MDRangePolicy<2, KokkosExecSpace> policy_2d(
+                {0, 0}, {static_cast<std::int64_t>(dim),
+                         static_cast<std::int64_t>(dim)});
             Kokkos::parallel_for(
                 policy_2d, KOKKOS_LAMBDA(std::size_t i, std::size_t j) {
                     matrix_trans(i + j * dim) =
@@ -535,22 +559,25 @@ class StateVectorKokkos final
 
         switch (wires.size()) {
         case 1:
-            Kokkos::parallel_for(two2N, applyNC1QubitOpFunctor<fp_t>(
-                                            *data_, num_qubits, matrix_trans,
-                                            controlled_wires, controlled_values,
-                                            wires));
+            Kokkos::parallel_for(
+                RangePolicy<KokkosExecSpace>(0, two2N),
+                applyNC1QubitOpFunctor<fp_t>(*data_, num_qubits, matrix_trans,
+                                             controlled_wires,
+                                             controlled_values, wires));
             break;
         case 2:
-            Kokkos::parallel_for(two2N, applyNC2QubitOpFunctor<fp_t>(
-                                            *data_, num_qubits, matrix_trans,
-                                            controlled_wires, controlled_values,
-                                            wires));
+            Kokkos::parallel_for(
+                RangePolicy<KokkosExecSpace>(0, two2N),
+                applyNC2QubitOpFunctor<fp_t>(*data_, num_qubits, matrix_trans,
+                                             controlled_wires,
+                                             controlled_values, wires));
             break;
         case 3:
-            Kokkos::parallel_for(two2N, applyNC3QubitOpFunctor<fp_t>(
-                                            *data_, num_qubits, matrix_trans,
-                                            controlled_wires, controlled_values,
-                                            wires));
+            Kokkos::parallel_for(
+                RangePolicy<KokkosExecSpace>(0, two2N),
+                applyNC3QubitOpFunctor<fp_t>(*data_, num_qubits, matrix_trans,
+                                             controlled_wires,
+                                             controlled_values, wires));
             break;
         default:
             // TODO: explore runtime determine L0 or L1 scratch level (for GPU
@@ -558,6 +585,13 @@ class StateVectorKokkos final
             const std::size_t scratch_size =
                 ScratchViewComplex::shmem_size(dim) +
                 ScratchViewSizeT::shmem_size(dim);
+            // Kokkos stores TeamPolicy league_size as a 32-bit int on the
+            // CUDA/HIP backends, so abort rather than silently truncate when
+            // the number of teams would exceed the 2^31 league_size limit.
+            PL_ABORT_IF(
+                two2N >= (std::size_t{1} << 31),
+                "Number of thread teams exceeds the Kokkos TeamPolicy "
+                "league_size limit (2^31) on GPU backends for this gate.");
             Kokkos::parallel_for(
                 "multiNCQubitOpFunctor",
                 TeamPolicy(two2N, Kokkos::AUTO, dim)
@@ -579,9 +613,8 @@ class StateVectorKokkos final
      * @param inverse Indicate whether inverse should be taken. (Default to
      * false)
      */
-    inline void applyMatrix(ComplexT *matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(ComplexT *matrix, const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
         const std::size_t n2 = exp2(wires.size() * 2);
         KokkosVector matrix_("matrix_", n2);
@@ -606,9 +639,9 @@ class StateVectorKokkos final
      * @param inverse Indicate whether inverse should be taken. (Default to
      * false)
      */
-    inline void applyMatrix(const ComplexT *matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(const ComplexT *matrix,
+                     const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
         const std::size_t n2 = exp2(wires.size() * 2);
         KokkosVector matrix_("matrix_", n2);
@@ -624,9 +657,9 @@ class StateVectorKokkos final
      * @param inverse Indicate whether inverse should be taken. (Default to
      * false)
      */
-    inline void applyMatrix(const std::vector<ComplexT> &matrix,
-                            const std::vector<std::size_t> &wires,
-                            bool inverse = false) {
+    void applyMatrix(const std::vector<ComplexT> &matrix,
+                     const std::vector<std::size_t> &wires,
+                     bool inverse = false) {
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
         PL_ABORT_IF(matrix.size() != exp2(2 * wires.size()),
                     "The size of matrix does not match with the given "
@@ -646,10 +679,11 @@ class StateVectorKokkos final
      * @param inverse Indicate whether inverse should be taken. (Default to
      * false)
      */
-    inline void applyControlledMatrix(
-        ComplexT *matrix, const std::vector<std::size_t> &controlled_wires,
-        const std::vector<bool> &controlled_values,
-        const std::vector<std::size_t> &wires, bool inverse = false) {
+    void applyControlledMatrix(ComplexT *matrix,
+                               const std::vector<std::size_t> &controlled_wires,
+                               const std::vector<bool> &controlled_values,
+                               const std::vector<std::size_t> &wires,
+                               bool inverse = false) {
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
         const std::size_t n2 = exp2(wires.size() * 2);
         KokkosVector matrix_("matrix_", n2);
@@ -669,12 +703,11 @@ class StateVectorKokkos final
      * @param inverse Indicate whether inverse should be taken. (Default to
      * false)
      */
-    inline void
-    applyControlledMatrix(const ComplexT *matrix,
-                          const std::vector<std::size_t> &controlled_wires,
-                          const std::vector<bool> &controlled_values,
-                          const std::vector<std::size_t> &wires,
-                          bool inverse = false) {
+    void applyControlledMatrix(const ComplexT *matrix,
+                               const std::vector<std::size_t> &controlled_wires,
+                               const std::vector<bool> &controlled_values,
+                               const std::vector<std::size_t> &wires,
+                               bool inverse = false) {
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
         const std::size_t n2 = exp2(wires.size() * 2);
         KokkosVector matrix_("matrix_", n2);
@@ -695,12 +728,11 @@ class StateVectorKokkos final
      * @param inverse Indicate whether inverse should be taken. (Default to
      * false)
      */
-    inline void
-    applyControlledMatrix(const std::vector<ComplexT> &matrix,
-                          const std::vector<std::size_t> &controlled_wires,
-                          const std::vector<bool> &controlled_values,
-                          const std::vector<std::size_t> &wires,
-                          bool inverse = false) {
+    void applyControlledMatrix(const std::vector<ComplexT> &matrix,
+                               const std::vector<std::size_t> &controlled_wires,
+                               const std::vector<bool> &controlled_values,
+                               const std::vector<std::size_t> &wires,
+                               bool inverse = false) {
         PL_ABORT_IF(wires.empty(), "Number of wires must be larger than 0");
         PL_ABORT_IF(matrix.size() != exp2(2 * wires.size()),
                     "The size of matrix does not match with the given "
@@ -797,7 +829,8 @@ class StateVectorKokkos final
     void collapse(std::size_t wire, bool branch) {
         KokkosVector matrix("gate_matrix", 4);
         Kokkos::parallel_for(
-            matrix.size(), KOKKOS_LAMBDA(std::size_t k) {
+            RangePolicy<KokkosExecSpace>(0, matrix.size()),
+            KOKKOS_LAMBDA(std::size_t k) {
                 matrix(k) = ((k == 0 && branch == 0) || (k == 3 && branch == 1))
                                 ? ComplexT{1.0, 0.0}
                                 : ComplexT{0.0, 0.0};
@@ -814,7 +847,7 @@ class StateVectorKokkos final
 
         PrecisionT squaredNorm = 0.0;
         Kokkos::parallel_reduce(
-            sv_view.size(),
+            RangePolicy<KokkosExecSpace>(0, sv_view.size()),
             KOKKOS_LAMBDA(std::size_t i, PrecisionT &sum) {
                 const PrecisionT norm = Kokkos::abs(sv_view(i));
                 sum += norm * norm;
@@ -828,7 +861,7 @@ class StateVectorKokkos final
         const std::complex<PrecisionT> inv_norm =
             1. / Kokkos::sqrt(squaredNorm);
         Kokkos::parallel_for(
-            sv_view.size(),
+            RangePolicy<KokkosExecSpace>(0, sv_view.size()),
             KOKKOS_LAMBDA(std::size_t i) { sv_view(i) *= inv_norm; });
     }
 
@@ -837,7 +870,7 @@ class StateVectorKokkos final
      *
      * @param other Kokkos View
      */
-    void updateData(const KokkosVector other) {
+    void updateData(const KokkosVector &other) {
         Kokkos::deep_copy(*data_, other);
     }
 
@@ -903,7 +936,7 @@ class StateVectorKokkos final
         return view2vector(getView());
     }
 
-    [[nodiscard]] auto getDataVector() const -> const std::vector<ComplexT> {
+    [[nodiscard]] auto getDataVector() const -> std::vector<ComplexT> {
         return view2vector(getView());
     }
 
@@ -911,7 +944,7 @@ class StateVectorKokkos final
      * @brief Copy data from the host space to the device space.
      *
      */
-    inline void HostToDevice(ComplexT *sv, std::size_t length) {
+    void HostToDevice(ComplexT *sv, std::size_t length) {
         Kokkos::deep_copy(*data_, UnmanagedComplexHostView(sv, length));
     }
 
@@ -919,7 +952,7 @@ class StateVectorKokkos final
      * @brief Copy data from the device space to the host space.
      *
      */
-    inline void DeviceToHost(ComplexT *sv, std::size_t length) const {
+    void DeviceToHost(ComplexT *sv, std::size_t length) const {
         Kokkos::deep_copy(UnmanagedComplexHostView(sv, length), *data_);
     }
 
@@ -927,7 +960,7 @@ class StateVectorKokkos final
      * @brief Copy data from the device space to the device space.
      *
      */
-    inline void DeviceToDevice(KokkosVector vector_to_copy) {
+    void DeviceToDevice(const KokkosVector &vector_to_copy) {
         Kokkos::deep_copy(*data_, vector_to_copy);
     }
 

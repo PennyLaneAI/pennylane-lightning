@@ -15,8 +15,18 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
+#include <utility>
 
 #include "UtilKokkos.hpp"
+
+/// @cond DEV
+namespace {
+using Pennylane::LightningKokkos::Util::one;
+using Pennylane::LightningKokkos::Util::RangePolicy;
+using Pennylane::LightningKokkos::Util::vector2view;
+using Pennylane::LightningKokkos::Util::view2vector;
+} // namespace
+/// @endcond
 
 namespace Pennylane::LightningKokkos::Functors {
 
@@ -45,19 +55,21 @@ template <class PrecisionT, class DeviceType> class getProbsFunctor {
                     const std::vector<std::size_t> &wires_,
                     const Kokkos::View<std::size_t *> all_indices_,
                     const Kokkos::View<std::size_t *> all_offsets_)
-        : value_count{1U << wires_.size()}, arr{arr_},
+        : value_count{one << wires_.size()}, arr{arr_},
           all_indices{all_indices_}, all_offsets{all_offsets_} {}
 
     KOKKOS_INLINE_FUNCTION
     void init(PrecisionT dst[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] = 0.0;
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
     void join(PrecisionT dst[], const PrecisionT src[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] += src[i];
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
@@ -99,30 +111,30 @@ class getProbsNQubitOpFunctor {
     Kokkos::View<std::size_t *> parity;
     Kokkos::View<std::size_t *> rev_wires;
 
-    std::size_t rev_wire_0;
-    std::size_t rev_wire_1;
-    std::size_t rev_wire_2;
-    std::size_t rev_wire_3;
-    std::size_t rev_wire_4;
-    std::size_t rev_wire_5;
-    std::size_t rev_wire_6;
-    std::size_t rev_wire_7;
-    std::size_t rev_wire_8;
-    std::size_t parity_0;
-    std::size_t parity_1;
-    std::size_t parity_2;
-    std::size_t parity_3;
-    std::size_t parity_4;
-    std::size_t parity_5;
-    std::size_t parity_6;
-    std::size_t parity_7;
-    std::size_t parity_8;
-    std::size_t parity_9;
+    std::size_t rev_wire_0{0};
+    std::size_t rev_wire_1{0};
+    std::size_t rev_wire_2{0};
+    std::size_t rev_wire_3{0};
+    std::size_t rev_wire_4{0};
+    std::size_t rev_wire_5{0};
+    std::size_t rev_wire_6{0};
+    std::size_t rev_wire_7{0};
+    std::size_t rev_wire_8{0};
+    std::size_t parity_0{0};
+    std::size_t parity_1{0};
+    std::size_t parity_2{0};
+    std::size_t parity_3{0};
+    std::size_t parity_4{0};
+    std::size_t parity_5{0};
+    std::size_t parity_6{0};
+    std::size_t parity_7{0};
+    std::size_t parity_8{0};
+    std::size_t parity_9{0};
 
     getProbsNQubitOpFunctor(const Kokkos::View<ComplexT *> &arr_,
                             const std::size_t num_qubits_,
                             const std::vector<std::size_t> &wires_)
-        : value_count{1U << wires_.size()}, arr{arr_}, n_wires{wires_.size()} {
+        : value_count{one << wires_.size()}, arr{arr_}, n_wires{wires_.size()} {
         PL_ABORT_IF(num_wires != 0 && num_wires != n_wires,
                     "num_wires must be equal to n_wires.");
         std::vector<std::size_t> rev_wires_(n_wires);
@@ -132,9 +144,8 @@ class getProbsNQubitOpFunctor {
         std::vector<std::size_t> parity_ =
             Pennylane::Util::revWireParity(rev_wires_);
         if constexpr (num_wires == 0) {
-            rev_wires =
-                Pennylane::LightningKokkos::Util::vector2view(rev_wires_);
-            parity = Pennylane::LightningKokkos::Util::vector2view(parity_);
+            rev_wires = vector2view(rev_wires_);
+            parity = vector2view(parity_);
         }
         if constexpr (num_wires > 0) {
             rev_wire_0 = rev_wires_[0];
@@ -177,25 +188,27 @@ class getProbsNQubitOpFunctor {
 
     KOKKOS_INLINE_FUNCTION
     void init(PrecisionT dst[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] = 0.0;
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
     void join(PrecisionT dst[], const PrecisionT src[]) const {
-        for (std::size_t i = 0; i < value_count; i++)
+        for (std::size_t i = 0; i < value_count; i++) {
             dst[i] += src[i];
+        }
     }
 
     KOKKOS_INLINE_FUNCTION
     void apply0(const std::size_t i0, const std::size_t rev_wire,
                 const std::size_t offset, PrecisionT dst[]) const {
         std::size_t i1;
-        i1 = i0 | (0U << rev_wire);
+        i1 = i0;
         PrecisionT rsv = real(arr(i1));
         PrecisionT isv = imag(arr(i1));
         dst[offset + 0] += rsv * rsv + isv * isv;
-        i1 = i0 | (1U << rev_wire);
+        i1 = i0 | (one << rev_wire);
         rsv = real(arr(i1));
         isv = imag(arr(i1));
         dst[offset + 1] += rsv * rsv + isv * isv;
@@ -206,7 +219,7 @@ class getProbsNQubitOpFunctor {
                 const std::size_t rev_wire_1, const std::size_t offset,
                 PrecisionT dst[]) const {
         apply0(i0, rev_wire_0, 0 + offset, dst);
-        apply0(i0 | (1U << rev_wire_1), rev_wire_0, 2 + offset, dst);
+        apply0(i0 | (one << rev_wire_1), rev_wire_0, 2 + offset, dst);
     }
 
     KOKKOS_INLINE_FUNCTION
@@ -214,7 +227,7 @@ class getProbsNQubitOpFunctor {
                 const std::size_t rev_wire_1, const std::size_t rev_wire_2,
                 const std::size_t offset, PrecisionT dst[]) const {
         apply1(i0, rev_wire_0, rev_wire_1, 0 + offset, dst);
-        apply1(i0 | (1U << rev_wire_2), rev_wire_0, rev_wire_1, 4 + offset,
+        apply1(i0 | (one << rev_wire_2), rev_wire_0, rev_wire_1, 4 + offset,
                dst);
     }
 
@@ -224,7 +237,7 @@ class getProbsNQubitOpFunctor {
                 const std::size_t rev_wire_3, const std::size_t offset,
                 PrecisionT dst[]) const {
         apply2(i0, rev_wire_0, rev_wire_1, rev_wire_2, 0 + offset, dst);
-        apply2(i0 | (1U << rev_wire_3), rev_wire_0, rev_wire_1, rev_wire_2,
+        apply2(i0 | (one << rev_wire_3), rev_wire_0, rev_wire_1, rev_wire_2,
                8 + offset, dst);
     }
 
@@ -235,7 +248,7 @@ class getProbsNQubitOpFunctor {
                 const std::size_t offset, PrecisionT dst[]) const {
         apply3(i0, rev_wire_0, rev_wire_1, rev_wire_2, rev_wire_3, 0 + offset,
                dst);
-        apply3(i0 | (1U << rev_wire_4), rev_wire_0, rev_wire_1, rev_wire_2,
+        apply3(i0 | (one << rev_wire_4), rev_wire_0, rev_wire_1, rev_wire_2,
                rev_wire_3, 16 + offset, dst);
     }
 
@@ -247,7 +260,7 @@ class getProbsNQubitOpFunctor {
                 PrecisionT dst[]) const {
         apply4(i0, rev_wire_0, rev_wire_1, rev_wire_2, rev_wire_3, rev_wire_4,
                0 + offset, dst);
-        apply4(i0 | (1U << rev_wire_5), rev_wire_0, rev_wire_1, rev_wire_2,
+        apply4(i0 | (one << rev_wire_5), rev_wire_0, rev_wire_1, rev_wire_2,
                rev_wire_3, rev_wire_4, 32 + offset, dst);
     }
 
@@ -259,7 +272,7 @@ class getProbsNQubitOpFunctor {
                 const std::size_t offset, PrecisionT dst[]) const {
         apply5(i0, rev_wire_0, rev_wire_1, rev_wire_2, rev_wire_3, rev_wire_4,
                rev_wire_5, 0 + offset, dst);
-        apply5(i0 | (1U << rev_wire_6), rev_wire_0, rev_wire_1, rev_wire_2,
+        apply5(i0 | (one << rev_wire_6), rev_wire_0, rev_wire_1, rev_wire_2,
                rev_wire_3, rev_wire_4, rev_wire_5, 64 + offset, dst);
     }
 
@@ -272,7 +285,7 @@ class getProbsNQubitOpFunctor {
                 PrecisionT dst[]) const {
         apply6(i0, rev_wire_0, rev_wire_1, rev_wire_2, rev_wire_3, rev_wire_4,
                rev_wire_5, rev_wire_6, 0 + offset, dst);
-        apply6(i0 | (1U << rev_wire_7), rev_wire_0, rev_wire_1, rev_wire_2,
+        apply6(i0 | (one << rev_wire_7), rev_wire_0, rev_wire_1, rev_wire_2,
                rev_wire_3, rev_wire_4, rev_wire_5, rev_wire_6, 128 + offset,
                dst);
     }
@@ -286,7 +299,7 @@ class getProbsNQubitOpFunctor {
                 const std::size_t offset, PrecisionT dst[]) const {
         apply7(i0, rev_wire_0, rev_wire_1, rev_wire_2, rev_wire_3, rev_wire_4,
                rev_wire_5, rev_wire_6, rev_wire_7, 0 + offset, dst);
-        apply7(i0 | (1U << rev_wire_8), rev_wire_0, rev_wire_1, rev_wire_2,
+        apply7(i0 | (one << rev_wire_8), rev_wire_0, rev_wire_1, rev_wire_2,
                rev_wire_3, rev_wire_4, rev_wire_5, rev_wire_6, rev_wire_7,
                256 + offset, dst);
     }
@@ -384,6 +397,11 @@ class getProbsNQubitOpFunctor {
 /**
  * @brief Compute probability distribution from StateVector.
  *
+ * Note: From Kokkos 5.1 onwards, the MDRangePolicy selects larger block sizes
+ * for parallel_reduce, which can exceed CUDA/HIP shared memory limits. For GPU
+ * execution, `probs` will not dispatch to this functor for more than
+ * GPU_SHARED_NWIRES_MAX (4) wires.
+ *
  * @tparam DeviceType Kokkos execution space.
  * @tparam PrecisionT StateVector precision.
  * @param arr StateVector data.
@@ -401,97 +419,69 @@ auto probs_bitshift_generic(
     switch (n_wires) {
     case 1UL:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 1>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     case 2UL:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 2>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     case 3UL:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 3>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     case 4UL:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 4>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     case 5UL:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 5>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     case 6UL:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 6>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     case 7UL:
-        // Following conditions are here to prevent error for HIP out of shared
-        // memory error
-#ifdef KOKKOS_ENABLE_HIP
-        if constexpr (std::is_same_v<DeviceType, Kokkos::HIP> &&
-                      sizeof(PrecisionT) == 8) {
-            Kokkos::parallel_reduce(
-                Kokkos::RangePolicy<DeviceType, Kokkos::LaunchBounds<32>>(
-                    0, exp2(num_qubits - n_wires)),
-                getProbsNQubitOpFunctor<PrecisionT, DeviceType, 7>(
-                    arr, num_qubits, wires),
-                d_probabilities);
-        } else
-#endif
-        {
-            Kokkos::parallel_reduce(
-                exp2(num_qubits - n_wires),
-                getProbsNQubitOpFunctor<PrecisionT, DeviceType, 7>(
-                    arr, num_qubits, wires),
-                d_probabilities);
-        }
+        Kokkos::parallel_reduce(
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
+            getProbsNQubitOpFunctor<PrecisionT, DeviceType, 7>(arr, num_qubits,
+                                                               wires),
+            d_probabilities);
         break;
     case 8UL:
-#ifdef KOKKOS_ENABLE_HIP
-        if constexpr (std::is_same_v<DeviceType, Kokkos::HIP> &&
-                      sizeof(PrecisionT) == 8) {
-            Kokkos::parallel_reduce(
-                Kokkos::RangePolicy<DeviceType, Kokkos::LaunchBounds<16>>(
-                    0, exp2(num_qubits - n_wires)),
-                getProbsNQubitOpFunctor<PrecisionT, DeviceType, 8>(
-                    arr, num_qubits, wires),
-                d_probabilities);
-        } else
-#endif
-        {
-            Kokkos::parallel_reduce(
-                exp2(num_qubits - n_wires),
-                getProbsNQubitOpFunctor<PrecisionT, DeviceType, 8>(
-                    arr, num_qubits, wires),
-                d_probabilities);
-        }
+        Kokkos::parallel_reduce(
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
+            getProbsNQubitOpFunctor<PrecisionT, DeviceType, 8>(arr, num_qubits,
+                                                               wires),
+            d_probabilities);
         break;
     default:
         Kokkos::parallel_reduce(
-            exp2(num_qubits - n_wires),
+            RangePolicy<DeviceType>(0, exp2(num_qubits - n_wires)),
             getProbsNQubitOpFunctor<PrecisionT, DeviceType, 0>(arr, num_qubits,
                                                                wires),
             d_probabilities);
         break;
     }
-    return Pennylane::LightningKokkos::Util::view2vector(d_probabilities);
+    return view2vector(d_probabilities);
 };
 
 /**
@@ -518,8 +508,9 @@ struct Sampler {
             Kokkos::View<PrecisionT *> cdf_,
             GeneratorPool<ExecutionSpace> rand_pool_,
             const std::size_t num_qubits_, const std::size_t length_)
-        : samples(samples_), cdf(cdf_), rand_pool(rand_pool_),
-          num_qubits(num_qubits_), length(length_) {}
+        : samples(std::move(samples_)), cdf(std::move(cdf_)),
+          rand_pool(std::move(rand_pool_)), num_qubits(num_qubits_),
+          length(length_) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()(const std::size_t k) const {
@@ -535,19 +526,22 @@ struct Sampler {
         if (U_rand <= cdf(1)) {
             index = 0;
         } else {
-            std::size_t low_idx = 1, high_idx = length;
+            std::size_t low_idx = 1;
+            std::size_t high_idx = length;
             std::size_t mid_idx;
             PrecisionT cdf_t;
             while (high_idx - low_idx > 1) {
                 mid_idx = high_idx - ((high_idx - low_idx) >> 1U);
-                if (mid_idx == length)
+                if (mid_idx == length) {
                     cdf_t = 1;
-                else
+                } else {
                     cdf_t = cdf(mid_idx);
-                if (cdf_t < U_rand)
+                }
+                if (cdf_t < U_rand) {
                     low_idx = mid_idx;
-                else
+                } else {
                     high_idx = mid_idx;
+                }
             }
             index = high_idx - 1;
         }
@@ -589,8 +583,8 @@ struct Local_Sampler {
                   const std::size_t local_num_qubits_,
                   const std::size_t global_num_qubits_,
                   const std::size_t global_index_, const std::size_t length_)
-        : samples(samples_), cdf(cdf_), rand_pool(rand_pool_),
-          local_num_qubits(local_num_qubits_),
+        : samples(std::move(samples_)), cdf(std::move(cdf_)),
+          rand_pool(std::move(rand_pool_)), local_num_qubits(local_num_qubits_),
           global_num_qubits(global_num_qubits_),
           total_num_qubits(global_num_qubits_ + local_num_qubits_),
           global_index(global_index_), length(length_) {}
@@ -609,19 +603,22 @@ struct Local_Sampler {
         if (U_rand <= cdf(1)) {
             index = 0;
         } else {
-            std::size_t low_idx = 1, high_idx = length;
+            std::size_t low_idx = 1;
+            std::size_t high_idx = length;
             std::size_t mid_idx;
             PrecisionT cdf_t;
             while (high_idx - low_idx > 1) {
                 mid_idx = high_idx - ((high_idx - low_idx) >> 1U);
-                if (mid_idx == length)
+                if (mid_idx == length) {
                     cdf_t = 1;
-                else
+                } else {
                     cdf_t = cdf(mid_idx);
-                if (cdf_t < U_rand)
+                }
+                if (cdf_t < U_rand) {
                     low_idx = mid_idx;
-                else
+                } else {
                     high_idx = mid_idx;
+                }
             }
             index = high_idx - 1;
         }
@@ -660,8 +657,9 @@ struct Global_Bin_Sampler {
                        Kokkos::View<PrecisionT *> cdf_,
                        GeneratorPool<ExecutionSpace> rand_pool_,
                        const std::size_t num_qubits_, const std::size_t length_)
-        : samples_bin(samples_bin_), cdf(cdf_), rand_pool(rand_pool_),
-          num_qubits(num_qubits_), length(length_) {}
+        : samples_bin(std::move(samples_bin_)), cdf(std::move(cdf_)),
+          rand_pool(std::move(rand_pool_)), num_qubits(num_qubits_),
+          length(length_) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()([[maybe_unused]] const std::size_t k) const {
@@ -677,19 +675,22 @@ struct Global_Bin_Sampler {
         if (U_rand <= cdf(1)) {
             index = 0;
         } else {
-            std::size_t low_idx = 1, high_idx = length;
+            std::size_t low_idx = 1;
+            std::size_t high_idx = length;
             std::size_t mid_idx;
             PrecisionT cdf_t;
             while (high_idx - low_idx > 1) {
                 mid_idx = high_idx - ((high_idx - low_idx) >> 1U);
-                if (mid_idx == length)
+                if (mid_idx == length) {
                     cdf_t = 1;
-                else
+                } else {
                     cdf_t = cdf(mid_idx);
-                if (cdf_t < U_rand)
+                }
+                if (cdf_t < U_rand) {
                     low_idx = mid_idx;
-                else
+                } else {
                     high_idx = mid_idx;
+                }
             }
             index = high_idx - 1;
         }
@@ -712,13 +713,14 @@ struct getTransposedIndexFunctor {
     getTransposedIndexFunctor(Kokkos::View<std::size_t *> sorted_ind_wires_,
                               Kokkos::View<std::size_t *> trans_index_,
                               const int length_sorted_ind_wires_)
-        : sorted_ind_wires(sorted_ind_wires_), trans_index(trans_index_),
+        : sorted_ind_wires(std::move(sorted_ind_wires_)),
+          trans_index(std::move(trans_index_)),
           max_index_sorted_ind_wires(length_sorted_ind_wires_ - 1) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()(const std::size_t i, const std::size_t j) const {
         const std::size_t axis = sorted_ind_wires(j);
-        const std::size_t index = i / (1L << (max_index_sorted_ind_wires - j));
+        const std::size_t index = i / (one << (max_index_sorted_ind_wires - j));
         const std::size_t sub_index = (index % 2)
                                       << (max_index_sorted_ind_wires - axis);
         Kokkos::atomic_add(&trans_index(i), sub_index);
@@ -741,8 +743,9 @@ template <class PrecisionT> struct getTransposedFunctor {
     getTransposedFunctor(Kokkos::View<PrecisionT *> transProb_,
                          Kokkos::View<PrecisionT *> probability_,
                          Kokkos::View<std::size_t *> trans_index_)
-        : transProb(transProb_), probability(probability_),
-          trans_index(trans_index_) {}
+        : transProb(std::move(transProb_)),
+          probability(std::move(probability_)),
+          trans_index(std::move(trans_index_)) {}
 
     KOKKOS_INLINE_FUNCTION
     void operator()(const std::size_t i) const {

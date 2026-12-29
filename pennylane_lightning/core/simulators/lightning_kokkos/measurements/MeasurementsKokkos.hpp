@@ -34,6 +34,7 @@ using namespace Pennylane::Measures;
 using namespace Pennylane::Observables;
 using Pennylane::LightningKokkos::StateVectorKokkos;
 using Pennylane::LightningKokkos::Util::getRealOfComplexInnerProduct;
+using Pennylane::LightningKokkos::Util::RangePolicy;
 using Pennylane::LightningKokkos::Util::SparseMV_Kokkos;
 using Pennylane::LightningKokkos::Util::vector2view;
 using Pennylane::LightningKokkos::Util::view2vector;
@@ -92,14 +93,16 @@ class Measurements final
     template <template <class> class functor_t, int num_wires>
     auto applyExpValNamedFunctor(const std::vector<std::size_t> &wires)
         -> PrecisionT {
-        if constexpr (num_wires > 0)
+        if constexpr (num_wires > 0) {
             PL_ASSERT(wires.size() == num_wires);
+        }
 
         const std::size_t num_qubits = this->_statevector.getNumQubits();
         const Kokkos::View<ComplexT *> arr_data = this->_statevector.getView();
         PrecisionT expval = 0.0;
-        Kokkos::parallel_reduce(exp2(num_qubits - num_wires),
-                                functor_t(arr_data, num_qubits, wires), expval);
+        Kokkos::parallel_reduce(
+            RangePolicy<KokkosExecSpace>(0, exp2(num_qubits - num_wires)),
+            functor_t(arr_data, num_qubits, wires), expval);
         return expval;
     }
 
@@ -121,7 +124,7 @@ class Measurements final
         Kokkos::View<ComplexT *> arr_data = this->_statevector.getView();
         PrecisionT expval = 0.0;
         Kokkos::parallel_reduce(
-            exp2(num_qubits - num_wires),
+            RangePolicy<KokkosExecSpace>(0, exp2(num_qubits - num_wires)),
             functor_t<PrecisionT>(arr_data, num_qubits, matrix, wires), expval);
         return expval;
     }
@@ -136,7 +139,7 @@ class Measurements final
      * @return Expectation value with respect to observable applied to specified
      * wires.
      */
-    auto getExpValMatrix(const KokkosVector matrix,
+    auto getExpValMatrix(const KokkosVector &matrix,
                          const std::vector<std::size_t> &wires) -> PrecisionT {
         const std::size_t num_qubits = this->_statevector.getNumQubits();
         const std::size_t two2N = exp2(num_qubits - wires.size());
@@ -146,31 +149,38 @@ class Measurements final
         PrecisionT expval = 0.0;
         switch (wires.size()) {
         case 1:
-            Kokkos::parallel_reduce(two2N,
+            Kokkos::parallel_reduce(RangePolicy<KokkosExecSpace>(0, two2N),
                                     getExpVal1QubitOpFunctor<PrecisionT>(
                                         arr_data, num_qubits, matrix, wires),
                                     expval);
             break;
         case 2:
-            Kokkos::parallel_reduce(two2N,
+            Kokkos::parallel_reduce(RangePolicy<KokkosExecSpace>(0, two2N),
                                     getExpVal2QubitOpFunctor<PrecisionT>(
                                         arr_data, num_qubits, matrix, wires),
                                     expval);
             break;
         case 3:
-            Kokkos::parallel_reduce(two2N,
+            Kokkos::parallel_reduce(RangePolicy<KokkosExecSpace>(0, two2N),
                                     getExpVal3QubitOpFunctor<PrecisionT>(
                                         arr_data, num_qubits, matrix, wires),
                                     expval);
             break;
         case 4:
-            Kokkos::parallel_reduce(two2N,
+            Kokkos::parallel_reduce(RangePolicy<KokkosExecSpace>(0, two2N),
                                     getExpVal4QubitOpFunctor<PrecisionT>(
                                         arr_data, num_qubits, matrix, wires),
                                     expval);
             break;
         default:
             std::size_t scratch_size = ScratchViewComplex::shmem_size(dim);
+            // Kokkos stores TeamPolicy league_size as a 32-bit int on the
+            // CUDA/HIP backends, so abort rather than silently truncate when
+            // the number of teams would exceed the 2^31 league_size limit.
+            PL_ABORT_IF(two2N >= (std::size_t{1} << 31),
+                        "Number of thread teams exceeds the Kokkos TeamPolicy "
+                        "league_size limit (2^31) on GPU backends for this "
+                        "observable.");
             Kokkos::parallel_reduce(
                 "getExpValMultiQubitOpFunctor",
                 TeamPolicy(two2N, Kokkos::AUTO, dim)
@@ -305,7 +315,8 @@ class Measurements final
             } else {
                 PrecisionT expval_tmp = 0.0;
                 Kokkos::parallel_reduce(
-                    "getExpValPauliWordFunctor", exp2(num_qubits),
+                    "getExpValPauliWordFunctor",
+                    RangePolicy<KokkosExecSpace>(0, exp2(num_qubits)),
                     getExpValPauliWordFunctor<PrecisionT>(
                         arr_data, num_qubits, X_wires, Y_wires, Z_wires),
                     expval_tmp);
@@ -334,6 +345,7 @@ class Measurements final
             "The lengths of the list of operations and wires do not match.");
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 expval(operations_list[index], wires_list[index]));
@@ -390,7 +402,7 @@ class Measurements final
                                            row_map_ptr, row_map_size));
 
         Kokkos::parallel_reduce(
-            row_map_size - 1,
+            RangePolicy<KokkosExecSpace>(0, row_map_size - 1),
             getExpectationValueSparseFunctor<PrecisionT>(
                 arr_data, kok_data, kok_indices, kok_row_map),
             expval);
@@ -409,7 +421,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -430,7 +442,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -451,7 +463,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -478,6 +490,7 @@ class Measurements final
 
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 var(operations_list[index], wires_list[index]));
@@ -517,7 +530,7 @@ class Measurements final
 
         const PrecisionT mean_square =
             getRealOfComplexInnerProduct(ob_sv.getView(), ob_sv.getView());
-        const PrecisionT squared_mean = static_cast<PrecisionT>(
+        const auto squared_mean = static_cast<PrecisionT>(
             std::pow(getRealOfComplexInnerProduct(this->_statevector.getView(),
                                                   ob_sv.getView()),
                      2));
@@ -549,7 +562,7 @@ class Measurements final
         auto sv = this->_statevector.getView();
         Kokkos::View<PrecisionT *> d_probs("d_probs", N);
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<KokkosExecSpace>(0, N),
+            RangePolicy<KokkosExecSpace>(0, N),
             KOKKOS_LAMBDA(const std::size_t k) {
                 const PrecisionT rsv = sv(k).real();
                 const PrecisionT isv = sv(k).imag();
@@ -581,8 +594,11 @@ class Measurements final
           [[maybe_unused]] const std::vector<std::size_t> &device_wires = {})
         -> std::vector<PrecisionT> {
         // GPU_SHARED_NWIRES_MAX is an upper bound for the size of the GPU array
-        // used to reduce the probs (max size = 2 ** 7)
-        constexpr std::size_t GPU_SHARED_NWIRES_MAX = 7;
+        // used to reduce the probs (max size = 2 ** 4)
+        // Since Kokkos 5.1 MDRangePolicy selects larger block sizes for
+        // parallel_reduce, which can exceed CUDA/HIP shared memory limits
+        // for array-valued reductions when value_count >= 2^5.
+        constexpr std::size_t GPU_SHARED_NWIRES_MAX = 4;
         // BITSHIFT_FREE_WIRES_MIN is a lower bound for the size of the loop
         // over which the probs computation is parallelized in
         // `probs_bitshift_generic` The free wires are the wires which are
@@ -654,10 +670,14 @@ class Measurements final
 
         if (use_mdrange) {
             using MDPolicyType_2D =
-                Kokkos::MDRangePolicy<Kokkos::Rank<2, Kokkos::Iterate::Left>>;
+                Kokkos::MDRangePolicy<KokkosExecSpace,
+                                      Kokkos::Rank<2, Kokkos::Iterate::Left>,
+                                      Kokkos::IndexType<std::size_t>>;
+            // MDRangePolicy bounds are Kokkos::Array<int64_t, rank> regardless
+            // of IndexType, so cast from size_t to silence -Wnarrowing.
             auto md_policy = MDPolicyType_2D(
-                {{0, 0}}, {{static_cast<int64_t>(all_indices.size()),
-                            static_cast<int64_t>(all_offsets.size())}});
+                {{0, 0}}, {{static_cast<std::int64_t>(all_indices.size()),
+                            static_cast<std::int64_t>(all_offsets.size())}});
             Kokkos::parallel_reduce(
                 md_policy,
                 getProbsFunctor<PrecisionT, KokkosExecSpace>(
@@ -665,7 +685,8 @@ class Measurements final
                 d_probabilities);
         } else {
             Kokkos::parallel_for(
-                all_indices.size(), KOKKOS_LAMBDA(const std::size_t i) {
+                RangePolicy<KokkosExecSpace>(0, all_indices.size()),
+                KOKKOS_LAMBDA(const std::size_t i) {
                     for (std::size_t j = 0; j < d_all_offsets.size(); j++) {
                         const std::size_t index =
                             d_all_indices(i) + d_all_offsets(j);
@@ -745,12 +766,13 @@ class Measurements final
         // Convert probability distribution to cumulative distribution
         auto probability = probs_core();
         Kokkos::parallel_scan(
-            Kokkos::RangePolicy<KokkosExecSpace>(0, N),
+            RangePolicy<KokkosExecSpace>(0, N),
             KOKKOS_LAMBDA(const std::size_t k, PrecisionT &update_value,
                           const bool is_final) {
                 const PrecisionT val_k = probability(k);
-                if (is_final)
+                if (is_final) {
                     probability(k) = update_value;
+                }
                 update_value += val_k;
             });
 
@@ -764,7 +786,7 @@ class Measurements final
                           .count());
 
         Kokkos::parallel_for(
-            Kokkos::RangePolicy<KokkosExecSpace>(0, num_samples),
+            RangePolicy<KokkosExecSpace>(0, num_samples),
             Sampler<PrecisionT, Kokkos::Random_XorShift64_Pool>(
                 samples, probability, rand_pool, num_qubits, N));
 

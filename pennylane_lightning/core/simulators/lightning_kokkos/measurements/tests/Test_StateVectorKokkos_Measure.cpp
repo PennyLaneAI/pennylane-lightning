@@ -31,6 +31,7 @@
 /// @cond DEV
 namespace {
 using namespace Pennylane::LightningKokkos::Measures;
+using Pennylane::LightningKokkos::Util::RangePolicy;
 using Pennylane::Util::createNonTrivialState;
 using Pennylane::Util::INVSQRT2;
 }; // namespace
@@ -66,7 +67,7 @@ TEMPLATE_PRODUCT_TEST_CASE("Expected Values", "[Measurements]",
     }
 
     SECTION("Testing list of operators defined by a matrix:") {
-        PrecisionT isqrt2 = INVSQRT2<PrecisionT>();
+        auto isqrt2 = INVSQRT2<PrecisionT>();
         std::vector<ComplexT> Identity = {1, 0, 0, 1};
         std::vector<ComplexT> Identity2 = {1, 0, 0, 0, 0, 1, 0, 0,
                                            0, 0, 1, 0, 0, 0, 0, 1};
@@ -721,14 +722,33 @@ TEMPLATE_TEST_CASE("Probabilities", "[Measures]", float, double) {
             const std::size_t ntarget = 7;
             std::vector<std::size_t> targets(ntarget);
             std::iota(targets.begin(), targets.end(), 0);
-            auto probs =
-                Pennylane::LightningKokkos::Functors::probs_bitshift_generic<
-                    typename StateVectorT::KokkosExecSpace, PrecisionT>(
-                    statevector.getView(), num_qubits, targets);
+            auto probs = Measurer.probs(targets, device_wires);
             CHECK_THAT(probs, Catch::Matchers::Approx(
                                   std::vector<PrecisionT>(
                                       (1UL << ntarget), 1.0 / (1UL << ntarget)))
                                   .margin(1e-7));
+        }
+    }
+    SECTION("Probs dispatch path coverage sweep") {
+        const std::size_t num_qubits = GENERATE(14, 20);
+        auto statevector_data =
+            std::vector<ComplexT>((1UL << num_qubits), {0.0, 0.0});
+        statevector_data[0] = ComplexT{1.0, 0.0};
+        StateVectorT statevector(statevector_data.data(),
+                                 statevector_data.size());
+        // Uniform superposition: probs for any subset = 1/2^n_wires each.
+        for (std::size_t t = 0; t < num_qubits; t++) {
+            statevector.applyOperation("Hadamard", {t}, false);
+        }
+        Measurements<StateVectorT> Measurer(statevector);
+
+        for (std::size_t n_wires = 1; n_wires <= 10; n_wires++) {
+            std::vector<std::size_t> targets(n_wires);
+            std::iota(targets.begin(), targets.end(), 0);
+            auto probs = Measurer.probs(targets);
+            std::vector<PrecisionT> expected(
+                (1UL << n_wires), PrecisionT(1.0) / PrecisionT(1UL << n_wires));
+            CHECK_THAT(probs, Catch::Matchers::Approx(expected).margin(1e-6));
         }
     }
 }
@@ -823,11 +843,14 @@ TEST_CASE("Test tensor transposition", "[Measure]") {
                 UnmanagedSizeTHostView(term.first.data(), term.first.size()));
 
             using MDPolicyType_2D =
-                Kokkos::MDRangePolicy<Kokkos::Rank<2, Kokkos::Iterate::Left>>;
+                Kokkos::MDRangePolicy<Kokkos::Rank<2, Kokkos::Iterate::Left>,
+                                      Kokkos::IndexType<std::size_t>>;
 
+            // MDRangePolicy bounds are Kokkos::Array<int64_t, rank> regardless
+            // of IndexType, so cast from size_t to silence -Wnarrowing.
             MDPolicyType_2D mdpolicy_2d1(
-                {{0, 0}}, {{static_cast<int>(indices.size()),
-                            static_cast<int>(term.first.size())}});
+                {{0, 0}}, {{static_cast<std::int64_t>(indices.size()),
+                            static_cast<std::int64_t>(term.first.size())}});
 
             const int num_wires = term.first.size();
 
@@ -836,8 +859,7 @@ TEST_CASE("Test tensor transposition", "[Measure]") {
                 getTransposedIndexFunctor(d_wires, d_trans_index, num_wires));
 
             Kokkos::parallel_for(
-                "Transpose",
-                Kokkos::RangePolicy<KokkosExecSpace>(0, indices.size()),
+                "Transpose", RangePolicy<KokkosExecSpace>(0, indices.size()),
                 getTransposedFunctor<std::size_t>(d_results, d_indices,
                                                   d_trans_index));
 

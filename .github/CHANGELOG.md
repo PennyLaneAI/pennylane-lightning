@@ -1,65 +1,460 @@
-# Release 0.45.0-dev (development release)
+# Release 0.46.0-dev (development release)
 
 <h3>New features since last release</h3>
 
-- Added support for `qml.pauli_measure` simulation for Catalyst.
+- A new backend, `lightning_cliffish`, adds the build, wheel packaging, CI and Catalyst device
+  library for `lightning.cliffish`, a near-Clifford simulator that runs only under
+  `qp.qjit(capture=True)` and has no Python simulation path. It also adds the bit-packed Pauli-word
+  layer, on Kokkos, that the simulator core builds on. The device loads through Catalyst but does
+  not simulate yet: every operation fails with an error.
+  [(#1433)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1433)
+
+  The `lightning.cliffish` simulator core: an Aaronson-Gottesman tableau engine on Kokkos, the
+  buffered program of ops as received, and a planner that expands Clifford gates into Pauli
+  rotations and runs them on the tableau. The core samples shots, counts outcomes, gives exact
+  probabilities, and gives exact or shot-based expectation values and variances of Pauli sums.
+  Non-Clifford operations fail with an error. The Catalyst device does not use the core yet.
+  [(#1436)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1436)
+
+  `lightning.cliffish` now runs Clifford circuits compiled with `qp.qjit(capture=True)`: the
+  Catalyst device runs on the core, with Clifford gates, Pauli rotations at Clifford angles, Pauli
+  measurements, observables built from Pauli words, and expectation values, variances,
+  probabilities, samples and counts. With shots, expectation values are estimated from samples,
+  and so are variances of observables that square to a multiple of the identity, such as Pauli
+  words, `Hadamard` and their products, and of sums of commuting Pauli terms. Mid-circuit
+  measurements run with `mcm_method="one-shot"`, and with single-branch statistics by default.
+  [(#1437)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1437)
+
+- The Lightning-Kokkos simulator now supports simulation of state vectors with 32 or more qubits when using GPU devices.
+  [(#1382)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1382)
+
+<h3>Improvements 🛠</h3>
+
+- Adjoint differentiation on Lightning-Qubit and Lightning-Kokkos now decomposes operations to the device
+  gate set, so the basis changes of `qp.PauliRot` are no longer applied as dense `2^n x 2^n` matrices.
+  For a 12-qubit `PauliRot` gradient this reduces runtime from about 4.6 s to 0.01 s and peak memory
+  from about 1.8 GB to 0.2 GB.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+- The MPI send and receive buffer sizes for Lightning-Kokkos are now adjustable via the
+  `comm_buffer_ratio` keyword argument.
+  [(#1391)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1391)
+
+- Lightning-Qubit state vectors now support copying and pickling, so executed devices and QNodes can
+  be deep-copied while preserving their state.
+  [(#1421)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1421)
+
+- Added `PauliMeasure` to the Lightning devices TOML files.
+  [(#1389)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1389)
+
+- Lightning-Qubit now declares dynamic qubit allocation support in its TOML file.
+  [(#1407)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1407)
+
+- Lightning-Qubit, Lightning-Kokkos and Lightning-GPU now support a controlled `GlobalPhase` whose
+  controls cover every qubit.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+<h3>Breaking changes 💔</h3>
+
+- The single-argument `StateVectorKokkos` constructors (`num_qubits` and `hostdata_`) are now
+  `explicit`, disallowing implicit conversions from `std::size_t` or `std::vector`.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
+- Lightning now requires PennyLane2 and registers its devices under `pennylane2.plugins`. Use
+  `import pennylane2 as qp` and `pl2-device-test`. Lightning package names and versions are
+  unchanged; this release does not support PennyLane Classic.
+  [(#1455)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1455)
+
+- Python 3.11 is no longer supported. The minimum required Python version is now 3.12.
+  [(#1395)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1395)
+
+- The Lightning-Tensor device has been removed.
+  [(#1410)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1410)
+
+- The `"tree-traversal"` and `"device"` mid-circuit measurement methods have been removed from
+  Lightning devices. Use `mcm_method="deferred"` or `mcm_method="one-shot"` instead.
+  [(#1465)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1465)
+
+<h3>Documentation 📝</h3>
+
+- Added a "Multi-threading on CPUs" page explaining which Lightning workloads run in parallel,
+  how to set the number of threads, and which settings suit small circuits, large circuits and
+  gradients. The Lightning-Qubit device page now describes `batch_obs=True` correctly (it splits
+  Hamiltonians across threads and uses more memory, rather than saving memory), and its
+  `OMP_NUM_THREADS` examples no longer assign an integer to `os.environ`.
+  [(#1478)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1478)
+
+- The Lightning-Qubit kernel tuning page now lists the compile-time CMake options that affect
+  performance, with their defaults and when to change them, and clarifies that `LQ_ENABLE_KERNEL_OMP`
+  is a CMake flag rather than a runtime environment variable.
+  [(#1413)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1413)
+  [(#1409)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1409)
+
+- Removed the documentation page and build references to `gbenchmarks`.
+  [(#1412)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1412)
+
+<h3>Bug fixes 🐛</h3>
+
+- Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
+  values from an already moved-from vector and left them empty.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
+- The Linux and macOS wheels are now Release builds, and the Linux Lightning-Qubit wheels include the
+  OpenMP gate and measurement kernels (`LQ_ENABLE_KERNEL_OMP`), which also makes the wheels smaller.
+  The macOS wheels are built without OpenMP, since a bundled `libomp` conflicts with PyTorch's; the
+  installation docs explain how to build from source with OpenMP on macOS.
+  [(#1386)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1386)
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
+
+- Fixed adjoint differentiation of `qp.adjoint(qp.PauliRot(...))`, including nested `Adjoint`/`Pow`
+  wrappers, which silently returned a zero gradient on Lightning-Qubit and Lightning-Kokkos.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+- Fixed Lightning-GPU applying a stale cached matrix to `qp.adjoint(qp.PauliRot(...))`. It now uses the
+  native `PauliRot` kernel.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+- Fixed Lightning-GPU (including the MPI backend) applying the first matrix to every `qp.QubitUnitary` in
+  adjoint-Jacobian computations. A matrix passed with an operation is now applied directly instead of being
+  looked up in the gate cache by name.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+- Fixed multi-qubit `PauliMeasure` in the Lightning-Kokkos simulator, which measured every
+  wire of the Pauli word and returned the logical AND of the outcomes. It now measures only the
+  parity of the Pauli word, as Lightning-Qubit and Lightning-GPU do.
+  [(#1432)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1432)
+
+- `PauliMeasure` in the Lightning-Qubit, Lightning-Kokkos and Lightning-GPU simulators no longer
+  includes the identity entries of the Pauli word in the measured parity.
+  [(#1432)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1432)
+
+- Fixed a `qp.PauliRot` execution bug when handling an identity Pauli word within the compilation pipeline.
+  [(#1390)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1390)
+
+- Fixed sampling in Lightning-GPU with MPI, which ignored the seed and returned the same shots, sorted
+  by basis state, on every execution. Samples are now drawn from the seeded random number generator and,
+  for a given seed, match those of Lightning-GPU without MPI.
+  [(#1454)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1454)
+
+- Fixed an MPI deadlock in Lightning-Kokkos by selecting the correct receive source for
+  state-vector transfers in permutation cycles involving more than two ranks.
+  [(#1453)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1453)
+
+- Lightning-GPU with `mpi=True` no longer fails with "MPI communicator creation failed" when
+  the extension module was loaded with `RTLD_LOCAL` (the default for Python): `MPIRuntime` now
+  promotes the loaded MPI library's symbols to the global scope, which cuStateVec's communicator
+  needs to resolve them.
+  [(#1440)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1440)
+
+- Fixed controlled-gate execution in Lightning devices when `control_values` is passed
+  as a dynamic argument.
+  [(#1408)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1408)
+
+- Lightning now finds the scipy-openblas32 library on Windows when it is named `scipy_openblas.dll`
+  (scipy-openblas32 >= 0.3.34.481.4) as well as `libscipy_openblas.dll` (older versions).
+  [(#1462)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1462)
+
+<h3>Internal changes ⚙️</h3>
+
+- Restored the clang-tidy checks on the C++ code: the configuration was being silently ignored,
+  headers were never checked, and dependencies such as Kokkos and Catch2 were being analysed.
+  Lightning-Kokkos is now part of the clang-tidy workflow and the existing violations are fixed.
+  [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)
+
+- Kept `main` CI, wheel tests, `latest` Docker images and documentation previews on development
+  builds of `pennylane2` and, where nightly wheels are published (Linux x86_64 and macOS arm64),
+  `pennylane-catalyst` even when beta and RC wheels are available.
+  [(#1497)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1497)
+
+- Fixed `test_empty_measurements` in `mpitests/test_adjoint_jacobian.py` for JAX-only `qp.grad`.
+  [(#1499)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1499)
+
+- Updated `scripts/create_lightning_rc.sh` for the `v0.46.0` release (adding `-p`/`--pennylane_version`
+  to update `pennylane-version` in the Docker compat workflows automatically, reusing the built
+  artifacts from `upload_wheel_to_pypi.yml` in `--release_assets`, fixing the pre-release publish
+  order, cleaning up generated release notes, and enabling `upload-nightly-rc-release.yml` in
+  `--create_rc`), gated `trigger-catalyst-rc` in `upload-nightly-rc-release.yml` on an active RC
+  branch, removed the redundant `release: [published]` trigger from the individual `wheel_*.yml`
+  workflows (and added Python 3.14 to the ROCm job name), and prevented `docker_linux_x86_64.yml`
+  from updating `latest-*` tags for non-final versions.
+  [(#1496)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1496)
+
+- Merge RC v0.46.0b3 rc to main
+  [(#1493)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1493)
+
+- Test Docker images for v0.46.0b3 RC branch.
+  [(#1482)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1482)
+
+- The test workflows now use PennyLane2 when testing the release candidate branches.
+  [(#1476)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1476)
+
+- Added a singleton class that manages MPI initialization and finalization.
+  [(#1397)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1397)
+
+- Changed Lightning-Qubit and Lightning-GPU to read the `qp.PCPhase` dimension from its
+  Operator2 `compilable_args` dictionary.
+  [(#1420)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1420)
+
+- Updated Lightning for PennyLane2, where `qp.GlobalPhase` no longer acts on wires and
+  `qp.QuantumPhaseEstimation` has a new signature.
+  [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
+
+- Restored compatibility with the PennyLane2 operator contract for `qp.PauliRot`,
+  `qp.MultiControlledX`, and `qp.DiagonalQubitUnitary`.
+  [(#1415)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1415)
+
+- Fixed controlled-gate dispatch in Lightning-Kokkos and Lightning-GPU to read gate
+  parameters from the base operation instead of the `Controlled` wrapper, restoring compatibility with
+  PennyLane2, where `Controlled.parameters` now includes the control values.
+  [(#1405)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1405)
+
+- Measurement basis restoration now uses symbolic adjoints, supporting PennyLane2's
+  removal of the `qp.adjoint` `lazy` argument while preserving inverse gate order.
+  [(#1428)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1428)
+
+- Replaced the remaining uses of `QuantumTape` with `QuantumScript`, since `QuantumTape` is being
+  removed from PennyLane2.
+  [(#1456)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1456)
+
+- Removed references to the graph decomposition toggle from the tests, since the graph-based system is now the default.
+  [(#1447)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1447)
+
+- Updated shared and MPI tests and the MPI adjoint example to use JAX inputs with
+  PennyLane2's differentiation APIs and NumPy for forward data, preparing for
+  PennyLane2's Autograd interface and `qp.numpy` removal.
+  [(#1466)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1466)
+
+- Updated qchem tests and CI dependencies for the removal of PennyLane2's differentiable
+  Hartree-Fock solver.
+  [(#1464)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1464)
+
+- Updated tests to no longer use non-positive-integer wires.
+  [(#1460)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1460)
+
+- Updated the shared test helper to read operator wire counts from `wire_argnames` and
+  `arg_specs` after PennyLane2 removed `Operator2.wire_sizes`.
+  [(#1458)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1458)
+
+- A deferred-measurement test now builds its expected controlled ops with `qp.ctrl`, so it passes
+  whether or not `qp.ctrl` dispatches to `CNOT` and `CY`, which PennyLane2 no longer does.
+  [(#1435)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1435)
+
+- Removed a test that relied on `qp.qnn`, which has been removed from PennyLane2.
+  [(#1430)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1430)
+
+- Removed tests for the continuous-variable templates `qp.DisplacementEmbedding`,
+  `qp.SqueezingEmbedding`, and `qp.CVNeuralNetLayers`, following their removal from PennyLane2.
+  [(#1406)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1406)
+
+- Updated a Lightning test for `qp.ctrl(qp.GlobalPhase)` now dispatching to `PhaseShift` in PennyLane2.
+  [(#1427)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1427)
+
+- Fixed a flaky mid-circuit measurement test by including all outcomes in count dictionaries
+  and comparing their complete key sets.
+  [(#1459)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1459)
+
+- Updated dependencies: nanobind from v2.11.0 to v2.12.0 to match Catalyst, cibuildwheel from 3.1 to 4.3
+  (Windows wheels keep skipping the repair step), and the PyTorch version used in CI tests from 2.5.1 to
+  2.9.0 to match PennyLane2. Removed the unneeded `tomli` build requirement and `click` development pin.
+  GPU wheels are now repaired with `auditwheel repair --exclude` instead of the `bin/auditwheel` script,
+  which patched private auditwheel internals and pinned auditwheel to 5.x.
+  [(#1463)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1463)
+
+- Added `tomlkit` to the `dev`, `tests` and `base` dependency groups. It was previously
+  pulled in transitively through PennyLane2, which no longer depends on it.
+  [(#1422)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1422)
+
+- Bumped `black` to 26.10.1 and `pylint` to 4.1.3.
+  [(#1446)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1446)
+  [(#1443)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1443)
+
+- Updated Sphinx to version 9.0.
+  [(#1393)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1393)
+
+- The ARM CUDA wheel workflow now checks the GPU before the build and collects GPU diagnostics on failure.
+  [(#1475)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1475)
+
+- The nightly Docker images now resolve PennyLane2-compatible Catalyst nightlies from TestPyPI, since
+  the PyPI nightlies still pin PennyLane Classic and an older Lightning.
+  [(#1467)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1467)
+
+- Upgraded the macOS runner to `macos-15`.
+  [(#1394)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1394)
+
+- Added a CodeQL workflow.
+  [(#1419)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1419)
+
+- The `/benchmark` GitHub comment trigger can now accept additional arguments and has been renamed to `!benchmark`.
+  [(#1392)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1392)
+
+- The dev version update workflow now runs on `pull_request` instead of `pull_request_target`, which
+  GitHub now blocks by default in public repositories. Pull requests from forks are skipped and need
+  their version updated manually.
+  [(#1474)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1474)
+
+- Reimplemented the automatic dev version bump as a plain regular expression increment, dropping
+  the `semver` dependency. The bump produced release-candidate versions (e.g. `dev24` -> `rc.1`) after
+  semver 3.1.0 changed the behaviour of `Version.next_version`.
+  [(#1426)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1426)
+
+- Changed the runners of the dev version update, external contributor check and nightly RC upload
+  workflows, and removed the TestPyPI tokens from the wheel workflows.
+  [(#1417)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1417)
+
+- Updated the release scripts with changes from the v0.45.0 release process, and for the `v0.46.0b3`
+  pre-release and PennyLane2. The nightly RC workflow now builds the newest `vX.Y.Z_rc` branch until its
+  `vX.Y.Z_release` branch or `vX.Y.Z` tag exists.
+  [(#1385)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1385)
+  [(#1469)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1469)
+
+- Updated the nightly RC builds to upload to TestPyPI from a single workflow and always trigger
+  Catalyst's nightly RC builds, removed the global id-token permission, and fixed a typo in the
+  ROCm wheel workflow that prevented nightly RC builds from running.
+  [(#1376)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1376)
+  [(#1377)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1377)
+  [(#1379)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1379)
+  [(#1381)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1381)
+
+- Fixed the nightly RC version bump for versions created by the release script (`X.Y.Z-rcN`),
+  which were rewritten as the same `rcN` instead of being bumped.
+  [(#1486)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1486)
+
+- Added a single workflow to upload releases to PyPI. It can be run manually on a release tag, so
+  pre-releases can be uploaded to PyPI. Wheel builds started by different workflows on the same ref
+  no longer cancel each other.
+  [(#1452)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1452)
+  [(#1480)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1480)
+
+- Removed temporary CI patches that are no longer relevant after the v0.45.0 release.
+  [(#1388)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1388)
+
+- Bumped the version.
+  [(#1374)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1374)
+
+<h3>Contributors ✍️</h3>
+
+This release contains contributions from (in alphabetical order):
+
+Runor Agbaire,
+Ali Asadi,
+Astral Cai,
+Yushao Chen,
+Marcus Edwards,
+Ali Farazdaghi,
+David Ittah,
+Jeffrey Kam,
+Mehmet Niyazi Kayi,
+Christina Lee,
+Joseph Lee,
+Anton Naim Ibrahim,
+Mudit Pandey,
+Andrija Paurevic,
+Chen Shoval,
+Kalman Szenes,
+Jaume Villasante,
+David Wierichs,
+Jake Zaia.
+
+---
+
+# Release 0.45.0
+
+<h3>New features since last release</h3>
+
+- Added support for `qp.pauli_measure` simulation for Catalyst.
   [(#1327)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1327)
 
-- Added support for `qml.PauliRot` simulation for Catalyst.
+- Added support for `qp.PauliRot` simulation for Catalyst.
   [(#1322)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1322)
 
 <h3>Improvements 🛠</h3>
 
-- Avoid decomposing unsupported gates and templates into `QubitUnitary` when not specified in the device TOML file of Lightning simulators from Catalyst.
+- Linux and MacOS `lightning.qubit` wheels are now built with OpenMP support for all kernel types (LM, AVX2, and AVX512), enabling better performance tuning for CPU simulations.
+  [(#1133)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1133)
+
+- Added a C++ kernel for the `qp.PauliRot` simulation on `lightning.gpu`.
+  [(#1329)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1329)
+
+- Unsupported gates and templates now avoid decomposing into `QubitUnitary` when not specified in the device TOML file of Lightning simulators from Catalyst.
   [(#1348)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1348)
+
+- Cleaned up the preprocess transforms of the Lightning devices, updating the calls to `decompose` with the correct gate set.
+  [(#1341)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1341)
+
+<h3>Documentation 📝</h3>
+
+- The `qml` alias as in `import pennylane as qml` has been updated to `qp` in our source code and documentation.
+  [(#1362)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1362)
+  [(#1363)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1363)
+  [(#1366)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1366)
+
+- A new AI policy document is now applied across the PennyLaneAI organization for all AI contributions.
+  [(#1364)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1364)
 
 - Added sitemap configuration and SEO improvements to documentation, including noindex meta tags for C++ API reference pages.
   [(#1331)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1331)
 
-- Added a C++ kernel for the `qml.PauliRot` simulation on `lightning.gpu`.
-  [(#1329)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1329)
-
-- Linux and MacOS `lightning.qubit` wheels are now built with OpenMP support for all kernel types (LM, AVX2, and AVX512), enabling better performance tuning for CPU simulations.
-  [(#1133)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1133)
-
-<h3>Breaking changes 💔</h3>
-
-<h3>Deprecations 👋</h3>
-
-<h3>Documentation 📝</h3>
-
 <h3>Bug fixes 🐛</h3>
 
-- Fixed erroneous tranposed result when computing the adjoint jacobian with `lightning.qubit` from Catalyst.
+- Fixed an erroneous transposed result when computing the adjoint jacobian with `lightning.qubit` from Catalyst.
   [(#1337)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1337)
 
+- Fixed erroneous entanglement check during single qubit deallocation
+  [(#1380)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1380)
+
 <h3>Internal changes ⚙️</h3>
+
+- Merge v0.45.0 release candidate to main.
+  [(#1384)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1384)
+
+- Updated default branch from `master` to `main`.
+  [(#1356)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1356)
+  [(#1361)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1361)
+
+- Upgraded Kokkos from v4.5.0 to v5.1.0.
+  [(#1308)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1308)
+
+- Test Docker images for v0.45.0 RC branch.
+  [(#1373)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1373)
+
+- Modified the code coverage options to no longer skip lines containing "pass".
+  [(#1369)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1369)
+
+- Removed `lightning_interpreter` from pennylane-lightning.
+  [(#1367)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1367)
+
+- Fixed Python MPI tests involving differentiation to use PennyLane Numpy.
+  [(#1365)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1365)
+
+- Bumped `black` version to 26.3.1 to eliminate a vulnerability reported by dependabot.
+  [(#1360)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1360)
+
+- Fixed a security issue in the triggering mechanism of one of the GH Actions scripts.
+  [(#1359)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1359)
 
 - Upgrade CIs to use CUDA 12.9.
   [(#1353)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1353)
   [(#1354)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1354)
   [(#1355)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1355)
 
-- Update Catch2 testing framework to v3.11.
+- Updated Catch2 testing framework to v3.11.
   [(#1350)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1350)
 
-- Update internal dependencies versions for Nanobind (2.11), cmake (3.26), sphinxcontrib-htmlhelp (2.1.0)
+- Updated internal dependencies versions for Nanobind (2.11), cmake (3.26), sphinxcontrib-htmlhelp (2.1.0).
   [(#1347)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1347)
 
 - Added workflow to create and upload nightly builds of the RC branch and trigger Catalyst's nightly RC builds.
   [(#1344)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1344)
+  [(#1376)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1376)
 
 - Updated Github docker build action to use relevant lightning branch.
   [(#1346)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1346)
 
-- Remove dependency for GCC-11 when building `lightning.amdgpu`.
+- Remove dependency on GCC-11 when building `lightning.amdgpu`.
   [(#1343)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1343)
   [(#1349)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1349)
 
-- Cleaned up the preprocess transforms of the lightning devices, updating the calls to `decompose` with the correct gate set.
-  [(#1341)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1341)
-
-- Remove MPICH checks from CI pipelines for Lightning devices with MPI distributed support.
+- Removed MPICH checks from CI pipelines for Lightning devices with MPI distributed support.
   [(#1342)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1342)
 
 - Temporarily updated CI for stable versions to install from `requirements-tests.txt`, and fixed tests to work with pytest 9.0 and updated `queue_category` in PennyLane.
@@ -81,7 +476,7 @@
   [(#1320)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1320)
 
 - Updated `pyproject.toml` with project dependencies to replace the requirements files. Updated workflows to use installations from `pyproject.toml`.
-  [(1334)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1334)
+  [(#1334)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1334)
 
 <h3>Contributors ✍️</h3>
 
@@ -90,10 +485,15 @@ This release contains contributions from (in alphabetical order):
 Runor Agbaire,
 Ali Asadi,
 Astral Cai,
-Ashish Kanwar Singh,
+Yushao Chen,
+Thomas Germain,
 Jeffrey Kam,
 Joseph Lee,
-Jake Zaia.
+Anton Naim Ibrahim,
+Luis Alfredo Nuñez Meneses,
+Ashish Kanwar Singh,
+Jake Zaia,
+Hong-Sheng Zheng.
 
 ---
 
@@ -138,6 +538,10 @@ Jake Zaia.
   [(#1292)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1292)
 
 <h3>Internal changes ⚙️</h3>
+
+- Added permissions to all GitHub Actions workflows.
+  [(#1370)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1370)
+  [(#1371)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1371)
 
 - Updated references to Pennylane's `master` to reference `main`.
   [(#1351)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1351)

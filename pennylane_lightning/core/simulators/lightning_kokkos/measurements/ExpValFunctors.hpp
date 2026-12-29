@@ -13,6 +13,7 @@
 // limitations under the License.
 #pragma once
 #include <Kokkos_Core.hpp>
+#include <utility>
 
 #include "BitUtil.hpp"
 #include "Error.hpp"
@@ -22,6 +23,7 @@
 namespace {
 using namespace Pennylane::Util;
 using Pennylane::LightningKokkos::Util::one;
+using Pennylane::LightningKokkos::Util::TeamPolicy;
 using Pennylane::LightningKokkos::Util::vector2view;
 using Pennylane::LightningKokkos::Util::wires2Parity;
 } // namespace
@@ -40,12 +42,11 @@ template <class PrecisionT> struct getExpValPauliWordFunctor {
     bitmask_t zmask = 0;
     std::size_t num_y;
 
-    getExpValPauliWordFunctor(const KokkosComplexVector &arr_,
-                              std::size_t num_qubits_,
+    getExpValPauliWordFunctor(KokkosComplexVector arr_, std::size_t num_qubits_,
                               const std::vector<std::size_t> &X_wires,
                               const std::vector<std::size_t> &Y_wires,
                               const std::vector<std::size_t> &Z_wires)
-        : arr(arr_), num_y(Y_wires.size()) {
+        : arr(std::move(arr_)), num_y(Y_wires.size()) {
         for (std::size_t x_wire : X_wires) {
             xmask |= (one << (num_qubits_ - 1 - x_wire));
         }
@@ -63,9 +64,9 @@ template <class PrecisionT> struct getExpValPauliWordFunctor {
         std::size_t y_factors = 2 * Kokkos::popcount(k & ymask) + num_y;
         ComplexT prefactor{static_cast<PrecisionT>((y_factors + 1) % 2),
                            static_cast<PrecisionT>(y_factors % 2)};
-        prefactor *= (((y_factors / 2) % 2) ^ (Kokkos::popcount(k & zmask) % 2))
-                         ? -1.0
-                         : 1.0;
+        const std::size_t z_parity =
+            static_cast<std::size_t>(Kokkos::popcount(k & zmask)) % 2;
+        prefactor *= ((((y_factors / 2) % 2) ^ z_parity) != 0U) ? -1.0 : 1.0;
         expval += real(conj(arr(j)) * arr(k) * prefactor);
     }
 };
@@ -101,7 +102,7 @@ template <class PrecisionT> struct getExpectationValuePauliXFunctor {
         std::size_t num_qubits, const std::vector<std::size_t> &wires) {
         arr = arr_;
         rev_wire = num_qubits - wires[0] - 1;
-        rev_wire_shift = (static_cast<std::size_t>(1U) << rev_wire);
+        rev_wire_shift = (one << rev_wire);
         wire_parity = fillTrailingOnes(rev_wire);
         wire_parity_inv = fillLeadingOnes(rev_wire + 1);
     }
@@ -130,7 +131,7 @@ template <class PrecisionT> struct getExpectationValuePauliYFunctor {
         std::size_t num_qubits, const std::vector<std::size_t> &wires) {
         arr = arr_;
         rev_wire = num_qubits - wires[0] - 1;
-        rev_wire_shift = (static_cast<std::size_t>(1U) << rev_wire);
+        rev_wire_shift = (one << rev_wire);
         wire_parity = fillTrailingOnes(rev_wire);
         wire_parity_inv = fillLeadingOnes(rev_wire + 1);
     }
@@ -163,7 +164,7 @@ template <class PrecisionT> struct getExpectationValuePauliZFunctor {
         std::size_t num_qubits, const std::vector<std::size_t> &wires) {
         arr = arr_;
         rev_wire = num_qubits - wires[0] - 1;
-        rev_wire_shift = (static_cast<std::size_t>(1U) << rev_wire);
+        rev_wire_shift = (one << rev_wire);
         wire_parity = fillTrailingOnes(rev_wire);
         wire_parity_inv = fillLeadingOnes(rev_wire + 1);
     }
@@ -191,7 +192,7 @@ template <class PrecisionT> struct getExpectationValueHadamardFunctor {
         std::size_t num_qubits, const std::vector<std::size_t> &wires) {
         arr = arr_;
         rev_wire = num_qubits - wires[0] - 1;
-        rev_wire_shift = (static_cast<std::size_t>(1U) << rev_wire);
+        rev_wire_shift = (one << rev_wire);
         wire_parity = fillTrailingOnes(rev_wire);
         wire_parity_inv = fillLeadingOnes(rev_wire + 1);
     }
@@ -217,7 +218,7 @@ template <class PrecisionT> struct getExpValMultiQubitOpFunctor {
         Kokkos::View<ComplexT *,
                      Kokkos::DefaultExecutionSpace::scratch_memory_space,
                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
-    using MemberType = Kokkos::TeamPolicy<>::member_type;
+    using MemberType = TeamPolicy<>::member_type;
 
     KokkosComplexVector arr;
     KokkosComplexVector matrix;
@@ -295,14 +296,14 @@ template <class PrecisionT> struct getExpectationValueSparseFunctor {
     std::size_t length;
 
     getExpectationValueSparseFunctor(KokkosComplexVector arr_,
-                                     const KokkosComplexVector data_,
-                                     const KokkosSizeTVector indices_,
-                                     const KokkosSizeTVector indptr_) {
+                                     const KokkosComplexVector &data_,
+                                     const KokkosSizeTVector &indices_,
+                                     const KokkosSizeTVector &indptr_) {
         length = indices_.size();
         indices = indices_;
         indptr = indptr_;
         data = data_;
-        arr = arr_;
+        arr = std::move(arr_);
     }
 
     KOKKOS_INLINE_FUNCTION
@@ -337,7 +338,7 @@ template <class PrecisionT> struct getExpVal1QubitOpFunctor {
         matrix = matrix_;
         num_qubits = num_qubits_;
         rev_wire = num_qubits - wires_[0] - 1;
-        rev_wire_shift = (static_cast<std::size_t>(1U) << rev_wire);
+        rev_wire_shift = (one << rev_wire);
         wire_parity = fillTrailingOnes(rev_wire);
         wire_parity_inv = fillLeadingOnes(rev_wire + 1);
     }
@@ -356,7 +357,7 @@ template <class PrecisionT> struct getExpVal1QubitOpFunctor {
 };
 
 /// @cond DEV
-#define EXPVALENTRY2(xx, yy) xx << 2 | yy
+#define EXPVALENTRY2(xx, yy) (std::size_t{xx} << 2U | std::size_t{yy})
 #define EXPVALTERM2(xx, yy, iyy) matrix(EXPVALENTRY2(xx, yy)) * arr(iyy)
 #define EXPVAL2(ixx, xx)                                                       \
     conj(arr(ixx)) *                                                           \
@@ -395,8 +396,8 @@ template <class PrecisionT> struct getExpVal2QubitOpFunctor {
 
         rev_wire0 = num_qubits - wires_[1] - 1;
         rev_wire1 = num_qubits - wires_[0] - 1;
-        rev_wire0_shift = static_cast<std::size_t>(1U) << rev_wire0;
-        rev_wire1_shift = static_cast<std::size_t>(1U) << rev_wire1;
+        rev_wire0_shift = one << rev_wire0;
+        rev_wire1_shift = one << rev_wire1;
         rev_wire_min = std::min(rev_wire0, rev_wire1);
         rev_wire_max = std::max(rev_wire0, rev_wire1);
         parity_low = fillTrailingOnes(rev_wire_min);
@@ -421,7 +422,7 @@ template <class PrecisionT> struct getExpVal2QubitOpFunctor {
 };
 
 /// @cond DEV
-#define EXPVALENTRY3(xx, yy) xx << 3 | yy
+#define EXPVALENTRY3(xx, yy) (std::size_t{xx} << 3U | std::size_t{yy})
 #define EXPVALTERM3(xx, yy, iyy) matrix(EXPVALENTRY3(xx, yy)) * arr(iyy)
 #define EXPVAL3(ixx, xx)                                                       \
     conj(arr(ixx)) *                                                           \
@@ -485,7 +486,7 @@ template <class PrecisionT> struct getExpVal3QubitOpFunctor {
 };
 
 /// @cond DEV
-#define EXPVALENTRY4(xx, yy) xx << 4 | yy
+#define EXPVALENTRY4(xx, yy) (std::size_t{xx} << 4U | std::size_t{yy})
 #define EXPVALTERM4(xx, yy, iyy) matrix(EXPVALENTRY4(xx, yy)) * arr(iyy)
 #define EXPVAL4(ixx, xx)                                                       \
     conj(arr(ixx)) *                                                           \
@@ -574,7 +575,7 @@ template <class PrecisionT> struct getExpVal4QubitOpFunctor {
 };
 
 /// @cond DEV
-#define EXPVALENTRY5(xx, yy) xx << 5 | yy
+#define EXPVALENTRY5(xx, yy) (std::size_t{xx} << 5U | std::size_t{yy})
 #define EXPVALTERM5(xx, yy, iyy) matrix(EXPVALENTRY5(xx, yy)) * arr(iyy)
 #define EXPVAL5(ixx, xx)                                                       \
     conj(arr(ixx)) *                                                           \

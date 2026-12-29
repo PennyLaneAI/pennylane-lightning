@@ -12,10 +12,13 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 import sys, os, re, inspect
+from importlib.metadata import version as pkg_version
 from unittest.mock import MagicMock
 from pathlib import Path
 import subprocess
 import json
+
+from packaging.version import Version
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -29,7 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath("doc")), "doc"))
 currdir = Path(__file__).resolve().parent  # PROJECT_SOURCE_DIR/docs
 PROJECT_SOURCE_DIR = currdir.parent
 CPP_SOURCE_DIR = PROJECT_SOURCE_DIR.joinpath("pennylane_lightning/core")
-CPP_EXCLUDE_DIRS = ["tests", "benchmarks"]  # relative to CPP_SOURCE_DIR
+CPP_EXCLUDE_DIRS = ["tests"]  # relative to CPP_SOURCE_DIR
 
 
 def obtain_cpp_files():
@@ -85,7 +88,7 @@ for mod_name in MOCK_MODULES:
 # -- General configuration ------------------------------------------------
 
 # If your documentation needs a minimal Sphinx version, state it here.
-needs_sphinx = "8.1"
+needs_sphinx = "9.0"
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
@@ -123,7 +126,9 @@ html_baseurl = os.environ.get(
     "READTHEDOCS_CANONICAL_URL", "https://docs.pennylane.ai/projects/lightning/"
 )
 
-intersphinx_mapping = {"pennylane": ("https://docs.pennylane.ai/en/stable/", None)}
+# PennyLane's stable docs remain on 0.x until the 2.0.0 release.
+_pl_docs = "latest" if Version(pkg_version("pennylane2")).is_prerelease else "stable"
+intersphinx_mapping = {"pennylane2": (f"https://docs.pennylane.ai/en/{_pl_docs}/", None)}
 
 autosummary_generate = True
 autosummary_imported_members = False
@@ -250,7 +255,7 @@ html_theme_options = {
 }
 
 edit_on_github_project = "PennyLaneAI/pennylane-lightning"
-edit_on_github_branch = "master/doc"
+edit_on_github_branch = "main/doc"
 
 # -- Sitemap settings -----------------------------------------------------
 sitemap_url_scheme = "{link}"

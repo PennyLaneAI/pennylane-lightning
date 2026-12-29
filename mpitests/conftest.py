@@ -14,17 +14,21 @@
 """
 Pytest configuration file for PennyLane-Lightning MPI test suite.
 """
+
 # pylint: disable=missing-function-docstring,wrong-import-order,unused-import
 
 import itertools
 import os
 
-import pennylane as qml
+import jax
+import numpy as np
+import pennylane2 as qp
 import pytest
-from pennylane import numpy as np
-from pennylane.exceptions import DeviceError
+from pennylane2.exceptions import DeviceError
 
 import pennylane_lightning
+
+jax.config.update("jax_enable_x64", True)
 
 # Tuple passed to distributed device ctor
 # np.complex for data type and True or False
@@ -93,7 +97,7 @@ def get_device():
 
 device_name = get_device()
 
-if device_name not in qml.plugin_devices:
+if device_name not in qp.plugin_devices:
     raise DeviceError(
         f"Device {device_name} does not exist. Make sure the required plugin is installed."
     )
@@ -128,7 +132,7 @@ else:
 )
 def qubit_device(request):
     def _device(wires):
-        return qml.device(
+        return qp.device(
             device_name,
             wires=wires,
             mpi=True,

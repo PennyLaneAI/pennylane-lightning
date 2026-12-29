@@ -33,8 +33,8 @@ namespace Pennylane::Util {
 template <typename ComplexT, typename IndexT = std::size_t>
 struct SparseMatrixCSR {
     // Define PrecisionT as the floating-point type corresponding to ComplexT
-    using PrecisionT = typename std::remove_reference<
-        decltype(std::declval<ComplexT>().real())>::type;
+    using PrecisionT =
+        std::remove_reference_t<decltype(std::declval<ComplexT>().real())>;
 
     std::vector<IndexT>
         row_map; // j element encodes the total number of non-zeros above row j
@@ -261,7 +261,7 @@ struct SparseMatrixCSR {
     friend std::ostream &
     operator<<(std::ostream &os,
                const SparseMatrixCSR<ComplexT, IndexT> &matrix) {
-        os << "Sparse Matrix (CSR):" << std::endl;
+        os << "Sparse Matrix (CSR):" << '\n';
         for (IndexT i = 0; i < matrix.num_rows; ++i) {
             for (IndexT j = matrix.row_map[i]; j < matrix.row_map[i + 1]; ++j) {
                 auto value = matrix.values[j];

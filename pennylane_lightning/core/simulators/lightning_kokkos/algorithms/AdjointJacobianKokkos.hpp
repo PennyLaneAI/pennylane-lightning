@@ -50,9 +50,9 @@ class AdjointJacobian final
      * @param scaling_coeff Generator coefficient for given gate derivative.
      * @param idx Linear Jacobian index.
      */
-    inline void updateJacobian(StateVectorT &sv1, StateVectorT &sv2,
-                               std::span<PrecisionT> &jac,
-                               PrecisionT scaling_coeff, std::size_t idx) {
+    void updateJacobian(StateVectorT &sv1, StateVectorT &sv2,
+                        std::span<PrecisionT> &jac, PrecisionT scaling_coeff,
+                        std::size_t idx) {
         auto element = -2 * scaling_coeff *
                        getImagOfComplexInnerProduct<PrecisionT>(sv1.getView(),
                                                                 sv2.getView());
@@ -81,7 +81,7 @@ class AdjointJacobian final
      * generator defined for this gate.
      *
      * @param jac Preallocated vector for Jacobian data results.
-     * @param jd JacobianData represents the QuantumTape to differentiate.
+     * @param jd JacobianData represents the QuantumScript to differentiate.
      * @param apply_operations Indicate whether to apply operations to tape.psi
      * prior to calculation.
      */

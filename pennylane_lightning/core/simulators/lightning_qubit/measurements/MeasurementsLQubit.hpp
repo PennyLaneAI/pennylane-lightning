@@ -355,6 +355,7 @@ class Measurements final
             "The lengths of the list of operations and wires do not match.");
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 expval(operations_list[index], wires_list[index]));
@@ -527,6 +528,7 @@ class Measurements final
 
         std::vector<PrecisionT> expected_value_list;
 
+        expected_value_list.reserve(operations_list.size());
         for (std::size_t index = 0; index < operations_list.size(); index++) {
             expected_value_list.emplace_back(
                 var(operations_list[index], wires_list[index]));
@@ -695,9 +697,9 @@ class Measurements final
      * @param ket Constant reference to the base statevector.
      * @return PrecisionT
      */
-    auto inline calculateObsExpval(StateVectorT &bra,
-                                   const Observable<StateVectorT> &obs,
-                                   const StateVectorT &ket) -> PrecisionT {
+    auto calculateObsExpval(StateVectorT &bra,
+                            const Observable<StateVectorT> &obs,
+                            const StateVectorT &ket) -> PrecisionT {
         obs.applyInPlace(bra);
         return std::real(
             innerProdC(bra.getData(), ket.getData(), ket.getLength()));
@@ -713,9 +715,8 @@ class Measurements final
      * @param ket Constant reference to the base statevector.
      * @return PrecisionT
      */
-    auto inline calculateObsVar(StateVectorT &bra,
-                                const Observable<StateVectorT> &obs,
-                                const StateVectorT &ket) -> PrecisionT {
+    auto calculateObsVar(StateVectorT &bra, const Observable<StateVectorT> &obs,
+                         const StateVectorT &ket) -> PrecisionT {
         obs.applyInPlace(bra);
         PrecisionT mean_square = std::real(
             innerProdC(bra.getData(), bra.getData(), bra.getLength()));

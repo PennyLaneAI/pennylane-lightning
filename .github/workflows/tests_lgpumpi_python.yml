@@ -5,11 +5,11 @@ on:
       lightning-version:
         type: string
         required: true
-        description: The version of lightning to use. Valid values are either 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of lightning to use. Valid values are either 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
       pennylane-version:
         type: string
         required: true
-        description: The version of PennyLane to use. Valid values are either 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of PennyLane to use. Valid values are either 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
   push:
     branches:
       - main
@@ -21,6 +21,7 @@ on:
       - ready_for_review
     paths-ignore:
       - .github/**
+      - '!.github/actions/set-pennylane-install-test-vars/**'
       - '!.github/workflows/tests_lgpumpi_python.yml'
       - pennylane_lightning/core/_version.py
       - pennylane_lightning/core/simulators/lightning_kokkos/**
@@ -36,6 +37,9 @@ env:
 concurrency:
   group: tests_lgpumpi_python-${{ github.ref }}-${{ github.event_name }}-${{ inputs.lightning-version }}-${{ inputs.pennylane-version }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
 
@@ -58,19 +62,28 @@ jobs:
         with:
           fetch-tags: true
 
+      - uses: ./.github/actions/set-pennylane-install-test-vars
+        with:
+          lightning-version: ${{ inputs.lightning-version }}
+          pennylane-version: ${{ inputs.pennylane-version }}
+
       - name: Checkout Catalyst
         uses: actions/checkout@v4
         with:
           repository: PennyLaneAI/catalyst
           path: ${{ github.workspace}}/catalyst
-          ref: ${{ (inputs.pennylane-version == 'stable' && 'v0.14.0') || 'main' }} # FIXME: remove after v0.45 release
 
       - name: Switch to release build of Catalyst
         if: inputs.lightning-version == 'release'
         run: |
           cd ${{ github.workspace}}/catalyst
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
           git log -1 --format='%H'
           cd ${{ github.workspace }}
 
@@ -78,15 +91,18 @@ jobs:
         if: inputs.lightning-version == 'release'
         run: |
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          RC_BRANCH=$(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v0.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
 
       - name: Switch to stable build of Lightning
         if: inputs.lightning-version == 'stable'
         run: |
           git fetch --tags --force
           git checkout latest_release
-          # FIXME: remove after v0.45 release:
-          sed -i "2068i\            PL_CUDA_IS_SUCCESS(cudaDeviceSynchronize());" $PWD/pennylane_lightning/core/simulators/lightning_gpu/StateVectorCudaMPI.hpp
 
 
       - uses: actions/setup-python@v5
@@ -137,17 +153,12 @@ jobs:
           PL_BACKEND: lightning_qubit
         run: |
           source /etc/profile.d/modules.sh && module use /opt/modules/ && module load ${{ matrix.mpilib }}
-          if [[ "${{ inputs.lightning-version }}" == "stable" ]]; then # FIXME: remove after v0.45 release
-            python -m pip install -r requirements-tests.txt
-            python -m pip install pytest==8.4.2
-          else
-            python -m pip install --group tests
-          fi
+          python -m pip install --group tests
           python -m pip install custatevec-cu12 # required for CUQUANTUM_SDK path
           # pyscf is not compatible with numpy 2.4 yet
           python -m pip install mpi4py openfermionpyscf "numpy<2.4"
           python scripts/configure_pyproject_toml.py || true
-          python -m pip install . -vv
+          python -m pip install $PENNYLANE2_PIP_ARGS . -vv
 
       - name: Checkout PennyLane for release or latest build
         if: inputs.pennylane-version == 'release' || inputs.pennylane-version == 'latest'
@@ -161,15 +172,20 @@ jobs:
         run: |
           cd pennylane
           git checkout main
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          python -m pip uninstall -y pennylane pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Switch to release build of PennyLane
         if: inputs.pennylane-version == 'release'
         run: |
           cd pennylane
           git fetch --all
-          git checkout $(git branch -a --list "origin/v0.*rc*" | sort | tail -1)
-          python -m pip uninstall -y pennylane && python -m pip install . -vv --no-deps
+          RC_BRANCH=$(git branch -a --list "origin/v2.*rc*" | sort -V | tail -1)
+          if [ -z "$RC_BRANCH" ]; then
+            echo "::error::No RC branch matching origin/v2.*rc* in $(basename "$PWD")"
+            exit 1
+          fi
+          git checkout $RC_BRANCH
+          python -m pip uninstall -y pennylane2 && python -m pip install . -vv --no-deps
 
       - name: Install Stable PennyLane
         if: inputs.pennylane-version == 'stable'
@@ -190,7 +206,7 @@ jobs:
                       -DCMAKE_CUDA_ARCHITECTURES=${{ env.CI_CUDA_ARCH }} \
                       -DPython_EXECUTABLE=${{ steps.python_path.outputs.python }} \
                       -DLIGHTNING_CATALYST_SRC_PATH=${{ github.workspace }}/catalyst" \
-          python -m pip install . -vv
+          python -m pip install $PENNYLANE2_PIP_ARGS . -vv
 
       # There are issues running py-cov with MPI. A solution is to use coverage as reported
       # [here](https://github.com/pytest-dev/pytest-cov/issues/237#issuecomment-544824228)

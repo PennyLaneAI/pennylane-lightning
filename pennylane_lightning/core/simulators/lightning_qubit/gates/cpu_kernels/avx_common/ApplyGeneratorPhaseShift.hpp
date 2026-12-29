@@ -54,7 +54,7 @@ struct ApplyGeneratorPhaseShift {
                               [[maybe_unused]] bool inverse) -> PrecisionT {
         constexpr auto factor = factorInternal<rev_wire>();
         PL_LOOP_PARALLEL(1)
-        for (std::size_t k = 0; k < (1U << num_qubits); k += packed_size / 2) {
+        for (std::size_t k = 0; k < exp2(num_qubits); k += packed_size / 2) {
             const auto v = PrecisionAVXConcept::load(arr + k);
             PrecisionAVXConcept::store(arr + k, factor * v);
         }

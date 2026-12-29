@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "CacheManager.hpp"
@@ -196,6 +197,24 @@ TEST_CASE("Mid-circuit measurement test with invalid postselect value",
 
     REQUIRE_THROWS_WITH(sim->Measure(q, 2), Catch::Matchers::ContainsSubstring(
                                                 "Invalid postselect value"));
+}
+
+TEST_CASE("PauliMeasure ignores identity entries", "[Measures]") {
+    // |10> is an eigenstate of every Pauli word below, so each measurement is
+    // deterministic and leaves the state unchanged.
+    std::unique_ptr<LQSimulator> sim = std::make_unique<LQSimulator>();
+    std::vector<intptr_t> Qs = sim->AllocateQubits(2);
+    sim->NamedOperation("PauliX", {}, {Qs[0]}, false);
+
+    CHECK(*sim->PauliMeasure("ZI", Qs));
+    CHECK_FALSE(*sim->PauliMeasure("IZ", Qs));
+    CHECK_FALSE(*sim->PauliMeasure("ZI", {Qs[1], Qs[0]}));
+    CHECK_FALSE(*sim->PauliMeasure("II", Qs));
+
+    std::vector<std::complex<double>> state(1U << sim->GetNumQubits());
+    DataView<std::complex<double>, 1> view(state);
+    sim->State(view);
+    CHECK(std::abs(state[2]) == Approx(1.0).margin(1e-6));
 }
 
 TEST_CASE("Expval(ObsT) test with invalid key for cached observables",
@@ -1746,7 +1765,7 @@ TEST_CASE("Counts and PartialCounts tests with numWires=0-4 shots=100",
     CHECK(eigvals0.size() == 1);
     CHECK(eigvals0[0] == 0.0);
     CHECK(counts0.size() == 1);
-    CHECK(counts0[0] == static_cast<int64_t>(shots));
+    CHECK(std::cmp_equal(counts0[0], shots));
     CHECK((eigvals1[0] == 0. && eigvals1[1] == 1.));
     CHECK((eigvals2[0] == 0. && eigvals2[1] == 1. && eigvals2[2] == 2. &&
            eigvals2[3] == 3.));

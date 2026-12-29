@@ -5,11 +5,11 @@ on:
       lightning-version:
         type: string
         required: true
-        description: The version of Lightning to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of Lightning to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
       pennylane-version:
         type: string
         required: true
-        description: The version of PennyLane to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from master)
+        description: The version of PennyLane to use. Valid values are either 'release' (most recent release candidate), 'stable' (most recent git-tag) or 'latest' (most recent commit from main)
   pull_request:
     types:
       - opened
@@ -18,7 +18,10 @@ on:
       - ready_for_review
   push:
     branches:
-      - master
+      - main
+
+permissions:
+  contents: read
 
 env:
   CI_CUDA_ARCH: 86
@@ -57,7 +60,7 @@ jobs:
     needs: [builddeps]
     strategy:
       matrix:
-        pl_backend: ["lightning_gpu", "lightning_tensor"]
+        pl_backend: ["lightning_gpu"]
         cuda_version: ["12"]
 
     name: C++ Tests (${{ matrix.pl_backend }}, cuda-${{ matrix.cuda_version }})
@@ -85,7 +88,6 @@ jobs:
         with:
           repository: PennyLaneAI/catalyst
           path: ${{ github.workspace}}/catalyst
-          ref: ${{ (inputs.pennylane-version == 'stable' && 'v0.14.0') || 'main' }} # FIXME: remove after v0.45 release
 
       - name: Switch to release build of Catalyst
         if: inputs.lightning-version == 'release'
@@ -145,11 +147,6 @@ jobs:
         run: |
           python -m pip install custatevec-cu${{ matrix.cuda_version }}
 
-      - name: Install required lightning_tensor only packages
-        if: matrix.pl_backend == 'lightning_tensor'
-        run: |
-          python -m pip install cutensornet-cu${{ matrix.cuda_version }}
-
       - name: Build and run unit tests
         run: |
           cd main
@@ -160,6 +157,7 @@ jobs:
             -DPL_BACKEND=${{ matrix.pl_backend }} \
             -DSCIPY_OPENBLAS=$(python -c "import scipy_openblas32; print(scipy_openblas32.get_lib_dir())") \
             -DCMAKE_CXX_COMPILER=$(which g++-$GCC_VERSION) \
+            -DCMAKE_CUDA_ARCHITECTURES=${{ env.CI_CUDA_ARCH }} \
             -DCMAKE_CUDA_HOST_COMPILER=$(which gcc-$GCC_VERSION) \
             -DENABLE_COVERAGE=ON \
             -G Ninja \

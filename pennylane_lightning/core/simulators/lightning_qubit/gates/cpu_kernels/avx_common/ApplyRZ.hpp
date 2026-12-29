@@ -48,7 +48,7 @@ template <typename PrecisionT, std::size_t packed_size> struct ApplyRZ {
         constexpr static auto perm = compilePermutation<PrecisionT>(
             swapRealImag(identity<packed_size>()));
         PL_LOOP_PARALLEL(1)
-        for (std::size_t n = 0; n < (1U << num_qubits); n += packed_size / 2) {
+        for (std::size_t n = 0; n < exp2(num_qubits); n += packed_size / 2) {
             const auto v = PrecisionAVXConcept::load(arr + n);
             const auto w = permute<perm>(v);
             PrecisionAVXConcept::store(arr + n,

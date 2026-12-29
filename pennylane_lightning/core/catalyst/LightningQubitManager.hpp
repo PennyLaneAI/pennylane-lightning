@@ -54,7 +54,9 @@ class QubitManager final {
     QubitManager(QubitManager &&) = delete;
     QubitManager &operator=(QubitManager &&) = delete;
 
-    auto getNumQubits() const -> size_t { return this->qubit_id_map.size(); }
+    [[nodiscard]] auto getNumQubits() const -> size_t {
+        return this->qubit_id_map.size();
+    }
 
     auto isValidQubitId(ProgramQubitID program_id) const -> bool {
         return this->qubit_id_map.contains(program_id);
@@ -109,7 +111,7 @@ class QubitManager final {
         return program_ids;
     }
 
-    auto getAllQubitIds() -> std::vector<ProgramQubitID> const {
+    auto getAllQubitIds() const -> std::vector<ProgramQubitID> {
         std::vector<ProgramQubitID> program_ids;
         program_ids.reserve(getNumQubits());
 
@@ -121,7 +123,7 @@ class QubitManager final {
     }
 
     auto popFreeQubit() -> std::optional<DeviceQubitID> {
-        if (this->free_device_qubits.size() == 0) {
+        if (this->free_device_qubits.empty()) {
             return std::nullopt;
         }
 

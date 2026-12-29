@@ -12,7 +12,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "11" CACHE STRING "Minimum OS X deployment versi
 set(CMAKE_CXX_STANDARD 20) # At least C++20 is required
 
 project(pennylane_lightning
-    DESCRIPTION "C++ suite of state-vector and tensor network simulators bindings for PennyLane. "
+    DESCRIPTION "C++ suite of state-vector simulators bindings for PennyLane. "
     LANGUAGES CXX
 )
 
@@ -63,7 +63,6 @@ endif()
 
 # Other build options
 option(BUILD_TESTS "Build cpp tests" OFF)
-option(BUILD_BENCHMARKS "Enable cpp benchmarks" OFF)
 
 # Backend
 set(PL_BACKEND "lightning_qubit" CACHE STRING "PennyLane Lightning backend")
@@ -77,9 +76,8 @@ endif()
 # Print PL_BACKEND
 foreach(BACKEND ${PL_BACKEND})
     message(STATUS "PL_BACKEND: ${BACKEND}")
-    if("${BACKEND}" STREQUAL "lightning_tensor")
-        set(PL_TENSOR_BACKEND "cutensornet" CACHE STRING "PennyLane LightningTensor backed by cutensornet")
-        set(PL_TENSOR "${PL_BACKEND}_${PL_TENSOR_BACKEND}")
+    if("${BACKEND}" STREQUAL "lightning_cliffish")
+        set(PL_CLIFFISH "${BACKEND}")
     endif()
 endforeach()
 
@@ -100,7 +98,7 @@ if(ENABLE_PYTHON)
 
     FetchContent_Declare(nanobind
                 GIT_REPOSITORY https://github.com/wjakob/nanobind.git
-                GIT_TAG        v2.11.0
+                GIT_TAG        v2.12.0
     )
     FetchContent_MakeAvailable(nanobind)
 
@@ -165,7 +163,8 @@ endforeach()
 target_include_directories(pennylane_lightning  INTERFACE "$<INSTALL_INTERFACE:${PROJECT_SOURCE_DIR}/pennylane_lightning/core;include>")
 
 #####################################################
-if(ENABLE_PYTHON)
+# lightning_cliffish has no Python module: Catalyst loads its device library directly.
+if(ENABLE_PYTHON AND NOT DEFINED PL_CLIFFISH)
     message(STATUS "ENABLE_PYTHON is ON.")
     # Build Nanobind module
     nanobind_add_module("${PL_BACKEND}_ops"
@@ -181,7 +180,7 @@ if(ENABLE_PYTHON)
 
     # Set properties for nanobind module
     set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
-    if("${PL_BACKEND}" STREQUAL "lightning_gpu" OR "${PL_BACKEND}" STREQUAL "lightning_tensor")
+    if("${PL_BACKEND}" STREQUAL "lightning_gpu")
         # Allow pip installation of cuQuantum & CUDA 12 libs to be accessible without setting LD_LIBRARY_PATH for lightning_gpu
         # BUILD_RPATH only works for the last call
         set_target_properties("${PL_BACKEND}_ops" PROPERTIES BUILD_RPATH "$ORIGIN/../cuquantum/lib:$ORIGIN/../nvidia/cuda_runtime/lib:$ORIGIN/../nvidia/nvjitlink/lib:$ORIGIN/../nvidia/cublas/lib:$ORIGIN/../nvidia/cusparse/lib:${SCIPY_OPENBLAS32_RUNTIME_LIB_PATH}:$ORIGIN")
@@ -201,12 +200,14 @@ if(ENABLE_PYTHON)
                                                     "${PL_BACKEND}_measurements"
                                                    )
 
-    if(NOT DEFINED PL_TENSOR)
-        target_link_libraries("${PL_BACKEND}_ops" PRIVATE "${PL_BACKEND}_algorithms")
-    endif()
+    target_link_libraries("${PL_BACKEND}_ops" PRIVATE "${PL_BACKEND}_algorithms")
 
     set_target_properties("${PL_BACKEND}_ops" PROPERTIES CXX_VISIBILITY_PRESET hidden)
     target_compile_definitions("${PL_BACKEND}_ops" PRIVATE VERSION_INFO=${VERSION_STRING})
+endif()
+
+if(ENABLE_CLANG_TIDY)
+    lightning_set_clang_tidy("${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 install(TARGETS pennylane_lightning

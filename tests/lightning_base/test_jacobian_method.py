@@ -14,14 +14,11 @@
 
 
 import numpy as np
-import pennylane as qml
+import pennylane2 as qp
 import pytest
 from conftest import PHI, THETA, LightningDevice, device_name  # tested device
-from pennylane.devices import DefaultQubit, ExecutionConfig
-from pennylane.tape import QuantumScript
-
-if device_name == "lightning.tensor":
-    pytest.skip("Skipping tests for the LightningTensor class.", allow_module_level=True)
+from pennylane2.devices import DefaultQubit, ExecutionConfig
+from pennylane2.tape import QuantumScript
 
 if not LightningDevice._CPP_BINARY_AVAILABLE:
     pytest.skip("No binary module found. Skipping.", allow_module_level=True)
@@ -58,13 +55,13 @@ class TestJacobian:
     @pytest.mark.parametrize(
         "obs",
         [
-            qml.Z(1),
-            2.5 * qml.Z(0),
-            qml.Z(0) @ qml.X(1),
-            qml.Z(1) + qml.X(1),
-            qml.Hamiltonian([-1.0, 1.5], [qml.Z(1), qml.X(1)]),
-            qml.Hermitian(qml.Hadamard.compute_matrix(), 0),
-            qml.Projector([1], 1),
+            qp.Z(1),
+            2.5 * qp.Z(0),
+            qp.Z(0) @ qp.X(1),
+            qp.Z(1) + qp.X(1),
+            qp.Hamiltonian([-1.0, 1.5], [qp.Z(1), qp.X(1)]),
+            qp.Hermitian(qp.Hadamard.compute_matrix(), 0),
+            qp.Projector([1], 1),
         ],
     )
     @pytest.mark.parametrize("execute_and_derivatives", [True, False])
@@ -74,18 +71,18 @@ class TestJacobian:
         """Test that the jacobian is correct when a tape has a single expectation value"""
 
         qs = QuantumScript(
-            [qml.RX(theta, 0), qml.CNOT([0, 1]), qml.RY(phi, 1)],
-            [qml.expval(obs)],
+            [qp.RX(theta, 0), qp.CNOT([0, 1]), qp.RY(phi, 1)],
+            [qp.expval(obs)],
             trainable_params=[0, 1],
         )
 
         statevector = lightning_sv(num_wires=3)
         res, jac = self.process_and_execute(statevector, qs, execute_and_derivatives)
 
-        if isinstance(obs, qml.Hamiltonian):
+        if isinstance(obs, qp.Hamiltonian):
             qs = QuantumScript(
                 qs.operations,
-                [qml.expval(qml.Hermitian(qml.matrix(obs), wires=obs.wires))],
+                [qp.expval(qp.Hermitian(qp.matrix(obs), wires=obs.wires))],
                 trainable_params=qs.trainable_params,
             )
         expected, expected_jac = self.calculate_reference(
@@ -97,10 +94,6 @@ class TestJacobian:
         assert np.allclose(jac, expected_jac, atol=tol, rtol=0)
 
 
-@pytest.mark.skipif(
-    device_name == "lightning.tensor",
-    reason="lightning.tensor does not support vjp",
-)
 class TestVJP:
     """Unit tests for the vjp method with the new device API."""
 
@@ -135,13 +128,13 @@ class TestVJP:
     @pytest.mark.parametrize(
         "obs",
         [
-            qml.Z(1),
-            2.5 * qml.Z(0),
-            qml.Z(0) @ qml.X(1),
-            qml.Z(1) + qml.X(1),
-            qml.Hamiltonian([-1.0, 1.5], [qml.Z(1), qml.X(1)]),
-            qml.Hermitian(qml.Hadamard.compute_matrix(), 0),
-            qml.Projector([1], 1),
+            qp.Z(1),
+            2.5 * qp.Z(0),
+            qp.Z(0) @ qp.X(1),
+            qp.Z(1) + qp.X(1),
+            qp.Hamiltonian([-1.0, 1.5], [qp.Z(1), qp.X(1)]),
+            qp.Hermitian(qp.Hadamard.compute_matrix(), 0),
+            qp.Projector([1], 1),
         ],
     )
     @pytest.mark.parametrize("execute_and_derivatives", [True, False])
@@ -149,8 +142,8 @@ class TestVJP:
         """Test that the VJP is correct when a tape has a single expectation value"""
 
         qs = QuantumScript(
-            [qml.RX(theta, 0), qml.CNOT([0, 1]), qml.RY(phi, 1)],
-            [qml.expval(obs)],
+            [qp.RX(theta, 0), qp.CNOT([0, 1]), qp.RY(phi, 1)],
+            [qp.expval(obs)],
             trainable_params=[0, 1],
         )
 
@@ -159,10 +152,10 @@ class TestVJP:
         res, jac = self.process_and_execute(
             statevector, qs, dy, execute_and_derivatives=execute_and_derivatives
         )
-        if isinstance(obs, qml.Hamiltonian):
+        if isinstance(obs, qp.Hamiltonian):
             qs = QuantumScript(
                 qs.operations,
-                [qml.expval(qml.Hermitian(qml.matrix(obs), wires=obs.wires))],
+                [qp.expval(qp.Hermitian(qp.matrix(obs), wires=obs.wires))],
                 trainable_params=qs.trainable_params,
             )
         expected, expected_jac = self.calculate_reference(
