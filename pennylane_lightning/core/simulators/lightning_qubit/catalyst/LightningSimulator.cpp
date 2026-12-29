@@ -722,7 +722,7 @@ void LightningSimulator::PartialSample(DataView<double, 2> &samples,
 void LightningSimulator::Counts(DataView<double, 1> &eigvals,
                                 DataView<int64_t, 1> &counts) {
     const size_t numQubits = this->GetNumQubits();
-    const size_t numElements = 1U << numQubits;
+    const size_t numElements = size_t{1} << numQubits;
 
     RT_FAIL_IF(eigvals.size() != numElements || counts.size() != numElements,
                "Invalid size for the pre-allocated counts");
@@ -755,7 +755,7 @@ void LightningSimulator::PartialCounts(DataView<double, 1> &eigvals,
                                        const std::vector<QubitIdType> &wires) {
     const size_t numWires = wires.size();
     const size_t numQubits = this->GetNumQubits();
-    const size_t numElements = 1U << numWires;
+    const size_t numElements = size_t{1} << numWires;
 
     RT_FAIL_IF(numWires > numQubits, "Invalid number of wires");
     RT_FAIL_IF(!isValidQubits(wires), "Invalid given wires to measure");

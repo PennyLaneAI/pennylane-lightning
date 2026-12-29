@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #include <algorithm>
+#include <cmath>
 #include <complex>
 #include <vector>
 
@@ -93,6 +94,22 @@ TEMPLATE_TEST_CASE("Inner product", "[Util][LinearAlgebra]", float, double) {
             CAPTURE(expected_result);
             CHECK(real(result) == Approx(real(expected_result)).margin(1e-7));
             CHECK(imag(result) == Approx(imag(expected_result)).margin(1e-7));
+        }
+        SECTION("omp_innerProdC thread cap and accumulation precision") {
+            constexpr std::size_t sz = std::size_t{1U} << 18U;
+            const auto amp = static_cast<TestType>(
+                1.0 / std::sqrt(3.0 * static_cast<double>(sz)));
+            std::vector<std::complex<TestType>> data1(sz, {amp, amp});
+            std::vector<std::complex<TestType>> data2(sz, {amp, 0});
+            std::complex<TestType> result{0, 0};
+            // With NTERMS=1, data_size / NTERMS = 262144 exceeds typical
+            // thread limits and verifies both omp_get_max_threads() clamping
+            // and double-precision accumulation for complex64.
+            Util::omp_innerProdC<TestType, 1>(data1.data(), data2.data(),
+                                              result, sz);
+            const auto expected = static_cast<TestType>(1.0 / 3.0);
+            CHECK(real(result) == Approx(expected).margin(1e-6));
+            CHECK(imag(result) == Approx(-expected).margin(1e-6));
         }
     }
 }

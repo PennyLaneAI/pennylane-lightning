@@ -2144,7 +2144,7 @@ class GateImplementationsLM : public PauliGenerator<GateImplementationsLM> {
                                bool inverse, ParamT angle, ParamT dim) {
         const auto dim_size_t = static_cast<std::size_t>(std::round(dim));
 
-        PL_ABORT_IF(dim_size_t < 0 || dim_size_t > 1U << num_qubits,
+        PL_ABORT_IF(dim < 0 || dim_size_t > Pennylane::Util::exp2(num_qubits),
                     "The dimension of the PCPhase gate must be a positive "
                     "integer and less than or equal to statevector size.");
 
