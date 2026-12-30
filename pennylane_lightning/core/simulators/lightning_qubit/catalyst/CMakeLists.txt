@@ -22,7 +22,13 @@ target_link_libraries(lightning_qubit_catalyst PUBLIC  lightning_compile_options
 set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
 set_target_properties(lightning_qubit_catalyst PROPERTIES BUILD_RPATH "${SCIPY_OPENBLAS32_RUNTIME_LIB_PATH}")
 
-if (BUILD_TESTS)
+if (WIN32)
+    # Keep the name the Python device reports to Catalyst.
+    set_target_properties(lightning_qubit_catalyst PROPERTIES PREFIX "lib")
+endif()
+
+# The tests use LightningSimulator symbols that the Windows DLL does not export.
+if (BUILD_TESTS AND NOT WIN32)
     enable_testing()
     add_subdirectory("tests")
 endif()
