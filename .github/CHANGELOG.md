@@ -95,6 +95,10 @@
 
 <h3>Bug fixes 🐛</h3>
 
+- Fixed a copy length mismatch in `lightning.gpu` with MPI when a state vector has 31 or more
+  local qubits per rank. 
+  [(#1507)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1507)
+
 - Fixed the `OpsData` constructor without controlled wires, which sized the controlled wires and
   values from an already moved-from vector and left them empty.
   [(#1470)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1470)

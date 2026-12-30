@@ -177,8 +177,7 @@ class StateVectorCudaMPI final
               handle_.get(), mpi_manager_, 0, BaseType::getData(),
               num_local_qubits, localStream_.get())),
           gate_cache_(true, dev_tag) {
-        std::size_t length = 1 << numLocalQubits_;
-        BaseType::CopyGpuDataToGpuIn(gpu_data, length, false);
+        BaseType::CopyGpuDataToGpuIn(gpu_data, BaseType::getLength(), false);
         PL_CUDA_IS_SUCCESS(cudaDeviceSynchronize())
         mpi_manager_.Barrier();
     }
