@@ -990,5 +990,11 @@ void LightningSimulator::Gradient(std::vector<DataView<double, 1>> &gradients,
 
 } // namespace Catalyst::Runtime::Simulator
 
+#ifdef _WIN32
+// Catalyst finds the factory with GetProcAddress, so the DLL must export it.
+extern "C" __declspec(dllexport) Catalyst::Runtime::QuantumDevice *
+LightningSimulatorFactory(const char *kwargs);
+#endif
+
 GENERATE_DEVICE_FACTORY(LightningSimulator,
                         Catalyst::Runtime::Simulator::LightningSimulator);
