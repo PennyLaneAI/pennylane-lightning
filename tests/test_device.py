@@ -173,10 +173,7 @@ def test_unsupported_windows_platform_kokkos():
 
     dev = qp.device(device_name, wires=0)
 
-    with pytest.raises(
-        RuntimeError,
-        match="'LightningKokkosSimulator' shared library not available for 'win32' platform",
-    ):
+    with pytest.raises(RuntimeError, match="'LightningKokkosSimulator' shared library not found"):
         dev.get_c_interface()
 
 
@@ -229,16 +226,15 @@ def test_supported_macos_platform_kokkos():
     (device_name != "lightning.qubit" or sys.platform != "win32"),
     reason="This test is for LQ under Windows only.",
 )
-def test_unsupported_windows_platform_qubit():
-    """Test unsupported Windows platform for LQ."""
+def test_supported_windows_platform_qubit():
+    """Test supported Windows platform for LQ."""
 
     dev = qp.device(device_name, wires=0)
 
-    with pytest.raises(
-        RuntimeError,
-        match="'LightningSimulator' shared library not available for 'win32' platform",
-    ):
-        dev.get_c_interface()
+    dev_name, shared_lib_name = dev.get_c_interface()
+
+    assert dev_name == "LightningSimulator"
+    assert "liblightning_qubit_catalyst.dll" in shared_lib_name
 
 
 @pytest.mark.skipif(

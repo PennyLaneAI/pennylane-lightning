@@ -571,6 +571,8 @@ class LightningBase(Device):
             file_extension = ".so"
         elif OS == "darwin":
             file_extension = ".dylib"
+        elif OS == "win32":
+            file_extension = ".dll"
         else:
             raise RuntimeError(
                 f"'{lightning_device_name}' shared library not available for '{OS}' platform"

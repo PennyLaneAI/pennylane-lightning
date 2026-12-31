@@ -178,6 +178,10 @@ class CMakeBuild(build_ext):
                 source = os.path.join(f"{extdir}", f"lib{lib_name}_catalyst{shared_lib_ext}")
                 destination = os.path.join(os.getcwd(), self.build_temp)
                 shutil.copy(source, destination)
+            elif platform.system() == "Windows" and backend == "lightning_qubit":
+                # A DLL is a runtime artifact: CMake writes it to the build directory, not extdir.
+                source = os.path.join(self.build_temp, build_type, f"lib{backend}_catalyst.dll")
+                shutil.copy(source, extdir)
 
 with open(os.path.join("pennylane_lightning", "core", "_version.py"), encoding="utf-8") as f:
     version = f.readlines()[-1].split()[-1].strip("\"'")

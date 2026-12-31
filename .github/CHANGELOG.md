@@ -54,6 +54,10 @@
   controls cover every qubit.
   [(#1416)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1416)
 
+- The Lightning-Qubit Catalyst plugin is now built and packaged on Windows, and `get_c_interface`
+  reports it there.
+  [(#1508)](https://github.com/PennyLaneAI/pennylane-lightning/pull/1508)
+
 <h3>Breaking changes 💔</h3>
 
 - The single-argument `StateVectorKokkos` constructors (`num_qubits` and `hostdata_`) are now
